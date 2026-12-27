@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { clsx } from "clsx";
 import { VoiceLink } from "../voice/voice-link";
 import { ScaleButtons } from "../scale-buttons";
+import { LastNote } from "../last-note";
 import { DetailTabs, type DetailTab } from "../detail-tabs";
 import { FoodIcon } from "../food-icons";
 import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal } from "@/lib/plan/types";
@@ -397,6 +398,12 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
             appears. Only the open card has one, since every orb on the page keeps animating. */}
         {open && (
           <VoiceLink href={`${cookHref}?page=ingredients`} label="Start cooking" onOpen={async () => face.current && growFromCard(meal.id, face.current)} size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
+        )}
+
+        {meal.lastNote && (
+          <Collapse open={open} reduced={reduced}>
+            <LastNote note={meal.lastNote} className="px-5 pb-3" />
+          </Collapse>
         )}
 
         <DetailTabs label="Meal details" className="mx-5 mt-1" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />

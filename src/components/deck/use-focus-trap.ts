@@ -27,7 +27,8 @@ export function useFocusTrap(panel: RefObject<HTMLElement | null>) {
     }
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
+      // Inert means another dialog is open over this one, and Tab is its business.
+      if (e.key !== "Tab" || el.inert) return;
       const items = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((x) => x.tabIndex >= 0);
       if (!items.length) {
         e.preventDefault();

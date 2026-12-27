@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Plus } from "lucide-react";
+import { ProfileLink } from "../profile-photo";
 
 const base = "inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3.5 text-[13px] leading-5 font-medium";
 const pill = `${base} bg-black/[0.05] text-ink hover:bg-black/[0.09]`;
@@ -11,7 +12,7 @@ const ACTIONS = {
   add: { href: "/recipes/new", label: "Add recipe", Icon: Plus },
 } as const;
 
-/** Title on the left; one action on the right. Feedback r5: Undo lives only in the message after an action. */
+/** Title on the left; one action on the right, and on Plan the way to her profile. Feedback r5: Undo lives only in the message after an action. */
 export function TopBar({
   title,
   action,
@@ -31,6 +32,7 @@ export function TopBar({
             {a.label}
           </Link>
         )}
+        {action === "import" && <ProfileLink />}
       </div>
     </header>
   );

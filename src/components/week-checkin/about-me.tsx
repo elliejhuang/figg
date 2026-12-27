@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Activity, Bike, Camera, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, User, Zap, type LucideIcon } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Activity, Bike, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
-import { ACTIVITY, ACTIVITY_MEANS, GOALS, PHOTO_KEY, PHOTO_SOURCE_KEY, dishes, type CheckinState, type HistoryMeal, type MadeMeal } from "@/lib/plan/checkin";
-import { CENTRED } from "@/lib/photo-crop";
+import { ACTIVITY, ACTIVITY_MEANS, GOALS, dishes, type CheckinState, type HistoryMeal, type MadeMeal } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
 import { History } from "./history";
-import { PhotoSheet, readPhoto, type PhotoSource } from "./photo-sheet";
+import { ProfilePhoto } from "../profile-photo";
 import { HealthRow } from "./health-row";
 
 const BLUSH = "bg-blush", SAGE = "bg-sage", LILAC = "bg-lilac";
@@ -35,15 +34,6 @@ const field = "flex w-full items-center gap-4 rounded-xl py-3.5 text-left text-i
 const name = "block text-[15px] leading-5 text-secondary";
 const tile = "flex min-h-14 w-full items-center gap-3.5 rounded-[18px] px-5 text-left text-[16px] leading-6 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ink";
 const value = "block w-full border-0 bg-transparent p-0 text-[17px] leading-7 text-ink placeholder:text-secondary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink rounded-sm";
-
-/** What the sheet opens on: the uncropped photo if it was kept, else the round one itself. */
-function savedSource(photo: string): PhotoSource {
-  try {
-    const o = JSON.parse(window.localStorage.getItem(PHOTO_SOURCE_KEY) ?? "") as PhotoSource;
-    if (o.src.startsWith("data:image/") && [o.crop.x, o.crop.y, o.crop.zoom].every(Number.isFinite)) return o;
-  } catch {}
-  return { src: photo, crop: CENTRED };
-}
 
 /** A chosen goal or activity, on its folded field. */
 function Tag({ look: { Icon, color }, children }: { look: Look; children: string }) {
@@ -145,45 +135,7 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
  */
 export function AboutMe({ state, patch, history, onEdit }: { state: CheckinState; patch(p: Partial<CheckinState>): void; history: HistoryMeal[]; onEdit(m: MadeMeal): void }) {
   const [open, setOpen] = useState(false);
-  const [photo, setPhoto] = useState("");
   const [error, setError] = useState("");
-  const [adjusting, setAdjusting] = useState<PhotoSource | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(PHOTO_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reading localStorage can only happen after mount
-      if (saved?.startsWith("data:image/")) setPhoto(saved);
-    } catch {}
-  }, []);
-
-  async function pick(file: File) {
-    setError("");
-    try {
-      setAdjusting(await readPhoto(file));
-    } catch {
-      setAdjusting(null);
-      setError("That photo couldn't be opened. Try another one.");
-    }
-  }
-
-  function keep(next: string, source: PhotoSource) {
-    setAdjusting(null);
-    setPhoto(next);
-    setError("");
-    try {
-      // The old uncropped copy goes first: it's the big one, and it no longer matches.
-      window.localStorage.removeItem(PHOTO_SOURCE_KEY);
-      window.localStorage.setItem(PHOTO_KEY, next);
-    } catch {
-      setError("There isn't room on this device to keep the photo.");
-      return;
-    }
-    try {
-      window.localStorage.setItem(PHOTO_SOURCE_KEY, JSON.stringify(source));
-    } catch {} // Only means it can't be zoomed back out later.
-  }
 
   const other = state.otherGoal.trim();
   const goals = [...GOALS.filter((g) => state.goals.includes(g)).map((g) => ({ text: g as string, look: GOAL_LOOK[g] })), ...(other ? [{ text: other, look: OTHER }] : [])];
@@ -192,36 +144,8 @@ export function AboutMe({ state, patch, history, onEdit }: { state: CheckinState
   return (
     <div data-about className="mt-4 rounded-[24px] bg-card px-6">
       <div className="-ml-2 flex min-h-20 items-center gap-4">
-        <input
-          ref={input}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            e.target.value = "";
-            if (file) void pick(file);
-          }}
-        />
-        <button
-          type="button"
-          aria-label="Change photo"
-          onClick={() => (photo ? setAdjusting(savedSource(photo)) : input.current?.click())}
-          className="relative size-12 shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        >
-          <span data-profile-photo className="flex size-full items-center justify-center overflow-hidden rounded-full bg-white text-secondary">
-            {photo ? (
-              // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
-              <img src={photo} alt="" className="size-full object-cover" />
-            ) : (
-              <User aria-hidden size={20} strokeWidth={1.75} />
-            )}
-          </span>
-          {/* Only while the box is open: a small hint that the photo can be tapped. */}
-          <span aria-hidden className={clsx("absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-fig text-white transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}>
-            <Camera size={12} strokeWidth={1.75} />
-          </span>
-        </button>
+        {/* Only while the box is open: a small hint that the photo can be tapped. */}
+        <ProfilePhoto className="size-12" hint={open} onError={setError} />
         <button
           type="button"
           aria-expanded={open}
@@ -320,7 +244,6 @@ export function AboutMe({ state, patch, history, onEdit }: { state: CheckinState
           </PickRow>
         </div>
       </Fold>
-      {adjusting && <PhotoSheet key={adjusting.src} source={adjusting} onPickAnother={() => input.current?.click()} onSave={keep} onClose={() => setAdjusting(null)} />}
     </div>
   );
 }

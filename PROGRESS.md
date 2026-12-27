@@ -4,10 +4,18 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-26
-**Live version:** `main` after PR #45, deployed on Vercel. PR #44 (icons) is merged but not live yet: Vercel hit its daily build limit on Dec 26, and the next build of `main` brings it in.
+**Last updated:** 2026-12-27
+**Live version:** `main` after PR #47, deployed on Vercel. PR #44 (icons) went live with PR #46.
 
 ## Now
+
+Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"): **needs `drizzle/0014_photo_meal.sql` on the live database before it's merged**, or every recipe and photo page breaks.
+
+- The rating sheet asks for notes for next time and has "Change the recipe", which opens the recipe over it. The wheel is offered after 4 or 5 stars as before, and also after a look at the recipe unless it got 1 or 2.
+- The newest note on a dish, by name, shows on its open Plan card and in its recipe (`last-note.tsx`).
+- `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
+- A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
+- Tests: `meal-history.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
 
@@ -39,7 +47,7 @@ Live (PR #38, round 14, Ellie, Dec 26): Plan's switch is Make and History. Histo
 
 Live (PR #40, Ellie, Dec 26: "making the animations more intentional like the card color expanding to fill the background"): a card's colour grows into the cooking screen with its title, and closing shrinks it back onto that card, still open and where it was; a recipe's photo travels between the wheel, or a History row, and its sheet; one white pill slides between tabs while the list fades in; a swapped meal settles into its card and the word History answers a skip. Tests: `feedback-r14-motion.spec.ts`. Not yet seen on an iPhone.
 
-Merged, live with the next build (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Locked `r1` R1-6 looks for the old apple icon by its library name and fails; Groceries is still an apple. It needs the separate checker.
+Live (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Locked `r1` R1-6 looks for the old apple icon by its library name and fails; Groceries is still an apple. It needs the separate checker.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 

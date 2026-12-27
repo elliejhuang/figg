@@ -1,24 +1,26 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Star, X } from "lucide-react";
+import { Camera, ChevronRight, Star, X } from "lucide-react";
 import { clsx } from "clsx";
 import { shrinkPhoto } from "@/lib/shrink-photo";
+import { RecipeSheet } from "@/components/recipe-sheet";
 import { useFocusTrap } from "./use-focus-trap";
 import { WheelStep } from "./wheel-step";
-import type { CookedMeal } from "@/lib/plan/types";
+import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 
 export type CookedActions = {
   /** rating null = not rated; a note can be saved on its own. */
   rate(mealId: number, rating: number | null, note: string): Promise<void>;
   saveToWheel(mealId: number): Promise<void>;
-  /** Uploads a photo to the recipe and returns its URL. `replace` makes it the one shown. Defaults to POST /api/photos. */
-  uploadPhoto?(recipeId: number, file: File, replace: boolean): Promise<string>;
+  /** Uploads a photo of this meal to its recipe and returns its URL. `replace` makes it the one shown. Defaults to POST /api/photos. */
+  uploadPhoto?(recipeId: number, file: File, replace: boolean, mealId: number): Promise<string>;
 };
 
-export async function uploadToRecipe(recipeId: number, file: File, replace: boolean): Promise<string> {
+export async function uploadToRecipe(recipeId: number, file: File, replace: boolean, mealId: number): Promise<string> {
   const form = new FormData();
   form.set("recipeId", String(recipeId));
+  form.set("mealId", String(mealId));
   if (replace) {
     form.set("cover", "1");
     form.set("resetCrop", "1"); // the old photo's circle means nothing on a new one
@@ -31,8 +33,9 @@ export async function uploadToRecipe(recipeId: number, file: File, replace: bool
 }
 
 /**
- * After a meal is made: a photo, a 1 to 5 rating and a note. A light sheet over a light backdrop. Done saves what
- * changed; for a dish she liked (4 or 5 stars) that isn't on the wheel yet, a second page then offers to add it.
+ * After a meal is made: a photo, a 1 to 5 rating, a note for next time, and the recipe itself to change. A light sheet
+ * over a light backdrop. Done saves what changed. For a dish that isn't on the wheel yet, a second page then offers to add it,
+ * if she liked it (4 or 5 stars) or opened the recipe to fix it and didn't rate it low.
  */
 export function CookedSheet({
   meal,
@@ -47,6 +50,8 @@ export function CookedSheet({
   const [busy, setBusy] = useState<"photo" | "save" | null>(null);
   const [rating, setRating] = useState(meal.rating ?? 0);
   const [note, setNote] = useState(meal.note ?? "");
+  const [recipeOpen, setRecipeOpen] = useState(false);
+  const [sawRecipe, setSawRecipe] = useState(false);
   const [page, setPage] = useState<"rate" | "wheel">("rate");
   const [error, setError] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -55,7 +60,10 @@ export function CookedSheet({
 
   useEffect(() => {
     panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && void saveRef.current();
+    const onKey = (e: KeyboardEvent) => {
+      // With the recipe open over it, Escape closes that.
+      if (e.key === "Escape" && !panel.current?.inert) void saveRef.current();
+    };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -74,7 +82,7 @@ export function CookedSheet({
     setError(null);
     setBusy("photo");
     try {
-      setPhoto(await (actions.uploadPhoto ?? uploadToRecipe)(meal.recipeId, f, photo !== null));
+      setPhoto(await (actions.uploadPhoto ?? uploadToRecipe)(meal.recipeId, f, photo !== null, meal.mealId));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t add that photo.");
     } finally {
@@ -106,7 +114,8 @@ export function CookedSheet({
       if (rating !== stars.current.saved || note.trim() !== (meal.note ?? "")) {
         await actions.rate(meal.mealId, rating > 0 ? rating : null, note);
       }
-      if (done && rating >= 4 && !meal.inRotation) {
+      const worthKeeping = rating >= 4 || (sawRecipe && (rating === 0 || rating === 3));
+      if (done && worthKeeping && !meal.inRotation) {
         setBusy(null);
         setPage("wheel");
       } else onClose();
@@ -218,9 +227,22 @@ export function CookedSheet({
           onChange={(e) => setNote(e.target.value)}
           rows={2}
           aria-label="Note"
-          placeholder="Add a note"
+          placeholder="Notes for next time"
           className="field mt-2 resize-none text-[15px] leading-5"
         />
+
+        {/* Ellie, Dec 27: "you can like adjust anything about the meal before you like save it to your wheel". */}
+        <button
+          type="button"
+          onClick={() => {
+            setSawRecipe(true);
+            setRecipeOpen(true);
+          }}
+          className="mt-2 flex h-12 w-full items-center justify-between rounded-btn bg-stone pr-3 pl-4 text-[15px] font-medium text-ink hover:bg-pill"
+        >
+          Change the recipe
+          <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="text-secondary" />
+        </button>
 
         {error && (
           <p role="alert" className="mt-3 text-[13px] leading-5 text-warn">
@@ -239,6 +261,14 @@ export function CookedSheet({
           </>
         )}
       </div>
+      {recipeOpen && (
+        <RecipeSheet
+          recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo ?? meal.imageUrl ?? null }}
+          color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
+          deletable={false}
+          onClose={() => setRecipeOpen(false)}
+        />
+      )}
     </div>
   );
 }

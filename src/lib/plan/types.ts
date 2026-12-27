@@ -80,6 +80,8 @@ export type DeckMeal = {
   /** What she thought of it, once made. */
   rating?: number | null;
   note?: string | null;
+  /** What she wrote the last time she made this dish, for a meal still to come. */
+  lastNote?: LastNote | null;
   /** For a meal swapped out: the plan meal that took its place, and that one's name. */
   swappedTo?: number | null;
   swappedFor?: string | null;
@@ -152,6 +154,9 @@ export type DeckActions = {
   unscale?(recipeId: number, before: BeforeScale): Promise<void>;
 };
 
+/** Her newest note on a dish, and the day of the meal it was about. */
+export type LastNote = { text: string; date: string };
+
 /** What the cooked sheet shows and edits for one meal that was made. */
 export type CookedMeal = {
   mealId: number;
@@ -160,7 +165,18 @@ export type CookedMeal = {
   rating: number | null;
   note: string | null;
   inRotation: boolean;
+  /** Colours the recipe when it's opened from here. */
+  period?: PlanPeriod;
   photoUrl: string | null;
   /** The recipe's picture, for when she has no photo of her own. */
   imageUrl?: string | null;
+};
+
+/** One tile of the meal history: a time she made something, and how its photo sits on its plate. */
+export type MadeTime = CookedMeal & {
+  /** ISO date, YYYY-MM-DD. */
+  date: string;
+  /** The plate picked for the recipe, if any. */
+  plate: string | null;
+  crop: { x: number; y: number; zoom: number } | null;
 };

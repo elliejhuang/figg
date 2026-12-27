@@ -68,6 +68,7 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
           imageUrl: s.imageUrl,
           swapPhotoUrl: s.imageUrl,
           leftoverOf: null,
+          lastNote: null,
           ingredients: s.ingredients ?? [],
           steps: s.steps ?? [],
           swapOptions: m.swapOptions.filter((x) => x.key !== s.key),
@@ -349,6 +350,7 @@ export function MealDeck({
       rating: m.rating ?? null,
       note: m.note ?? null,
       inRotation: !!m.inRotation,
+      period: m.period,
       photoUrl: null,
       imageUrl: m.imageUrl,
     });

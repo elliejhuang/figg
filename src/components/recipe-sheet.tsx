@@ -14,6 +14,7 @@ import { CaloriesSheet } from "./calories-sheet";
 import { DeleteSheet, MealsSheet, PhotoSheet } from "./recipe-edit-sheets";
 import { MacroLine, useMacros } from "./recipe-view";
 import { InlineText, SheetIngredients, SheetSteps, linesOf, type IngredientEdits, type StepEdits } from "./recipe-fields";
+import { LastNote } from "./last-note";
 import { DetailTabs, type DetailTab } from "./detail-tabs";
 import { addIngredientLine, addSwap, chooseOption, removeIngredient, removeRecipe, restoreIngredient, scaleRecipe, setMealPeriods, setServings, unscaleRecipe, updateIngredientLine, updateRecipeField } from "@/lib/actions";
 import { EASE_SHEET } from "@/lib/motion/curves";
@@ -42,11 +43,13 @@ type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
  */
-export function RecipeSheet({ recipe, color, photo, onClose }: {
+export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }: {
   recipe: SheetRecipe;
   color: string;
   /** The round photo it was opened from, which travels into the sheet and back. */
   photo?(): HTMLElement | null;
+  /** False while the meal is being rated: deleting the recipe would take the meal with it. */
+  deletable?: boolean;
   onClose(): void;
 }) {
   const { id } = recipe;
@@ -443,6 +446,7 @@ export function RecipeSheet({ recipe, color, photo, onClose }: {
             </div>
           </header>
 
+          {loaded?.lastNote && <LastNote note={loaded.lastNote} className="mt-4" />}
           <DetailTabs label="Recipe details" className="mt-4" tab={tab} onTab={setTab} panelId={`${uid}-panel`} idFor={(t) => `${uid}-${t}`} />
           <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} aria-busy={data === null} className="pt-2">
             {loaded ? (
@@ -457,7 +461,7 @@ export function RecipeSheet({ recipe, color, photo, onClose }: {
               <p className="py-10 text-center text-[15px] text-ink/75">Couldn&apos;t open that recipe.</p>
             ) : null}
           </div>
-          {loaded && (
+          {loaded && deletable && (
             <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
               Delete recipe
             </button>

@@ -170,7 +170,7 @@ export function WeekCheckin() {
 
   const edit = (m: MadeMeal) => {
     if (m.recipeId === undefined) return;
-    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, photoUrl: m.photoUrl });
+    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl });
   };
   /** A saved change shows everywhere the meal does, without loading the page again. */
   const changed = (is: (m: MadeMeal) => boolean, change: Partial<MadeMeal>) => {
@@ -187,8 +187,8 @@ export function WeekCheckin() {
       const recipe = editing?.recipeId;
       changed((m) => m.recipeId === recipe, { inRotation: true });
     },
-    async uploadPhoto(recipeId, file, replace) {
-      const photoUrl = await uploadToRecipe(recipeId, file, replace);
+    async uploadPhoto(recipeId, file, replace, mealId) {
+      const photoUrl = await uploadToRecipe(recipeId, file, replace, mealId);
       changed((m) => m.recipeId === recipeId, { photoUrl });
       return photoUrl;
     },
