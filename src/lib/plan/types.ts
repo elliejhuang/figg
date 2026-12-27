@@ -92,6 +92,9 @@ export type DeckMeal = {
   steps: string[];
 };
 
+/** A recipe she has already, for "You already have this one". */
+export type SavedTwin = { id: number; title: string; plate: string | null; photoUrl: string | null; crop: { x: number; y: number; zoom: number } };
+
 export type DeckIngredient = { name: string; amount: string };
 
 export type DayProgress = {

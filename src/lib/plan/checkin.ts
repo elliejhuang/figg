@@ -2,6 +2,7 @@
  * The "Your week" check-in: what is stored on the device, and the one text "Copy for Claude" builds.
  * Pure and framework-free, so it can be unit-tested.
  */
+import { dishKey } from "@/lib/dish-key";
 import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod } from "./types";
 
@@ -15,11 +16,10 @@ export type Rated = { id?: number; title: string; rating: number; date: string; 
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
 export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[] };
 
-const sameDish = (title: string) => title.trim().toLowerCase();
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
   const seen = new Set<string>();
-  return [...all].sort((a, b) => b.date.localeCompare(a.date)).filter((r) => !seen.has(sameDish(r.title)) && seen.add(sameDish(r.title)));
+  return [...all].sort((a, b) => b.date.localeCompare(a.date)).filter((r) => !seen.has(dishKey(r.title)) && seen.add(dishKey(r.title)));
 }
 /** The ratings inside the history, in the shape the copy uses. */
 export const ratingsOf = (history: HistoryMeal[]): Rated[] => history.flatMap((h) => (h.rating ? [{ ...h, rating: h.rating }] : []));
@@ -29,7 +29,7 @@ export type Dish = HistoryMeal & { lastMade: string; times: number };
 export function dishes(history: HistoryMeal[]): Dish[] {
   const byDish = new Map<string, HistoryMeal[]>();
   for (const h of [...history].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)) {
-    const key = sameDish(h.title);
+    const key = dishKey(h.title);
     byDish.set(key, [...(byDish.get(key) ?? []), h]);
   }
   return [...byDish.values()].map((cooks) => ({ ...(cooks.find((c) => c.rating) ?? cooks[0]), lastMade: cooks[0].date, times: cooks.length }));
@@ -169,8 +169,8 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   block(field("How last week went", s.text.how));
   block(field("Leftovers to use", s.text.leftovers));
   // A meal of this week's that she swiped out of the copy stays out of the history too.
-  const told = new Set((meals ?? []).map((m) => sameDish(m.title)));
-  const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(sameDish(r.title)));
+  const told = new Set((meals ?? []).map((m) => dishKey(m.title)));
+  const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(dishKey(r.title)));
   const line = (rs: Rated[]) => rs.map((r) => `${r.title.trim()} (${r.rating}/5)`).join(", ");
   block(
     field("Recipes I don't like", line(rated.filter((r) => r.rating <= 2))),

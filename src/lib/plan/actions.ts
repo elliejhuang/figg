@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { parseWeek } from "./format";
-import { addMealAgain, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, swapMeal, undoMeal } from "./server";
+import type { SavedTwin } from "./types";
+import { addMealAgain, findTwin, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, swapMeal, undoMeal } from "./server";
 
 export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: string[] };
 
@@ -19,6 +20,11 @@ export async function importWeekAction(raw: string): Promise<ImportResult> {
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, errors: [`Saving failed: ${message}`] };
   }
+}
+
+/** Reads only. Asked before a recipe is added by hand, from a link, from text or from a photo. */
+export async function findSavedRecipe(title: string, sourceUrl: string | null): Promise<SavedTwin | null> {
+  return findTwin(title, sourceUrl);
 }
 
 export async function deckDone(mealId: number) {
