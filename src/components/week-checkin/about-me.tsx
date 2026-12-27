@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Activity, Bike, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
-import { ACTIVITY, ACTIVITY_MEANS, GOALS, recipeList, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
+import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
 import { History } from "./history";
 import { ProfilePhoto } from "../profile-photo";
@@ -146,8 +146,8 @@ export function AboutMe({ state, patch, history, wheel, onEdit, onOpen }: {
 
   const other = state.otherGoal.trim();
   const goals = [...GOALS.filter((g) => state.goals.includes(g)).map((g) => ({ text: g as string, look: GOAL_LOOK[g] })), ...(other ? [{ text: other, look: OTHER }] : [])];
-  const { made, others } = recipeList(history, wheel);
-  const total = made.length + others.length;
+  const list = shownRecipes(history, wheel, state);
+  const total = list.made.length + list.others.length;
 
   return (
     <div data-about className="mt-4 rounded-[24px] bg-card px-6">
@@ -248,7 +248,7 @@ export function AboutMe({ state, patch, history, wheel, onEdit, onOpen }: {
             </label>
           ))}
           <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
-            <History history={history} wheel={wheel} onEdit={onEdit} onOpen={onOpen} />
+            <History list={list} onEdit={onEdit} onOpen={onOpen} onDelete={(title) => patch(deleteRecipe(state, history, title))} onPutBack={() => patch(putBackRecipes(state, history))} />
           </PickRow>
         </div>
       </Fold>
