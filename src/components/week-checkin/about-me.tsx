@@ -147,13 +147,14 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
 export function AboutMe({ state, patch, bare = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
-  /** Only the fields, straight on the page with every choice in view. Account shows them under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold). */
+  /** Only the fields, straight on the page for Account, under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
   bare?: boolean;
   /** "Recipes I've made", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const [moreGoals, setMoreGoals] = useState(false);
   const health = useHealth(patch);
   // Just taken over from Health, so it opens ready to change.
   const [taken, setTaken] = useState<"weight" | "activity" | null>(null);
@@ -178,22 +179,37 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
 
   const goalsField = bare ? (
     <div role="group" aria-label="Goals" className="py-3.5">
-      <span className={name}>Goals</span>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {GOALS.map((g) => <Chip key={g} look={GOAL_LOOK[g]} on={state.goals.includes(g)} aria-pressed={state.goals.includes(g)} onClick={() => toggleGoal(g)}>{g}</Chip>)}
-        <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [LILAC, "font-medium"] : "bg-card text-secondary")}>
-          <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
-          <input
-            aria-label="Other goal"
-            placeholder="Other"
-            maxLength={80}
-            value={state.otherGoal}
-            onChange={(e) => patch({ otherGoal: e.target.value })}
-            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-            className="max-w-[60vw] min-w-0 border-0 bg-transparent p-0 [field-sizing:content] placeholder:text-secondary focus:outline-none"
-          />
-        </label>
-      </div>
+      <button type="button" aria-expanded={moreGoals} aria-controls="more-goals" onClick={() => setMoreGoals((o) => !o)} className="-my-3 flex min-h-11 w-full items-center justify-between gap-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
+        <span className={name}>Goals</span>{" "}
+        <span className="sr-only">Show more goals</span>
+        <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", moreGoals && "rotate-180")} />
+      </button>
+      {goals.length > 0 ? (
+        <div className="mt-2 flex flex-wrap gap-2">
+          {GOALS.filter((g) => state.goals.includes(g)).map((g) => <Chip key={g} look={GOAL_LOOK[g]} on aria-pressed onClick={() => toggleGoal(g)}>{g}</Chip>)}
+          {/* Typed in below, so tapping it goes there rather than losing the words. */}
+          {other && !moreGoals && <Chip look={OTHER} on onClick={() => setMoreGoals(true)}>{other}</Chip>}
+        </div>
+      ) : (
+        !moreGoals && <span className="mt-1 block text-[17px] leading-7 text-secondary">None yet</span>
+      )}
+      <Fold id="more-goals" open={moreGoals}>
+        <div className="flex flex-wrap gap-2 pt-2">
+          {GOALS.filter((g) => !state.goals.includes(g)).map((g) => <Chip key={g} look={GOAL_LOOK[g]} on={false} aria-pressed={false} onClick={() => toggleGoal(g)}>{g}</Chip>)}
+          <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [LILAC, "font-medium"] : "bg-card text-secondary")}>
+            <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+            <input
+              aria-label="Other goal"
+              placeholder="Other"
+              maxLength={80}
+              value={state.otherGoal}
+              onChange={(e) => patch({ otherGoal: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className="max-w-[60vw] min-w-0 border-0 bg-transparent p-0 [field-sizing:content] placeholder:text-secondary focus:outline-none"
+            />
+          </label>
+        </div>
+      </Fold>
     </div>
   ) : (
     <PickRow

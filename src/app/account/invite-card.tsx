@@ -1,5 +1,12 @@
+import { useState, type FormEvent } from "react";
+import { Share, X } from "lucide-react";
 import { FIG_COLOR } from "@/lib/app-icon";
 import { FigBody } from "@/components/fig";
+import { invite, takeBackInvite } from "@/lib/auth/actions";
+import { inviteMessage } from "@/lib/auth/rules";
+import { OFFLINE } from "./offline";
+
+export type Invited = { id: number; email: string; name: string | null; joined: boolean };
 
 /** An arm, with a dark edge so it shows on the fig it's round. */
 const Arm = ({ d }: { d: string }) => (
@@ -21,7 +28,7 @@ const Happy = () => (
 /** Two of the app icon's fig, cheek to cheek with an arm round each other (Ellie, Dec 27). */
 function HuggingFigs({ className }: { className: string }) {
   return (
-    <svg aria-hidden viewBox="0 0 157 104" className={className}>
+    <svg aria-hidden viewBox="0 0 157 97.500" className={className}>
       <g transform="translate(56 6) rotate(-10 50 90)">
         <FigBody />
         <g transform="translate(4 0)"><Happy /></g>
@@ -37,15 +44,87 @@ function HuggingFigs({ className }: { className: string }) {
   );
 }
 
-/** Opens the invite sheet. */
-export function InviteCard({ onInvite }: { onInvite(): void }) {
+const round = "flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-white";
+
+/** Inviting, and who has been, all on the card (Ellie, Dec 27: "should have your friend's email and the invite button already", and the figs "smaller, sitting on top of the invite button"). */
+export function InviteCard({ invited, onToast }: { invited: Invited[]; onToast(text: string): void }) {
+  const [friend, setFriend] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const share = async (to: string) => {
+    const text = inviteMessage(window.location.origin, to);
+    try {
+      if (navigator.share) return await navigator.share({ text });
+      await navigator.clipboard.writeText(text);
+      onToast("Invite copied");
+    } catch (e) {
+      // Closing the share sheet isn't a problem to report.
+      if ((e as Error).name !== "AbortError") setError("The invite couldn’t be shared from here.");
+    }
+  };
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    const { error: text } = await invite(friend).catch(() => OFFLINE);
+    setBusy(false);
+    if (text) return setError(text);
+    setError(null);
+    setFriend("");
+    onToast("Invited. Send them the message.");
+  };
+
   return (
-    <section aria-labelledby="invite-card" className="mt-6 rounded-[28px] bg-[#3a2142] p-5 text-white">
-      <div className="flex min-h-26 items-start justify-between gap-3">
-        <h2 id="invite-card" className="text-[20px] leading-7 font-medium">Invite a friend</h2>
-        <HuggingFigs className="-mt-1 -mr-2 w-40 shrink-0" />
+    <section aria-labelledby="invite-card" className="mt-6 rounded-[28px] bg-[#3a2142] px-5 pt-4 pb-5 text-white">
+      <div className="flex items-end justify-between gap-3">
+        <h2 id="invite-card" className="pb-3 text-[20px] leading-7 font-medium">Invite a friend</h2>
+        {/* Sitting on the button: its top edge is right under them. */}
+        <HuggingFigs className="-mr-1 -mb-px w-24 shrink-0" />
       </div>
-      <button type="button" aria-label="Invite a friend" onClick={onInvite} className="btn mt-3 w-full border-transparent! bg-rose! text-ink">Invite</button>
+      <form onSubmit={add} noValidate className="flex gap-2">
+        <input
+          aria-label="Their email"
+          aria-invalid={!!error}
+          aria-describedby={error ? "invite-error" : undefined}
+          type="email"
+          inputMode="email"
+          autoCapitalize="none"
+          autoComplete="off"
+          placeholder="Your friend’s email"
+          className="field min-w-0 flex-1 border-transparent! bg-white! text-ink"
+          value={friend}
+          onChange={(e) => {
+            setFriend(e.target.value);
+            setError(null);
+          }}
+        />
+        <button type="submit" disabled={busy} className="btn w-22 shrink-0 border-transparent! bg-rose! px-0! text-ink">Invite</button>
+      </form>
+      {error && <p id="invite-error" role="alert" className="mt-2 text-[13px] leading-5 text-rose">{error}</p>}
+      {invited.length > 0 && (
+        <ul className="mt-3">
+          {invited.map((p) => (
+            <li key={p.id} className="flex min-h-14 items-center gap-1 border-b border-white/15 last:border-0">
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] leading-5 font-medium">{(p.joined && p.name) || p.email}</p>
+                <p className="text-[13px] leading-[18px] text-white/75">{p.joined ? "Joined" : "Hasn’t joined yet"}</p>
+              </div>
+              {!p.joined && (
+                <>
+                  <button type="button" onClick={() => share(p.email)} aria-label={`Send the invite to ${p.email}`} className={round}>
+                    <Share size={20} strokeWidth={1.75} />
+                  </button>
+                  <button type="button" onClick={() => takeBackInvite(p.id).catch(() => setError(OFFLINE.error))} aria-label={`Take back the invite to ${p.email}`} className={`${round} -mr-2`}>
+                    <X size={20} strokeWidth={1.75} />
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

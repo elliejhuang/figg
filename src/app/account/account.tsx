@@ -9,8 +9,7 @@ import { ProfilePhoto } from "@/components/profile-photo";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
-import { InviteCard } from "./invite-card";
-import { InviteSheet, type Invited } from "./invite-sheet";
+import { InviteCard, type Invited } from "./invite-card";
 import { OFFLINE } from "./offline";
 
 type Place = "photo" | "name" | "leave";
@@ -32,7 +31,6 @@ async function forgetAndDelete() {
 
 export function Account({ name, email, canInvite, canDelete, invited }: { name: string; email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] }) {
   const [called, setCalled] = useState(name);
-  const [inviting, setInviting] = useState(false);
   const [error, setError] = useState<{ at: Place; text: string } | null>(null);
   const checkin = useSavedCheckin();
   const [toast, setToast] = useState<string | null>(null);
@@ -67,14 +65,9 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
 
   return (
     <div className="mx-auto max-w-md">
-      <div className="flex items-center justify-between">
-        <Link href="/profile" aria-label="Back to your meals" className="icon-btn">
-          <ChevronLeft size={20} strokeWidth={1.75} />
-        </Link>
-        {/* Up here, away from inviting (Ellie, Dec 27, asked whether the two belong together). */}
-        <button type="button" disabled={busy} onClick={() => go(signOut)} className="min-h-11 px-1 text-[15px] leading-5 font-medium text-secondary">Sign out</button>
-      </div>
-      {!deleting && problem("leave")}
+      <Link href="/profile" aria-label="Back to your meals" className="icon-btn">
+        <ChevronLeft size={20} strokeWidth={1.75} />
+      </Link>
       <header className="mt-4 flex items-center gap-4">
         <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => setError(text ? { at: "photo", text } : null)} />
         <div className="min-w-0 flex-1">
@@ -92,14 +85,17 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
       {problem("name")}
 
       <div className="mt-4">
+        {/* Above the fields, so it's plainly about all of them. */}
+        <p className="mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
         <AboutMe state={checkin.state} patch={checkin.patch} bare />
-        <p className="mt-2 text-[13px] leading-5 text-secondary">For Claude, when you plan a week. Kept on this phone.</p>
       </div>
 
-      {canInvite && <InviteCard onInvite={() => setInviting(true)} />}
+      {canInvite && <InviteCard invited={invited} onToast={setToast} />}
 
+      <button type="button" disabled={busy} onClick={() => go(signOut)} className="btn mt-6 w-full">Sign out</button>
+      {!deleting && problem("leave")}
       {canDelete && !deleting && (
-        <button type="button" onClick={() => setDeleting(true)} className="mt-6 min-h-11 w-full text-[15px] leading-5 font-medium text-warn">Delete account</button>
+        <button type="button" onClick={() => setDeleting(true)} className="mt-2 min-h-11 w-full text-[15px] leading-5 font-medium text-warn">Delete account</button>
       )}
       {deleting && (
         <div role="group" aria-label="Delete account" className="mt-6 rounded-3xl bg-card p-5">
@@ -113,7 +109,6 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
         </div>
       )}
 
-      {inviting && <InviteSheet invited={invited} onToast={setToast} onClose={() => setInviting(false)} />}
       {toast && (
         <p role="status" className="fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-btn bg-ink px-4 py-3 text-[15px] leading-5 text-white">{toast}</p>
       )}
