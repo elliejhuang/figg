@@ -6,7 +6,11 @@ import { dishKey } from "@/lib/dish-key";
 import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod } from "./types";
 
-export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean };
+/** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
+type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; /** First added in the last month. */ isNew?: boolean };
+/** A recipe on the wheel, as the Recipes page has it. */
+export type WheelRecipe = { recipeId: number; title: string; periods: string[]; lastMade: string | null; photoUrl: string | null } & Look;
+export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
 
 /** What she didn't cook: skipped, or swapped (and for what). */
 export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null };
@@ -14,7 +18,7 @@ export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: 
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[] };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[] };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -34,11 +38,26 @@ export function dishes(history: HistoryMeal[]): Dish[] {
   }
   return [...byDish.values()].map((cooks) => ({ ...(cooks.find((c) => c.rating) ?? cooks[0]), lastMade: cooks[0].date, times: cooks.length }));
 }
-export const TASTES = ["All", "Liked", "Didn’t like"] as const;
+/**
+ * "Recipes I've made" is every recipe she has: the dishes made from a plan, newest first, then the rest of the wheel
+ * (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"). A dish is listed once.
+ */
+export function recipeList(history: HistoryMeal[], wheel: WheelRecipe[]): { made: Dish[]; others: WheelRecipe[] } {
+  const twins = new Map(wheel.map((r) => [dishKey(r.title), r]));
+  const made = dishes(history).map((d) => {
+    const twin = twins.get(dishKey(d.title));
+    // An older plan's copy of a dish can lack the picture the wheel's one has.
+    return d.photoUrl || d.imageUrl || !twin ? d : { ...d, imageUrl: twin.photoUrl ?? twin.imageUrl, plate: twin.plate, crop: twin.crop };
+  });
+  const had = new Set(made.map((d) => dishKey(d.title)));
+  const others = [...twins].filter(([key]) => !had.has(key)).map(([, r]) => r);
+  return { made, others: others.sort((a, b) => (b.lastMade ?? "").localeCompare(a.lastMade ?? "") || a.title.localeCompare(b.title)) };
+}
+export const TASTES = ["All", "New", "Liked", "Didn’t like"] as const;
 export type Taste = (typeof TASTES)[number];
 /** Liked is 4 or 5 stars and didn't like is 1 or 2, the same cut-offs Claude is given. */
 export const byTaste = (all: Dish[], taste: Taste) =>
-  taste === "All" ? all : all.filter((d) => d.rating !== null && (taste === "Liked" ? d.rating >= 4 : d.rating <= 2));
+  taste === "All" ? all : taste === "New" ? all.filter((d) => d.isNew) : all.filter((d) => d.rating !== null && (taste === "Liked" ? d.rating >= 4 : d.rating <= 2));
 
 /** Ratings of meals she left out of the copy don't count, this week or later. */
 const counted = (all: Rated[], leftOut: number[]) => latestRatings(all.filter((r) => r.id === undefined || !leftOut.includes(r.id)));

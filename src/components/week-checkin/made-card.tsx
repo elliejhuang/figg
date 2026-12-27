@@ -2,7 +2,11 @@
 
 import { useRef, useState } from "react";
 import { clsx } from "clsx";
+import { FigPhoto } from "../fig";
 import { FoodIcon } from "../food-icons";
+import { Plate } from "../plate";
+import { RecipeImage } from "../recipe-image";
+import { plateFor } from "@/lib/plates";
 import { PERIOD_COLOR, PERIOD_LABEL } from "@/lib/plan/types";
 import type { MadeMeal } from "@/lib/plan/checkin";
 
@@ -24,6 +28,44 @@ export function Stars({ rating, small }: { rating: number; small?: boolean }) {
 }
 
 /**
+ * What a recipe's card says: its photo on its plate, or the fig until there is one, then the name, its facts and the stars in one
+ * column, so every card lines up (Ellie, Dec 27: "the ones that don't have an image, we should put the fill in fig image").
+ */
+export function MealBody({ meal, facts, rate = true }: {
+  meal: Pick<MadeMeal, "title" | "period" | "photoUrl" | "imageUrl" | "recipeId" | "plate" | "crop"> & Partial<Pick<MadeMeal, "note" | "rating">>;
+  facts: (string | false | null)[];
+  /** False for a recipe with no meal to rate. */
+  rate?: boolean;
+}) {
+  const src = meal.photoUrl ?? meal.imageUrl;
+  return (
+    <>
+      <span aria-hidden className="pointer-events-none relative isolate size-16 shrink-0 overflow-hidden rounded-full">
+        <Plate name={plateFor({ id: meal.recipeId ?? 0, plate: meal.plate })}>{src ? <RecipeImage src={src} sizes="64px" draggable={false} crop={meal.crop} /> : <FigPhoto />}</Plate>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
+        <span className="flex items-start gap-1.5 text-[13px] leading-5 text-fig">
+          <FoodIcon name={meal.period} size={20} className="-ml-0.5 shrink-0" />
+          {/* With no room for them all, the line breaks between two facts, never inside one. */}
+          <span>
+            {facts.filter(Boolean).map((f, i, all) => (
+              <span key={i}>
+                {i > 0 && " "}
+                <span className="whitespace-nowrap">{f}{i < all.length - 1 && " ·"}</span>
+              </span>
+            ))}
+          </span>
+        </span>
+        {/* Her own note, since it goes to Claude with the rating. */}
+        {meal.note && <span className="line-clamp-2 text-[13px] leading-5 text-fig">“{meal.note}”</span>}
+        {meal.rating ? <span className="mt-1 flex"><Stars rating={meal.rating} /></span> : rate && <span className="mt-0.5 block text-[13px] leading-5 font-medium text-fig">Rate</span>}
+      </span>
+    </>
+  );
+}
+
+/**
  * One made meal as a compact card in the front page's colours. Tap it to change its rating, note or photo. Swipe it left like an iOS list row:
  * the card slides and a red Remove tile stays put at the trailing edge. Delete or the left arrow opens it from the keyboard.
  */
@@ -33,7 +75,6 @@ export function MadeCard({ meal, onOpen, onRemove }: { meal: MadeMeal; onOpen():
   const g = useRef<{ id: number; sx: number; sy: number; base: number; on: boolean } | null>(null);
   const swiped = useRef(false); // the click that ends a swipe is not a tap
   const color = PERIOD_COLOR[meal.period];
-  const meta = [PERIOD_LABEL[meal.period], meal.minutes ? `${meal.minutes} min` : null].filter(Boolean).join(" · ");
   const open = x <= -REVEAL;
   const clamp = (v: number) => Math.max(-REVEAL * 1.25, Math.min(0, v));
 
@@ -95,26 +136,10 @@ export function MadeCard({ meal, onOpen, onRemove }: { meal: MadeMeal; onOpen():
         Remove
       </button>
       <div
-        className={clsx(
-          "relative flex min-h-[76px] items-center gap-3 rounded-[24px] py-4 pr-5 motion-reduce:!transition-none",
-          meal.photoUrl ? "pl-4" : "pl-5",
-        )}
+        className="relative flex min-h-[76px] items-center gap-3 rounded-[24px] py-3 pr-5 pl-4 motion-reduce:!transition-none"
         style={{ backgroundColor: color, transform: `translate3d(${x}px,0,0)`, transition: dragging ? "none" : "transform 260ms cubic-bezier(0.23,1,0.32,1)" }}
       >
-        {meal.photoUrl && (
-          // eslint-disable-next-line @next/next/no-img-element -- her own upload, shown at thumbnail size
-          <img src={meal.photoUrl} alt="" draggable={false} className="pointer-events-none size-11 shrink-0 rounded-full object-cover" />
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-1.5 text-[13px] leading-5 text-fig">
-            <FoodIcon name={meal.period} size={20} className="-ml-0.5 shrink-0" />
-            {meta}
-          </span>
-          <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
-          {/* Her own note, since it goes to Claude with the rating. */}
-          {meal.note && <span className="line-clamp-2 text-[13px] leading-5 text-fig">“{meal.note}”</span>}
-        </span>
-        {meal.rating ? <Stars rating={meal.rating} /> : <span className="shrink-0 text-[13px] leading-5 font-medium text-fig">Rate</span>}
+        <MealBody meal={meal} facts={[PERIOD_LABEL[meal.period], meal.minutes ? `${meal.minutes} min` : null]} />
         <button
           type="button"
           aria-label={`Edit ${meal.title}`}

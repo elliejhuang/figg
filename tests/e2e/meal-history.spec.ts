@@ -131,3 +131,53 @@ test("with nothing made yet, the profile says what will be there", async ({ page
   await page.goto(`/profile?${DS}`);
   await expect(page.getByText("Meals you make show up here.")).toBeVisible();
 });
+
+const recipesMade = async (page: Page) => {
+  await page.goto(`/plan/import?${DS}`);
+  await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
+  await page.getByRole("button", { name: "About me", exact: true }).click();
+  await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
+  return page.locator("[data-history] [data-card]");
+};
+
+test("Recipes I've made lines up: every picture on a plate, the fig where there's none, and no fact cut in two", async ({ page }) => {
+  made("mon-snack", ", rating = 4");
+  made("tue-dinner");
+  made("mon-lunch", ", rating = 5");
+  sql(`insert into plan_meals (week_id, recipe_id, plan_key, date, period, position, title, status) select week_id, recipe_id, 'again', '2026-12-16', period, 0, title, 'done' from plan_meals where plan_key = 'mon-snack'`);
+  sql(`insert into photos (recipe_id, storage_path, url, is_cover) select recipe_id, 'x', '/vercel.svg', true from plan_meals where plan_key = 'mon-snack'`);
+  const cards = await recipesMade(page);
+  await expect(cards).toHaveCount(6);
+  await expect(cards.locator("[data-plate]")).toHaveCount(6);
+  await expect(cards.locator("img")).toHaveCount(1);
+  await expect(cards.locator("[data-fig=photo]")).toHaveCount(5);
+  const names = await cards.evaluateAll((all) => all.map((c) => c.querySelector(".font-semibold")!.getBoundingClientRect().left));
+  expect(new Set(names.map(Math.round)).size).toBe(1);
+  const snack = cards.filter({ hasText: "2 times" });
+  // Both measured in one go, because the panel is still gliding open.
+  const lines = await snack.locator(".whitespace-nowrap").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(lines).toHaveLength(3);
+  expect(new Set(lines).size).toBe(1);
+});
+
+test("Recipes I've made has the whole wheel after what was made, each dish once, and New has only what's new and made", async ({ page }) => {
+  made("mon-snack", ", rating = 4");
+  made("mon-lunch", ", rating = 5");
+  // An old recipe, made lately; and a dish that is on the wheel under another copy.
+  sql("update recipes set created_at = now() - interval '60 days' where title = 'Cottage cheese and pear'");
+  sql("update recipes set title = 'Chicken, Farro & Cucumber Salad' where title = 'Spicy peanut noodles'");
+  const cards = await recipesMade(page);
+  await expect(cards).toHaveText([/^Cottage cheese and pear/, /^Chicken, farro and cucumber salad/, /^Banana oat pancakes/, /^Lemon herb roast chicken/]);
+  await expect(cards.nth(3)).not.toContainText("Rate");
+  await page.getByRole("button", { name: "New", exact: true }).click();
+  await expect(cards).toHaveText([/^Chicken, farro/]);
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  // One with no meal to rate opens as a recipe, and a change made there shows in the list.
+  await cards.nth(2).click();
+  const recipe = page.getByRole("dialog", { name: "Banana oat pancakes" });
+  await expect(recipe.getByRole("tab", { name: "Ingredients" })).toBeVisible();
+  sql("update recipes set title = 'Banana pancakes' where title = 'Banana oat pancakes'");
+  await page.keyboard.press("Escape");
+  await expect(recipe).toHaveCount(0);
+  await expect(cards.nth(2)).toContainText("Banana pancakes");
+});

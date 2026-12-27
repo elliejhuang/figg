@@ -271,7 +271,7 @@ const THROUGH_ACTIONS = ["importWeek", "markDone", "markSkipped", "swapMeal", "r
 t("every action and read is in this file, so a new one can't be forgotten", () => {
   const modules: Any = { actions, grocery, sheet, plan, checkin, weekNotes, cook, queries, server, notes, cookServer };
   for (const [name, mod] of Object.entries<Any>(modules)) {
-    const covered = new Set([...Object.keys(CALLS[name] ?? {}), ...Object.keys(READS[name] ?? {}), ...(name === "server" ? THROUGH_ACTIONS : []), "stepsOf"]);
+    const covered = new Set([...Object.keys(CALLS[name] ?? {}), ...Object.keys(READS[name] ?? {}), ...(name === "server" ? THROUGH_ACTIONS : []), "stepsOf", "isOnWheel"]);
     const missing = Object.keys(mod).filter((k) => typeof mod[k] === "function" && k !== "default" && !covered.has(k));
     assert.deepEqual(missing, [], `${name}: say here what someone else can do with it`);
   }

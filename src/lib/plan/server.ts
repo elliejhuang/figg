@@ -93,6 +93,10 @@ async function insertRecipe(tx: Tx, ownerId: number, dish: PlanDish, period: Pla
   return row.id;
 }
 
+/** What the Recipes page shows: a recipe from a plan joins the rest only once it's saved to the Rotation list. */
+export const isOnWheel = (r: { id: number; tags: string[]; mealPeriods: string[] }, saved: Set<number>) =>
+  r.mealPeriods.length > 0 && (!r.tags.includes("meal plan") || saved.has(r.id));
+
 /**
  * Whether a recipe, or another with its name, is on the wheel already. By name too, because until
  * Dec 26 every imported plan made new recipes, so one dish can have many ids.
@@ -104,8 +108,7 @@ export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
     getRotationRecipeIds(),
     db.select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods }).from(recipes).where(eq(recipes.ownerId, owner)),
   ]);
-  // The same rule as the Recipes page: a recipe from a plan shows only once it's saved.
-  const shown = all.filter((r) => r.mealPeriods.length && (!r.tags.includes("meal plan") || saved.has(r.id)));
+  const shown = all.filter((r) => isOnWheel(r, saved));
   const names = new Set(shown.map((r) => dishKey(r.title)));
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
   return (recipeId: number) => saved.has(recipeId) || names.has(dishKey(titleOf.get(recipeId) ?? ""));

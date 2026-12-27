@@ -16,7 +16,8 @@ Built, switched off, waiting for Ellie (Dec 27, "let's start building it" and "l
 - Recipes, lists, grocery lists, weeks and learned foods have an owner. Everything else belongs to whoever has what it hangs off. Every read and save goes through `me()`; a new action or read has to be added to `accounts-db.test.ts`, which fails until it is.
 - What's kept on the phone (check-in draft, profile photo, voice log) is put away and brought back when someone else signs in on it (`lib/auth/device.ts`).
 - A friend gets 40 recipe reads and 300 voice questions from Claude a month. Person 1 has no limit. These numbers are a guess.
-- To switch it on, in this order, each needing Ellie's yes: copy the database and photos; run `0015_accounts.sql`; merge; run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- To switch it on, in this order, each needing Ellie's yes: merge PR #48, then #51; run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- `0015_accounts.sql` ran on the live database on Dec 27, with Ellie's yes, after every table was copied.
 - Not tried yet: a real emailed code. The tests use a fixed one.
 - Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
 
@@ -28,6 +29,7 @@ Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals
 - `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
 - A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
+- "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.
 - Tests: `meal-history.spec.ts`. Two locked tests look for the old note box and fail: `deck-sheets` B5 and the "How did it go?" one in `spacing`. They need the separate checker. Friends, hearts, comments and a feed are separate work and need accounts.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
