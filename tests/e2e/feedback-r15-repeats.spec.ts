@@ -147,13 +147,13 @@ test("R15-7 amounts change only while cooking, and only for that meal; the recip
 
   await page.goto(`/cook/${id("wed-dinner")}?page=ingredients&${DS}`);
   await expect(sizes.getByRole("button", { name: "The recipe as written" })).toHaveAttribute("aria-pressed", "true");
-  await expect(list).toContainText("300 g chicken breast");
+  await expect(list).toContainText("300 g Chicken breast");
   const double = sizes.getByRole("button", { name: "Double the recipe" });
   await expect(async () => {
     await double.click();
     await expect(double).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
   }).toPass();
-  await expect(list).toContainText("600 g chicken breast");
+  await expect(list).toContainText("600 g Chicken breast");
   await expect(double).toBeInViewport({ ratio: 1 });
   expect(await sizes.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   if (SHOTS) {
@@ -163,17 +163,17 @@ test("R15-7 amounts change only while cooking, and only for that meal; the recip
   }
 
   await page.reload();
-  await expect(list, "still doubled if she steps out and back").toContainText("600 g chicken breast");
+  await expect(list, "still doubled if she steps out and back").toContainText("600 g Chicken breast");
   await sizes.getByRole("button", { name: "Half the recipe" }).click();
-  await expect(list, "half of the recipe, not of the double").toContainText("150 g chicken breast");
+  await expect(list, "half of the recipe, not of the double").toContainText("150 g Chicken breast");
   await sizes.getByRole("button", { name: "The recipe as written" }).click();
-  await expect(list).toContainText("300 g chicken breast");
+  await expect(list).toContainText("300 g Chicken breast");
   await double.click();
-  await expect(list).toContainText("600 g chicken breast");
+  await expect(list).toContainText("600 g Chicken breast");
   expect(saved()).toBe(before);
 
   await page.goto(`/cook/${id("sat-dinner")}?page=ingredients&${DS}`);
-  await expect(list).toContainText("300 g chicken breast");
+  await expect(list).toContainText("300 g Chicken breast");
   await page.goto(`/?${DS}`);
   const card = page.locator(`[data-meal-card="${id("wed-dinner")}"]`);
   await expect(async () => {

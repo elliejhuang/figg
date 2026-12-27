@@ -25,15 +25,6 @@ async function plan(page: Page) {
   await page.goto(`/?${DS}`);
   await expect(page.getByRole("heading", { level: 1, name: "Plan" })).toBeVisible();
 }
-async function openCard(page: Page, key: string) {
-  const c = card(page, key);
-  const toggle = c.locator("[data-meal-toggle]");
-  await expect(async () => {
-    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
-  }).toPass();
-  return c;
-}
 /** A recipe's sheet, from Plan's History. */
 async function sheet(page: Page) {
   sql("update plan_meals set status = 'done' where plan_key = 'mon-lunch'");
