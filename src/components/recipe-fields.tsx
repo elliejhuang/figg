@@ -10,7 +10,6 @@ import { clsx } from "clsx";
 import type { Ingredient } from "@/db/schema";
 import { shortenAmount, splitAmount } from "@/lib/parse-ingredient";
 import { choiceSlots } from "@/lib/slots";
-import { ScaleButtons } from "./scale-buttons";
 import { Fold } from "./week-checkin/fold";
 
 /** Text that turns into a field where it stands. `onSave` runs only when it changed; a refused value (false) puts the old one back. */
@@ -114,16 +113,11 @@ export type IngredientEdits = {
   addSwap(row: Ingredient, line: string): void;
 };
 
-export function SheetIngredients({ rows, servings, onServings, onScale, scaling, edits }: { rows: Ingredient[]; servings: number; onServings(n: number): void; onScale(factor: number): void; scaling: boolean; edits: IngredientEdits }) {
+export function SheetIngredients({ rows, servings, onServings, edits }: { rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
   // A plain ingredient that was left out isn't listed.
   const slots = choiceSlots(rows).filter((s) => s.options.length > 1 || s.options[0].selected);
   return (
     <>
-      {slots.length > 0 && (
-        <div className="pt-1 pb-2">
-          <ScaleButtons onScale={onScale} disabled={scaling} />
-        </div>
-      )}
       <ul>
         {slots.map(({ options }) =>
           options.length > 1 ? <Choice key={options[0].id} options={options} edits={edits} /> : <Line key={options[0].id} row={options[0]} edits={edits} />,

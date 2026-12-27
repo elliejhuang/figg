@@ -33,7 +33,7 @@ Live (PR #37, Dec 26): recipe photos sit on decorated plates, on the wheel, in t
 
 Live (PR #42, Dec 26): the Photo sheet can turn a photo a quarter turn and pick which plate it sits on (`recipes.plate`, from `drizzle/0013_plate.sql`, already on the live database). Turning saves a new, upright picture and leaves the old file in storage. A recipe with no plate picked keeps the one it was dealt.
 
-Live (PR #36, round 13, Ellie's voice call on Dec 26): add ingredient at the left edge with an example; ½×, 2× and 4× on the recipe sheet and on an open Plan card; bolder macros on Plan cards; the swap sheet in the meals' colours with photos; Skipped laid out like Made; repeats aren't added to the wheel, the swap list or the plan. Tests: `feedback-r13.spec.ts`, `scale-line.test.ts`.
+Live (PR #36, round 13, Ellie's voice call on Dec 26): add ingredient at the left edge with an example; bolder macros on Plan cards; the swap sheet in the meals' colours with photos; Skipped laid out like Made; repeats aren't added to the wheel, the swap list or the plan. Tests: `feedback-r13.spec.ts`.
 
 Live (PR #38, round 14, Ellie, Dec 26): Plan's switch is Make and History. History lists made and skipped meals together, from every week, each with a way back into the plan.
 
@@ -41,7 +41,9 @@ Live (PR #40, Ellie, Dec 26: "making the animations more intentional like the ca
 
 Merged, live with the next build (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Locked `r1` R1-6 looks for the old apple icon by its library name and fails; Groceries is still an apple. It needs the separate checker.
 
-Waiting for review (round 15, Ellie, Dec 26: "I want the old recipe card to show up and not a new one"): a dish Claude plans again uses the recipe already saved, from any week, on the wheel or not. Adding a recipe that's already on the Recipes page, by hand or from a link, text or photo, shows the saved one first. Tests: `feedback-r15-repeats.spec.ts`, `dish-key.test.ts`. Plans imported before this left hidden copies of the same dishes in the database; nothing was merged or deleted.
+Live (PR #49, round 15, Ellie, Dec 26: "I want the old recipe card to show up and not a new one"): a dish Claude plans again uses the recipe already saved, from any week, on the wheel or not. Adding a recipe that's already on the Recipes page, by hand or from a link, text or photo, shows the saved one first. Tests: `feedback-r15-repeats.spec.ts`, `dish-key.test.ts`. Plans imported before this left hidden copies of the same dishes in the database; nothing was merged or deleted.
+
+Waiting for review (round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cooking screen's Ingredients page only, for the meal being made. They're gone from the recipe sheet and the Plan card. Test: R15-7.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
@@ -92,7 +94,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - "Make again" adds a copy of the meal to today, so the old one keeps its day and rating. Swapped-out meals from earlier weeks aren't listed, only made and skipped ones.
 - Macros on a card are four bold numbers with their names under them (Ellie, Dec 26: the single small line was hard to see). Still no rings.
 - One dish is one recipe. `savedDishes` in `plan/server.ts` is the only place that decides what counts as a repeat, by name through `dishKey`: capitals, accents, punctuation, "&" and a plural "s" don't count, a different word does. Names aren't unique in the database on purpose, because with accounts two people can each have the same dish.
-- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. Changing or doubling a recipe changes it on every day it's planned.
+- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. Editing a recipe changes it on every day it's planned.
 - Each time a meal is made is still its own row in History. Old plans have copies of the same dish, so "already on the wheel" and a swap's photo go by name too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
 - "Make today" adds a skipped or swapped-out meal to today and leaves the rest of the plan alone. "Undo skip" shows only while its day is still ahead, and "Undo swap" only while the meal that replaced it hasn't been made or skipped.
 - Renaming a recipe renames its planned meals, unless Claude gave the meal a different name.
@@ -106,7 +108,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - No Edit button. Everything saves where it's typed; tap the photo, tags or calories to change them, each in its own bottom sheet.
 - The calories sheet opens as the per-serving total and a plain list, one number a line. Tapping an ingredient opens its Scan label and calories, protein, fat and fiber, one ingredient at a time. Carbs and sugar follow the calories.
 
-- ½×, 2× and 4× rewrite the amounts themselves, so Plan, voice mode and calories all follow; servings change with them. Undo restores every line as written. Half of 1 serving stays 1 serving with half the calories, and meals still in the plan take that number. The rules for what in a line scales are in `scale-line.ts`.
+- ½×, 1×, 2× and 4× live only on the cooking screen (Ellie, Dec 26: "just double it for the time I'm making it", "only ... when you're actually cooking"). It's the same resize voice uses, kept on the phone with her place in the recipe and forgotten once the meal is made. Nothing is saved to the recipe, the plan or other days.
 
 **Voice**
 - Common requests are handled in the app. Anything else goes to Claude Haiku 5.5 through `/api/cook/ask`.
