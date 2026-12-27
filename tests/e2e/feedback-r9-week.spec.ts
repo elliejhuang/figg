@@ -12,7 +12,6 @@ async function week(page: Page, saved?: unknown) {
 }
 const about = async (page: Page) => { await page.getByRole("button", { name: "About me", exact: true }).click(); await page.waitForTimeout(450); };
 const box = async (l: Locator) => (await l.boundingBox())!;
-const note = (page: Page) => page.getByRole("dialog").getByRole("textbox", { name: "Note" });
 
 test("R9-w1 the button on Plan and the page it opens have the same name", async ({ page }) => {
   await pinClock(page);
@@ -55,21 +54,19 @@ test("R9-w3 tapping a last-week meal opens it; rating, note and photo are saved 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.waitForTimeout(300);
   await page.mouse.click(b.x + 60, b.y + 30);
-  await expect(note(page)).toHaveValue("Too dry");
   await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("R0lGODlhAQABAAAAACwAAAAAAQABAAA=", "base64") });
   await expect(page.getByRole("button", { name: "Change photo" }).last()).toBeVisible();
   await page.getByRole("radio", { name: "5 stars" }).click();
-  await note(page).fill("Better with feta");
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(card.getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
-  await expect(card).toContainText("Better with feta");
+  await expect(card).toContainText("Too dry");
   await expect(card.locator("img")).toHaveCount(1);
-  expect(sql("select rating || note from plan_meals where plan_key = 'tue-dinner'")).toBe("5Better with feta");
+  expect(sql("select rating || note from plan_meals where plan_key = 'tue-dinner'")).toBe("5Too dry");
 });
 
-test("R9-w4 Recipes I've made: one card per dish, from any week, sorted into liked and didn't like as ratings change", async ({ page }) => {
+test("R9-w4 Recipes I've made: one card per dish, from any week, with its latest rating", async ({ page }) => {
   sql("update plan_meals set status = 'done' where period = 'snack' and plan_key in ('mon-snack', 'tue-snack')");
   sql("update plan_meals set status = 'done', rating = 1 where plan_key = 'mon-lunch'");
   sql("update plan_meals set status = 'done', rating = 5 where plan_key = 'mon-dinner'");
@@ -78,17 +75,17 @@ test("R9-w4 Recipes I've made: one card per dish, from any week, sorted into lik
   await about(page);
   await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
   const list = page.locator("[data-history] li");
-  await expect(list).toHaveCount(3);
-  await expect(list.filter({ hasText: "Cottage cheese and pear" })).toContainText("2 times");
-  await page.getByRole("button", { name: "Didn’t like" }).click();
-  await expect(list).toHaveCount(1);
-  await list.first().getByRole("button").click();
+  // The three dishes she made, then the three seeded recipes that are only on the wheel.
+  await expect(list).toHaveCount(6);
+  await expect(list.filter({ hasText: "Cottage cheese and pear" })).toHaveCount(1);
+  // Round 16 (Ellie, Dec 27): liked and didn't like are just the stars now, not pages of their own.
+  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "New"]);
+  const lunch = list.filter({ hasText: "Chicken, farro and cucumber salad" });
+  await lunch.getByRole("button", { name: /^Edit/ }).click();
   await page.getByRole("radio", { name: "4 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
-  await expect(list).toHaveCount(0);
-  await page.getByRole("button", { name: "Liked", exact: true }).click();
-  await expect(list).toHaveCount(2);
+  await expect(lunch.getByRole("img", { name: "4 out of 5 stars" })).toBeVisible();
   expect(sql("select rating from plan_meals where plan_key = 'mon-lunch'")).toBe("4");
 });
 
@@ -151,6 +148,9 @@ test("R9-w7 a dish rated 4 or 5 gets a second page to add it to the wheel; it is
   await expect(sheet.getByRole("heading", { name: "Add it to your wheel?" })).toBeFocused();
   await sheet.getByRole("button", { name: "Add to wheel" }).click();
   await expect(sheet.getByRole("heading", { name: "It’s on your wheel" })).toBeVisible();
+  // Ellie, Dec 26 evening: then "it pulls up the recipe for you to make any tweaks".
+  await expect(sheet.getByRole("heading", { name: "Any tweaks for next time?" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toHaveCount(0);
   expect(onWheel()).toBe("1");
   await rate("4 stars");

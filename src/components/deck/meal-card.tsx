@@ -3,6 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { VoiceLink } from "../voice/voice-link";
+import { Notes } from "../last-note";
 import { DetailTabs, type DetailTab } from "../detail-tabs";
 import { FoodIcon } from "../food-icons";
 import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal } from "@/lib/plan/types";
@@ -76,7 +77,7 @@ type Row = { amount: string; name: string; note: string | null };
  * open, it grows to its full height. The height is measured and animated, so the card glides instead of popping.
  * Feedback r5: open, it shows either tab, and glides between their heights too.
  */
-function Details({ items, steps, tab, open, reduced, panelId, tabId }: { items: Row[]; steps: string[]; tab: DetailTab; open: boolean; reduced: boolean; panelId: string; tabId: string }) {
+function Details({ items, steps, notes, tab, open, reduced, panelId, tabId }: { items: Row[]; steps: string[]; notes: React.ReactNode; tab: DetailTab; open: boolean; reduced: boolean; panelId: string; tabId: string }) {
   const inner = useRef<HTMLDivElement>(null);
   const [h, setH] = useState<{ preview: number; full: number } | null>(null);
 
@@ -146,6 +147,7 @@ function Details({ items, steps, tab, open, reduced, panelId, tabId }: { items: 
         ) : (
           <p className="py-1 text-[15px] leading-5 text-fig">No steps listed</p>
         )}
+        {tab === "steps" && notes}
       </div>
     </div>
   );
@@ -399,7 +401,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
 
         {/* Feedback r1: tapping the preview opens it too (the button above is the keyboard path). Open, it's for reading: a tap there only puts a swiped card back. */}
         <div onClick={open && !swiped ? undefined : tap} className={open ? undefined : "cursor-pointer"}>
-          <Details items={rows} steps={meal.steps} tab={tab} open={open} reduced={reduced} panelId={`${uid}-panel`} tabId={`${uid}-${tab}`} />
+          <Details items={rows} steps={meal.steps} notes={<Notes recipe={meal.recipeNotes} last={meal.lastNote} className="pt-3" />} tab={tab} open={open} reduced={reduced} panelId={`${uid}-panel`} tabId={`${uid}-${tab}`} />
         </div>
 
         <Collapse open={open} reduced={reduced}>

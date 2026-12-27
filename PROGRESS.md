@@ -4,10 +4,22 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-26
-**Live version:** `main` after PR #47, deployed on Vercel.
+**Last updated:** 2026-12-27
+**Live version:** `main` after PR #50, deployed on Vercel.
 
 ## Now
+
+Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"): ready to merge. `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
+
+- The rating sheet (her second round, same evening): a round photo button, and purple stars. It has no note box (Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note"): "Any tweaks for next time?" opens the full recipe on its steps, and so does adding the meal to the wheel. Notes written there before are kept. A comment for friends can go on this sheet once there are accounts.
+- Notes live under the steps, never at the top (Ellie): the recipe's own (`recipes.notes`), then the newest note from a time it was made, by dish name. Same on the open Plan card.
+- The servings stepper says "This recipe makes".
+- `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
+- A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
+- Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
+- "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. Locked `r7` R7-8 taps "Didn't like" and needs the separate checker. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.
+- New recipe page (Ellie, Dec 27: "it should be in a circle with the borders"): Add photo is an empty plate and Import recipe is a button in the top right corner. The page deals the plate (`dealPlate`), and saving keeps it, so the photo stays on the plate it was seen on.
+- Tests: `meal-history.spec.ts`. Two locked tests look for the old note box and fail: `deck-sheets` B5 and the "How did it go?" one in `spacing`. They need the separate checker. Friends, hearts, comments and a feed are separate work and need accounts.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
 
@@ -39,11 +51,11 @@ Live (PR #38, round 14, Ellie, Dec 26): Plan's switch is Make and History. Histo
 
 Live (PR #40, Ellie, Dec 26: "making the animations more intentional like the card color expanding to fill the background"): a card's colour grows into the cooking screen with its title, and closing shrinks it back onto that card, still open and where it was; a recipe's photo travels between the wheel, or a History row, and its sheet; one white pill slides between tabs while the list fades in; a swapped meal settles into its card and the word History answers a skip. Tests: `feedback-r14-motion.spec.ts`. Not yet seen on an iPhone.
 
-Merged, live with the next build (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Locked `r1` R1-6 looks for the old apple icon by its library name and fails; Groceries is still an apple. It needs the separate checker.
+Live (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Locked `r1` R1-6 looks for the old apple icon by its library name and fails; Groceries is still an apple. It needs the separate checker.
 
 Live (PR #49, round 15, Ellie, Dec 26: "I want the old recipe card to show up and not a new one"): a dish Claude plans again uses the recipe already saved, from any week, on the wheel or not. Adding a recipe that's already on the Recipes page, by hand or from a link, text or photo, shows the saved one first. Tests: `feedback-r15-repeats.spec.ts`, `dish-key.test.ts`. Plans imported before this left hidden copies of the same dishes in the database; nothing was merged or deleted.
 
-Waiting for review (round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cooking screen's Ingredients page only, for the meal being made. They're gone from the recipe sheet and the Plan card. Test: R15-7.
+Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cooking screen's Ingredients page only, for the meal being made. They're gone from the recipe sheet and the Plan card. Test: R15-7.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 

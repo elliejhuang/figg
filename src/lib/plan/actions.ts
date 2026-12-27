@@ -71,9 +71,11 @@ export async function deckUnagain(copyId: number) {
 export async function rateMeal(mealId: number, rating: number | null, note: string) {
   await rateMealRow(mealId, rating, note);
   revalidatePath("/");
+  revalidatePath("/profile");
 }
 
 export async function saveToWheel(mealId: number) {
   await saveMealToWheel(mealId);
   revalidatePath("/");
+  revalidatePath("/profile");
 }

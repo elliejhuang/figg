@@ -24,7 +24,7 @@ import type { MealPeriod } from "@/lib/meal-periods";
 import { type PlanDish, type PlanWeek } from "./format";
 import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
-import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption } from "./types";
+import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -91,6 +91,10 @@ async function insertRecipe(tx: Tx, dish: PlanDish, period: PlanPeriod): Promise
   return row.id;
 }
 
+/** What the Recipes page shows: a recipe from a plan joins the rest only once it's saved to the Rotation list. */
+export const isOnWheel = (r: { id: number; tags: string[]; mealPeriods: string[] }, saved: Set<number>) =>
+  r.mealPeriods.length > 0 && (!r.tags.includes("meal plan") || saved.has(r.id));
+
 /**
  * Whether a recipe, or another with its name, is on the wheel already. By name too, because until
  * Dec 26 every imported plan made new recipes, so one dish can have many ids.
@@ -101,11 +105,71 @@ export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
     getRotationRecipeIds(),
     db.select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods }).from(recipes),
   ]);
-  // The same rule as the Recipes page: a recipe from a plan shows only once it's saved.
-  const shown = all.filter((r) => r.mealPeriods.length && (!r.tags.includes("meal plan") || saved.has(r.id)));
+  const shown = all.filter((r) => isOnWheel(r, saved));
   const names = new Set(shown.map((r) => dishKey(r.title)));
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
   return (recipeId: number) => saved.has(recipeId) || names.has(dishKey(titleOf.get(recipeId) ?? ""));
+}
+
+/** Her newest note on each dish, by name, because older plans left one dish with several recipes. */
+async function getLastNotes(): Promise<(title: string) => LastNote | null> {
+  const rows = await db
+    .select({ title: planMeals.title, text: planMeals.note, date: planMeals.date })
+    .from(planMeals)
+    .where(and(eq(planMeals.status, "done"), isNotNull(planMeals.note)))
+    .orderBy(desc(planMeals.date), desc(planMeals.id));
+  const newest = new Map<string, LastNote>();
+  for (const { title, text, date } of rows) if (text && !newest.has(dishKey(title))) newest.set(dishKey(title), { text, date });
+  return (title) => newest.get(dishKey(title)) ?? null;
+}
+
+export async function getLastNote(title: string): Promise<LastNote | null> {
+  if (process.env.OFFLINE_DB === "1") return null;
+  return (await getLastNotes())(title);
+}
+
+/** Every time she has made something, newest first. The same dish made twice is two meals. */
+export async function getMadeMeals(): Promise<MadeTime[]> {
+  if (process.env.OFFLINE_DB === "1") return [];
+  const made = eq(planMeals.status, "done");
+  const [rows, shots, onWheel] = await Promise.all([
+    db
+      .select({ meal: planMeals, imageUrl: recipes.imageUrl, plate: recipes.plate, x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom })
+      .from(planMeals)
+      .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+      .where(made)
+      .orderBy(desc(planMeals.date), desc(planMeals.position), desc(planMeals.id)),
+    db
+      .select({ id: photos.id, recipeId: photos.recipeId, mealId: photos.planMealId, url: photos.url })
+      .from(photos)
+      .where(inArray(photos.recipeId, db.select({ id: planMeals.recipeId }).from(planMeals).where(made)))
+      .orderBy(desc(photos.isCover), asc(photos.position), asc(photos.id)),
+    getOnWheel(),
+  ]);
+  const cover = new Map<number, string>();
+  const own = new Map<number, string>();
+  for (const s of shots) if (!cover.has(s.recipeId)) cover.set(s.recipeId, s.url);
+  // A photo changed later is added after the first one, so the last one wins.
+  for (const s of [...shots].sort((a, b) => a.id - b.id)) if (s.mealId !== null) own.set(s.mealId, s.url);
+  return rows.map(({ meal, imageUrl, plate, x, y, zoom }) => {
+    const main = cover.get(meal.recipeId) ?? imageUrl;
+    const photoUrl = own.get(meal.id) ?? null;
+    return {
+      mealId: meal.id,
+      recipeId: meal.recipeId,
+      title: meal.title,
+      date: meal.date,
+      rating: meal.rating,
+      note: meal.note,
+      inRotation: onWheel(meal.recipeId),
+      period: meal.period as PlanPeriod,
+      photoUrl,
+      imageUrl: main,
+      plate,
+      // Where the photo's circle sits was set on the recipe's main photo and means nothing on another.
+      crop: photoUrl && photoUrl !== main ? null : { x, y, zoom },
+    };
+  });
 }
 
 /** The saved recipe a dish goes by. `macros` are the recipe's own, or null when it has none or the plan just made it. */
@@ -333,7 +397,7 @@ export async function getDeckData(): Promise<DeckData | null> {
   if (!week) return null;
 
   const rows = await db
-    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method })
+    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes })
     .from(planMeals)
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(eq(planMeals.weekId, week.id))
@@ -347,7 +411,7 @@ export async function getDeckData(): Promise<DeckData | null> {
     .innerJoin(recipes, eq(listMembers.recipeId, recipes.id))
     .where(eq(lists.name, ROTATION_LIST));
 
-  const onWheel = await getOnWheel();
+  const [onWheel, lastNote] = [await getOnWheel(), await getLastNotes()];
   const queued = rows.filter((r) => r.meal.status === "queued");
   const planned = new Set(queued.map((r) => dishKey(r.meal.title)));
   // Feedback r5: skipped meals she can still make. One already swapped into another slot (its copy's key ends
@@ -417,7 +481,7 @@ export async function getDeckData(): Promise<DeckData | null> {
 
   const titleOf = new Map(rows.map((r) => [r.meal.id, r.meal.title]));
   const recipeTitle = new Map(rows.map((r) => [r.meal.recipeId, r.title]));
-  const toDeck = ({ meal, imageUrl }: Pick<(typeof rows)[number], "meal" | "imageUrl">): DeckMeal => {
+  const toDeck = ({ meal, imageUrl, notes }: Pick<(typeof rows)[number], "meal" | "imageUrl" | "notes">): DeckMeal => {
     const period = meal.period as PlanPeriod;
     const swapOptions: SwapOption[] = dedupeSwaps([
       ...rows
@@ -452,6 +516,8 @@ export async function getDeckData(): Promise<DeckData | null> {
       inRotation: onWheel(meal.recipeId),
       rating: meal.rating,
       note: meal.note,
+      lastNote: meal.status === "queued" ? lastNote(meal.title) : null,
+      recipeNotes: notes,
       swappedTo: meal.swappedTo,
       swappedFor: titleOf.get(meal.swappedTo ?? -1) ?? null,
       swapOptions,
@@ -789,6 +855,7 @@ export async function getCookedMeal(mealId: number): Promise<CookedMeal | null> 
     rating: meal.rating,
     note: meal.note,
     inRotation: onWheel(meal.recipeId),
+    period: meal.period as PlanPeriod,
     photoUrl: photo?.url ?? null,
   };
 }

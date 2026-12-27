@@ -17,7 +17,7 @@ const SPIN_MS = 1300; // then the wheel turns once
 const REST_MS = 700; // a moment to see it there before the sheet closes
 
 /** The page after a good rating: the dish waits in the middle of the wheel, and adding it drops it in and spins. */
-export function WheelStep({ title, image, onAdd, onClose }: { title: string; image: string | null; onAdd(): Promise<void>; onClose(): void }) {
+export function WheelStep({ title, image, onAdd, onAdded, onClose }: { title: string; image: string | null; onAdd(): Promise<void>; /** Once it has been seen landing on the wheel. */ onAdded(): void; onClose(): void }) {
   const [state, setState] = useState<"ask" | "saving" | "added">("ask");
   const [failed, setFailed] = useState(false);
   const still = useReducedMotion();
@@ -47,7 +47,7 @@ export function WheelStep({ title, image, onAdd, onClose }: { title: string; ima
     const later = (ms: number, f: () => void) => timers.current.push(setTimeout(f, ms));
     // One click per place that passes the top, slowing down as the wheel does.
     if (!still) OTHERS.forEach((_, i) => later(LAND_MS + SPIN_MS * (1 - Math.cbrt(1 - (i + 1) / (OTHERS.length + 1))), () => wheelClick()));
-    later(still ? 1200 : LAND_MS + SPIN_MS + REST_MS, onClose);
+    later(still ? 1200 : LAND_MS + SPIN_MS + REST_MS, onAdded);
   }
 
   return (

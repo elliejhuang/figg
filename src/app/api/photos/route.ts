@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { photos, recipes } from "@/db/schema";
+import { photos, planMeals, recipes } from "@/db/schema";
 import { PHOTO_BUCKET, createAdminClient } from "@/lib/supabase";
 import { checkPhotoBatch, sniffImageType } from "@/lib/photo-validate";
 
@@ -50,6 +50,13 @@ export async function POST(request: Request) {
 
   // "Change" on the editor's photo: the new upload replaces the cover.
   const makeCover = form.get("cover") === "1";
+
+  // From the cooked sheet: the photo is of this one time the recipe was made.
+  const mealId = Number(form.get("mealId"));
+  const [meal] =
+    Number.isInteger(mealId) && mealId > 0
+      ? await db.select({ id: planMeals.id }).from(planMeals).where(and(eq(planMeals.id, mealId), eq(planMeals.recipeId, recipeId)))
+      : [];
 
   const files = form.getAll("files").filter((f): f is File => f instanceof File);
   if (!files.length) {
@@ -120,6 +127,7 @@ export async function POST(request: Request) {
         url: storage.getPublicUrl(path).data.publicUrl,
         position: nextPosition + index,
         isCover: (count === 0 || makeCover) && index === 0,
+        planMealId: meal?.id ?? null,
       });
     }
   } catch (error) {

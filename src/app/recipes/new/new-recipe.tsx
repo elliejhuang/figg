@@ -3,10 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronLeft, Image as ImageIcon, Link2, Loader2, Type } from "lucide-react";
-import { COVER_PHOTO_INPUT_ID, EMPTY_DRAFT, RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
+import { Camera, ChevronLeft, Link2, Loader2, Type } from "lucide-react";
+import { EMPTY_DRAFT, RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
 import { ImportClient, readPhoto, toDraft } from "../import/import-client";
 import type { LearnedFoods } from "@/lib/nutrition";
+import type { PlateName } from "@/lib/plates";
 
 // The phone sheet's own "Scan a photo" input — separate from the desktop
 // header's, so picking a photo there can read it inline instead of handing
@@ -32,9 +33,11 @@ const SHEET_TITLE: Record<SheetStep, string> = {
 export function NewRecipe({
   uploadsEnabled,
   learnedFoods,
+  plate,
 }: {
   uploadsEnabled: boolean;
   learnedFoods: LearnedFoods;
+  plate: PlateName;
 }) {
   const router = useRouter();
   // A photo handed straight to ImportClient's own page: every desktop scan,
@@ -114,6 +117,7 @@ export function NewRecipe({
         initial={imported}
         uploadsEnabled={uploadsEnabled}
         learnedFoods={learnedFoods}
+        plate={plate}
         onClose={() => setImported(null)}
         onSaved={(id) => router.push(`/recipes/${id}`)}
       />
@@ -128,6 +132,7 @@ export function NewRecipe({
         initialImage={scan}
         uploadsEnabled={uploadsEnabled}
         learnedFoods={learnedFoods}
+        plate={plate}
       />
     );
   }
@@ -161,8 +166,9 @@ export function NewRecipe({
         initial={EMPTY_DRAFT}
         uploadsEnabled={uploadsEnabled}
         learnedFoods={learnedFoods}
-        // On a wide screen only — a phone gets "Import recipe" right under
-        // the (empty) photo box instead (see belowPhoto below).
+        plate={plate}
+        // On a wide screen only — a phone gets "Import recipe" top right
+        // instead (see corner below).
         header={
           <div className="mb-3.5 hidden grid-cols-3 gap-1.5 sm:grid">
             <label
@@ -182,32 +188,11 @@ export function NewRecipe({
             </Link>
           </div>
         }
-        // On a phone, the box itself is "Add photo" — tap anywhere in it.
-        // "Import recipe" lives right under it now, not inside it.
-        photoMenu={
-          <label
-            htmlFor={COVER_PHOTO_INPUT_ID}
-            className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-2 sm:hidden"
-          >
-            <ImageIcon size={26} strokeWidth={0.75} className="text-faint" />
-            <span className="flex flex-col items-center text-[14px] leading-[18px] font-medium text-faint">
-              <span>Add photo</span>
-              <span>
-                or{" "}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setStep("menu");
-                  }}
-                  className="underline decoration-1 [text-underline-position:from-font]"
-                >
-                  Import recipe
-                </button>
-              </span>
-            </span>
-          </label>
+        // Ellie, Dec 27: "in the top right corner so it's taking up less space".
+        corner={
+          <button type="button" onClick={() => setStep("menu")} className="flex min-h-11 items-center rounded-btn bg-stone px-5 text-[15px] leading-5 font-semibold sm:hidden">
+            Import recipe
+          </button>
         }
         onClose={() => router.push("/")}
         onSaved={(id) => router.push(`/recipes/${id}`)}

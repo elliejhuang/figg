@@ -1,18 +1,37 @@
 "use server";
 
-import { asc, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { asc, eq, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { photos, planMeals } from "@/db/schema";
+import { planMeals } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
-import { getCurrentWeek, getOnWheel } from "./server";
+import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel } from "./server";
+import { listRecipes } from "@/lib/queries";
+import { dishKey } from "@/lib/dish-key";
 import type { LastWeek } from "./checkin";
 
 const periodOf = (p: string) => ((PLAN_PERIODS as readonly string[]).includes(p) ? (p as PlanPeriod) : "dinner");
 
-/** Last week's check-in input: what she made on the newest imported week (rating, note, photo), and what she skipped or swapped. */
+const NEW_DAYS = 30;
+
+/** Every recipe's picture and plate, which dishes are new, and the ones on the wheel. */
+async function recipeBook() {
+  const [all, saved] = await Promise.all([listRecipes(), getRotationRecipeIds()]);
+  // Older plans left one dish with several recipes, so a dish is as old as its first one.
+  const added = new Map<string, number>();
+  for (const r of all) added.set(dishKey(r.title), Math.min(added.get(dishKey(r.title)) ?? Infinity, r.createdAt.getTime()));
+  const since = Date.now() - NEW_DAYS * 86_400_000;
+  const looks = new Map(
+    all.map((r) => [r.id, { photoUrl: r.coverPhotoUrl, imageUrl: r.imageUrl, plate: r.plate, crop: { x: r.photoFocusX, y: r.photoFocusY, zoom: r.photoZoom }, isNew: added.get(dishKey(r.title))! >= since }]),
+  );
+  const wheel = all.filter((r) => isOnWheel(r, saved)).map((r) => ({ recipeId: r.id, title: r.title, periods: r.mealPeriods, lastMade: r.lastCookedAt?.toISOString().slice(0, 10) ?? null, ...looks.get(r.id)! }));
+  return { look: (id: number) => looks.get(id) ?? { photoUrl: null }, wheel };
+}
+
+/** Last week's check-in input: what she made on the newest imported week (rating, note, photo), what she skipped or swapped, and every recipe she has. */
 export async function lastWeekAction(): Promise<LastWeek> {
   const week = await getCurrentWeek();
-  if (!week) return { made: [], missed: [], targets: "", history: [] };
+  const { look, wheel } = await recipeBook();
+  if (!week) return { made: [], missed: [], targets: "", history: [], wheel };
   const all = await db
     .select()
     .from(planMeals)
@@ -25,16 +44,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
     .from(planMeals)
     .where(or(eq(planMeals.status, "done"), isNotNull(planMeals.rating)));
   const onWheel = await getOnWheel();
-  // One query for all of them: cover first, then by position, so the first row seen per recipe is the one shown.
-  const ids = [...new Set(past.map((r) => r.recipeId))];
-  const shots = !ids.length ? [] : await db
-    .select({ recipeId: photos.recipeId, url: photos.url })
-    .from(photos)
-    .where(inArray(photos.recipeId, ids))
-    .orderBy(desc(photos.isCover), asc(photos.position));
-  const photoOf = new Map<number, string>();
-  for (const p of shots) if (!photoOf.has(p.recipeId)) photoOf.set(p.recipeId, p.url);
-  const history = past.map(({ weekId, ...r }) => ({ ...r, period: periodOf(r.period), thisWeek: weekId === week.id, inRotation: onWheel(r.recipeId), photoUrl: photoOf.get(r.recipeId) ?? null }));
+  const history = past.map(({ weekId, ...r }) => ({ ...r, period: periodOf(r.period), thisWeek: weekId === week.id, inRotation: onWheel(r.recipeId), ...look(r.recipeId) }));
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
   const missed = all
     .filter((r) => r.status === "skipped" || r.status === "swapped")
@@ -49,9 +59,9 @@ export async function lastWeekAction(): Promise<LastWeek> {
     minutes: r.minutes,
     rating: r.rating,
     note: r.note,
-    photoUrl: photoOf.get(r.recipeId) ?? null,
+    ...look(r.recipeId),
     recipeId: r.recipeId,
     inRotation: onWheel(r.recipeId),
   }));
-  return { made, missed, targets, history };
+  return { made, missed, targets, history, wheel };
 }

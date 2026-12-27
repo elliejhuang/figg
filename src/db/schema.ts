@@ -10,6 +10,7 @@ import {
   primaryKey,
   date,
   jsonb,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
@@ -145,9 +146,11 @@ export const photos = pgTable(
     position: integer("position").notNull().default(0),
     // The one that represents the recipe in lists and cards.
     isCover: boolean("is_cover").default(false).notNull(),
+    // The time it was made that this shows, so making a dish again gets its own picture. Null: the recipe in general.
+    planMealId: integer("plan_meal_id").references((): AnyPgColumn => planMeals.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (t) => [index("photos_recipe_idx").on(t.recipeId)],
+  (t) => [index("photos_recipe_idx").on(t.recipeId), index("photos_plan_meal_idx").on(t.planMealId)],
 );
 
 /**

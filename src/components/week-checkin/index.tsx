@@ -16,11 +16,13 @@ import { importWeekAction, rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { lastWeekAction } from "@/lib/plan/checkin-actions";
 import {
   AUTO, CYCLE, EMPTY_STATE, SEASONS, STORAGE_KEY, buildCopyText, ratingsOf, reviveState, seasonOf,
-  type CheckinState, type HistoryMeal, type LastWeek, type MadeMeal,
+  type CheckinState, type HistoryMeal, type LastWeek, type MadeMeal, type WheelRecipe,
 } from "@/lib/plan/checkin";
-import { PERIOD_LABEL, type CookedMeal } from "@/lib/plan/types";
+import { PERIOD_COLOR, PERIOD_LABEL, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { MadeCard } from "./made-card";
+import { wheelPeriod } from "./history";
+import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
 import { FactorRow } from "./factor-row";
 import { Attachments, type Attachment } from "./attachments";
@@ -81,6 +83,7 @@ export function WeekCheckin() {
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
+  const [recipe, setRecipe] = useState<WheelRecipe | null>(null);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -170,7 +173,7 @@ export function WeekCheckin() {
 
   const edit = (m: MadeMeal) => {
     if (m.recipeId === undefined) return;
-    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, photoUrl: m.photoUrl });
+    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl, imageUrl: m.imageUrl });
   };
   /** A saved change shows everywhere the meal does, without loading the page again. */
   const changed = (is: (m: MadeMeal) => boolean, change: Partial<MadeMeal>) => {
@@ -187,9 +190,9 @@ export function WeekCheckin() {
       const recipe = editing?.recipeId;
       changed((m) => m.recipeId === recipe, { inRotation: true });
     },
-    async uploadPhoto(recipeId, file, replace) {
-      const photoUrl = await uploadToRecipe(recipeId, file, replace);
-      changed((m) => m.recipeId === recipeId, { photoUrl });
+    async uploadPhoto(recipeId, file, replace, mealId) {
+      const photoUrl = await uploadToRecipe(recipeId, file, replace, mealId);
+      changed((m) => m.recipeId === recipeId, { photoUrl, crop: undefined });
       return photoUrl;
     },
   };
@@ -216,7 +219,7 @@ export function WeekCheckin() {
       </Link>
       <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Plan next week</h1>
 
-      <AboutMe state={state} patch={patch} history={history} onEdit={edit} />
+      <AboutMe state={state} patch={patch} history={history} wheel={rest.wheel ?? []} onEdit={edit} onOpen={setRecipe} />
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (
@@ -389,6 +392,21 @@ export function WeekCheckin() {
             </div>
           )}
         </div>
+      )}
+      {recipe && (
+        <RecipeSheet
+          key={recipe.recipeId}
+          recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl ?? null, coverPhotoUrl: recipe.photoUrl, plate: recipe.plate }}
+          color={PERIOD_COLOR[wheelPeriod(recipe)]}
+          onClose={() => {
+            setRecipe(null);
+            // Its name, photo or place on the wheel may have changed in there. If this fails the list just stays as it was.
+            lastWeekAction().then(({ made, ...others }) => {
+              setMeals(made);
+              setRest(others);
+            }, () => {});
+          }}
+        />
       )}
       {editing && <CookedSheet key={editing.mealId} meal={editing} actions={editActions} onClose={() => setEditing(null)} />}
     </div>
