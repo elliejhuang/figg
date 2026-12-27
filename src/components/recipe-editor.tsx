@@ -70,7 +70,7 @@ export function RecipeEditor({
   learnedFoods,
   mode,
   header,
-  belowPhoto,
+  corner,
   plate,
   onClose,
   onSaved,
@@ -84,8 +84,8 @@ export function RecipeEditor({
   mode: "new" | "edit" | "import";
   /** Shown under the top bar: on the New screen, the ways to bring a recipe in. */
   header?: ReactNode;
-  /** Shown under the empty plate, before the title: on the New screen (phone), "Import recipe". */
-  belowPhoto?: ReactNode;
+  /** Shown top right until there's a photo: on the New screen (phone), "Import recipe". */
+  corner?: ReactNode;
   /** The plate the photo sits on here, and is saved on. */
   plate: PlateName;
   onClose: () => void;
@@ -222,6 +222,7 @@ export function RecipeEditor({
         >
           <X size={20} strokeWidth={1.75} />
         </button>
+        {!shownPhoto && corner}
         <button
           onClick={save}
           disabled={pending}
@@ -278,8 +279,6 @@ export function RecipeEditor({
           />
         </div>
       )}
-
-      {!shownPhoto && belowPhoto}
 
       <div className="pt-5 pb-4">
         <input
