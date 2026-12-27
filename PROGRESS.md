@@ -5,7 +5,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-26
-**Live version:** `main` after PR #45, deployed on Vercel. PR #44 (icons) is merged but not live yet: Vercel hit its daily build limit on Dec 26, and the next build of `main` brings it in.
+**Live version:** `main` after PR #47, deployed on Vercel.
 
 ## Now
 
@@ -40,6 +40,8 @@ Live (PR #38, round 14, Ellie, Dec 26): Plan's switch is Make and History. Histo
 Live (PR #40, Ellie, Dec 26: "making the animations more intentional like the card color expanding to fill the background"): a card's colour grows into the cooking screen with its title, and closing shrinks it back onto that card, still open and where it was; a recipe's photo travels between the wheel, or a History row, and its sheet; one white pill slides between tabs while the list fades in; a swapped meal settles into its card and the word History answers a skip. Tests: `feedback-r14-motion.spec.ts`. Not yet seen on an iPhone.
 
 Merged, live with the next build (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Locked `r1` R1-6 looks for the old apple icon by its library name and fails; Groceries is still an apple. It needs the separate checker.
+
+Waiting for review (round 15, Ellie, Dec 26: "I want the old recipe card to show up and not a new one"): a dish Claude plans again uses the recipe already saved, from any week, on the wheel or not. Adding a recipe that's already on the Recipes page, by hand or from a link, text or photo, shows the saved one first. Tests: `feedback-r15-repeats.spec.ts`, `dish-key.test.ts`. Plans imported before this left hidden copies of the same dishes in the database; nothing was merged or deleted.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
@@ -89,7 +91,9 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - Plan has two lists behind one switch: Make, and History (Ellie, Dec 26; it was To make, Skipped and Made for a day). History mixes made, skipped and swapped-out meals, newest first, and goes back through every week. The end of the row has the stars, or the word Skipped or Swapped.
 - "Make again" adds a copy of the meal to today, so the old one keeps its day and rating. Swapped-out meals from earlier weeks aren't listed, only made and skipped ones.
 - Macros on a card are four bold numbers with their names under them (Ellie, Dec 26: the single small line was hard to see). Still no rings.
-- The same dish has a new recipe every week, so "already on the wheel" goes by name as well as by recipe. A swap's photo does too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
+- One dish is one recipe. `savedDishes` in `plan/server.ts` is the only place that decides what counts as a repeat, by name through `dishKey`: capitals, accents, punctuation, "&" and a plural "s" don't count, a different word does. Names aren't unique in the database on purpose, because with accounts two people can each have the same dish.
+- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. Changing or doubling a recipe changes it on every day it's planned.
+- Each time a meal is made is still its own row in History. Old plans have copies of the same dish, so "already on the wheel" and a swap's photo go by name too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
 - "Make today" adds a skipped or swapped-out meal to today and leaves the rest of the plan alone. "Undo skip" shows only while its day is still ahead, and "Undo swap" only while the meal that replaced it hasn't been made or skipped.
 - Renaming a recipe renames its planned meals, unless Claude gave the meal a different name.
 

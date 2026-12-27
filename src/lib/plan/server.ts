@@ -425,7 +425,9 @@ export async function getDeckData(): Promise<DeckData | null> {
         .filter((r) => r.meal.id !== meal.id)
         .map((r): SwapOption => ({ key: `alt:${r.meal.id}`, source: "alternate", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, optionPhoto(r.meal.recipeId, r.title, r.imageUrl)) })),
       ...rows
-        .filter((r) => r.meal.period === period && ["skipped", "swapped", "done"].includes(r.meal.status) && r.meal.recipeId !== meal.recipeId)
+        .filter((r) => r.meal.period === period && ["skipped", "swapped", "done"].includes(r.meal.status))
+        // Nor its own leftovers, or what it's leftovers of. A repeat under its own name goes in dedupeSwaps.
+        .filter((r) => r.meal.recipeId !== meal.recipeId || !(r.meal.leftoverOfKey || meal.leftoverOfKey))
         .map((r): SwapOption => ({ key: `week:${r.meal.id}`, source: "week", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, optionPhoto(r.meal.recipeId, r.title, r.imageUrl)), when: WHEN[r.meal.status] })),
       ...rotation
         // Ellie, Dec 26: nothing that's already in the plan. One she can trade days with is offered as that instead.
