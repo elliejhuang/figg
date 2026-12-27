@@ -37,12 +37,12 @@ export const FigSlice = memo(function FigSlice({ className }: { className?: stri
   );
 });
 
-/** What a recipe without a photo shows: the app icon's fig, faded into the plate so it doesn't pass for a photo (Ellie, Dec 26). */
-export const FigPhoto = memo(function FigPhoto() {
+/** What a recipe without a photo shows: the app icon's fig, faded into the plate so it doesn't pass for a photo (Ellie, Dec 26). `bright` is the icon itself, on the sign-in page. */
+export const FigPhoto = memo(function FigPhoto({ bright = false }: { bright?: boolean }) {
   return (
     <svg aria-hidden data-fig="photo" viewBox="0 0 100 100" className="absolute inset-0 size-full">
       <rect width="100" height="100" fill={GLAZE} />
-      <g opacity="0.5" transform="translate(13 9) scale(0.74)">
+      <g opacity={bright ? 1 : 0.5} transform="translate(13 9) scale(0.74)">
         <FigBody />
         <circle cx="39" cy="64" r="9" fill="#fff" />
         <circle cx="61" cy="64" r="9" fill="#fff" />

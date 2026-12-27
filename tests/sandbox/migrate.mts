@@ -14,5 +14,8 @@ await client.unsafe(`
     return null;
   end $$;
   create or replace trigger first_person after truncate on people execute function sandbox_first_person();`);
+// Older browser tests put rows in by hand, from before rows had owners. The two-person tests go without, like the live database.
+if (!url.endsWith("/recipes_two"))
+  for (const name of ["recipes", "lists", "grocery_lists", "plan_weeks", "learned_ingredients"]) await client.unsafe(`alter table ${name} alter column owner_id set default 1`);
 await client.end();
 console.log("sandbox: migrated");

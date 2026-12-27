@@ -7,9 +7,15 @@ import { CODE_EVERY_MS } from "@/lib/auth/rules";
 
 type Step = "email" | "code" | "name";
 
+/** Into the app with a full load, not a link or a redirect: the phone's own copy of things has to become this person's first (lib/auth/device). */
+export function Enter({ next }: { next: string }) {
+  useEffect(() => window.location.replace(next), [next]);
+  return null;
+}
+
 /** Email, then the code that was sent to it, then a name the first time. */
-export function SignIn({ next }: { next: string }) {
-  const [step, setStep] = useState<Step>("email");
+export function SignIn({ next, start }: { next: string; start: Step }) {
+  const [step, setStep] = useState<Step>(start);
   const [email, setEmail] = useState("");
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +36,7 @@ export function SignIn({ next }: { next: string }) {
     setValue("");
     setError(null);
   };
-  // A full load, not a link: the page has to start again as this person.
+  // Same as <Enter>, which the page also shows by itself once there's someone with a name.
   const enter = () => window.location.replace(next);
 
   const run = async (work: () => Promise<{ error?: string }>, then: () => void) => {
@@ -78,7 +84,7 @@ export function SignIn({ next }: { next: string }) {
   return (
     <div className="mx-auto max-w-sm pt-[12vh]">
       <div aria-hidden className="relative size-20 overflow-hidden rounded-full">
-        <FigPhoto />
+        <FigPhoto bright />
       </div>
       <h1 className="mt-6 text-[28px] leading-9 font-medium tracking-[-0.02em]">{words.title}</h1>
       <p className="mt-1 text-[15px] leading-5 text-secondary [overflow-wrap:anywhere]">{words.hint}</p>

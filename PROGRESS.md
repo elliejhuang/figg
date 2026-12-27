@@ -9,6 +9,17 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+Built, switched off, waiting for Ellie (Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
+
+- `ACCOUNTS=on` switches it on. Without it nothing changes: everything belongs to person 1 and nobody signs in.
+- Email, then a code sent to it, no password (Ellie). Supabase makes and emails the code; who's invited and staying signed in are our own tables (`people`, `sessions`). Code: `src/lib/auth/`, `/sign-in`, `/account`.
+- Recipes, lists, grocery lists, weeks and learned foods have an owner. Everything else belongs to whoever has what it hangs off. Every read and save goes through `me()`; a new action or read has to be added to `accounts-db.test.ts`, which fails until it is.
+- What's kept on the phone (check-in draft, profile photo, voice log) is put away and brought back when someone else signs in on it (`lib/auth/device.ts`).
+- A friend gets 40 recipe reads and 300 voice questions from Claude a month. Person 1 has no limit. These numbers are a guess.
+- To switch it on, in this order, each needing Ellie's yes: copy the database and photos; run `0015_accounts.sql`; merge; run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- Not tried yet: a real emailed code. The tests use a fixed one.
+- Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
+
 Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"): ready to merge. `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
 
 - The rating sheet (her second round, same evening): a round photo button, and purple stars. It has no note box (Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note"): "Any tweaks for next time?" opens the full recipe on its steps, and so does adding the meal to the wheel. Notes written there before are kept. A comment for friends can go on this sheet once there are accounts.
