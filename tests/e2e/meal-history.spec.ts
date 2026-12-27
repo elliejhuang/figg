@@ -242,3 +242,19 @@ test("one swipe left on a recipe with no meal to rate does nothing, and a short 
   await expect(row("Cottage cheese and pear").getByRole("button", { name: "Delete" })).toBeHidden();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("a new recipe's photo sits on a plate before it's saved, and stays on that plate", async ({ page }) => {
+  await page.route("**/api/import", (r) => r.fulfill({ json: { recipe: { title: "Miso eggplant", imageUrl: "/vercel.svg", servings: 2, tags: [], nutrition: null, ingredientLines: ["1 eggplant"], stepLines: ["Roast it."] } } }));
+  await page.goto(`/recipes/import?mode=text&${DS}`);
+  await page.getByRole("textbox").first().fill("Miso eggplant");
+  await page.getByRole("button", { name: /^(Read|Import)/ }).click();
+  const photo = page.getByRole("img", { name: /Photo in its circle/ });
+  await expect(photo).toBeVisible();
+  const rim = await photo.locator("xpath=preceding-sibling::*[1]").innerHTML();
+  const lunch = page.getByRole("button", { name: "Lunch" });
+  await lunch.click();
+  await page.getByRole("button", { name: "Save", exact: true }).last().click();
+  await expect.poll(() => sql("select plate is not null from recipes where title = 'Miso eggplant'")).toBe("t");
+  await page.waitForURL(/\/recipes\/\d+$/);
+  await expect.poll(() => page.locator("svg").evaluateAll((all, saved) => all.some((s) => s.innerHTML === saved), rim)).toBe(true);
+});

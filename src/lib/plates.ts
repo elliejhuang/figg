@@ -18,3 +18,6 @@ export const isPlate = (name: unknown): name is PlateName => PLATES.includes(nam
 
 /** The plate picked for a recipe, or else the one it's dealt, which stays the same whatever is added or removed around it. */
 export const plateFor = (recipe: { id: number; plate?: string | null }): PlateName => (isPlate(recipe.plate) ? recipe.plate : PLATES[recipe.id % PLATES.length]);
+
+/** A plate for a recipe that hasn't been saved yet, so has no number to be dealt one by. */
+export const dealPlate = (): PlateName => PLATES[Math.floor(Math.random() * PLATES.length)];

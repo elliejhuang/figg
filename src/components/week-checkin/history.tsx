@@ -48,7 +48,7 @@ export function History({ list: { made, others, hidden }, onEdit, onOpen, onDele
       </div>
       {dishes.length + rest.length ? (
         <>
-          <p className="mb-3 text-[13px] leading-5 text-secondary">Swipe right to delete, left to edit your rating. Deleting hides it from Claude, not your wheel.</p>
+          <p className="mb-3 text-[13px] leading-5 text-secondary"><span className="block">Swipe right to delete, left to edit your rating.</span> Deleting hides it from Claude, not your wheel.</p>
           <ul className="flex flex-col gap-3">
             {dishes.map((d: Dish) => (
               <li key={d.id}>
