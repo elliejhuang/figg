@@ -202,10 +202,11 @@ test("Recipes I've made: swipe left edits the rating; swipe right deletes, which
   const cards = await recipesMade(page);
   await page.waitForTimeout(500);
   await expect(page.getByText("Deleting hides it from Claude, not your wheel.")).toBeVisible();
+  await expect(page.getByText(/swipe right/i)).toHaveCount(0);
   const row = (name: string) => page.locator("[data-history] li").filter({ hasText: name });
 
   await swipe(page, row("Cottage cheese and pear"), -130);
-  await row("Cottage cheese and pear").getByRole("button", { name: "Edit rating" }).click();
+  await row("Cottage cheese and pear").getByRole("button", { name: "Edit", exact: true }).click();
   await page.getByRole("radio", { name: "2 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(row("Cottage cheese and pear").getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
@@ -237,7 +238,7 @@ test("one swipe left on a recipe with no meal to rate does nothing, and a short 
   await page.waitForTimeout(500);
   const row = (name: string) => page.locator("[data-history] li").filter({ hasText: name });
   await swipe(page, row("Banana oat pancakes"), -130);
-  await expect(row("Banana oat pancakes").getByRole("button", { name: "Edit rating" })).toHaveCount(0);
+  await expect(row("Banana oat pancakes").getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);
   await swipe(page, row("Cottage cheese and pear"), 30);
   await expect(row("Cottage cheese and pear").getByRole("button", { name: "Delete" })).toBeHidden();
   await expect(page.getByRole("dialog")).toHaveCount(0);

@@ -33,14 +33,14 @@ export function History({ list: { made, others, hidden }, onEdit, onOpen, onDele
   const card = "py-3 pr-3 pl-4";
   return (
     <div data-history>
-      <div role="group" aria-label="Show" className="mb-3 flex flex-wrap gap-2">
+      <div role="group" aria-label="Show" className="mb-3 flex gap-2">
         {TASTES.map((t) => (
           <button
             key={t}
             type="button"
             aria-pressed={t === taste}
             onClick={() => setTaste(t)}
-            className={clsx("min-h-11 rounded-btn px-4 text-[15px] leading-5 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ink", t === taste ? "bg-fig text-white" : "bg-white text-ink")}
+            className={clsx("min-h-11 flex-1 rounded-btn px-4 text-[15px] leading-5 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ink", t === taste ? "bg-fig text-white" : "bg-white text-ink")}
           >
             {t}
           </button>
@@ -48,11 +48,11 @@ export function History({ list: { made, others, hidden }, onEdit, onOpen, onDele
       </div>
       {dishes.length + rest.length ? (
         <>
-          <p className="mb-3 text-[13px] leading-5 text-secondary"><span className="block">Swipe right to delete, left to edit your rating.</span> Deleting hides it from Claude, not your wheel.</p>
+          <p className="mb-3 text-[13px] leading-5 text-secondary">Deleting hides it from Claude, not your wheel.</p>
           <ul className="flex flex-col gap-3">
             {dishes.map((d: Dish) => (
               <li key={d.id}>
-                <SwipeCard clip label={d.title} openLabel={`Edit ${d.title}`} color={PERIOD_COLOR[d.period]} start={remove(d.title)} end={{ label: "Edit rating", onPress: () => onEdit(d) }} className={card} onOpen={() => onEdit(d)}>
+                <SwipeCard clip label={d.title} openLabel={`Edit ${d.title}`} color={PERIOD_COLOR[d.period]} start={remove(d.title)} end={{ label: "Edit", onPress: () => onEdit(d) }} className={card} onOpen={() => onEdit(d)}>
                   <MealBody meal={d} />
                 </SwipeCard>
               </li>

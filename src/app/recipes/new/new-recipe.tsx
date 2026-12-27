@@ -167,8 +167,8 @@ export function NewRecipe({
         uploadsEnabled={uploadsEnabled}
         learnedFoods={learnedFoods}
         plate={plate}
-        // On a wide screen only — a phone gets "Import recipe" right under
-        // the empty plate instead (see belowPhoto below).
+        // On a wide screen only — a phone gets "Import recipe" top right
+        // instead (see corner below).
         header={
           <div className="mb-3.5 hidden grid-cols-3 gap-1.5 sm:grid">
             <label
@@ -188,12 +188,11 @@ export function NewRecipe({
             </Link>
           </div>
         }
-        belowPhoto={
-          <div className="mt-3 flex justify-center sm:hidden">
-            <button type="button" onClick={() => setStep("menu")} className="flex min-h-11 items-center rounded-btn bg-stone px-5 text-[15px] leading-5 font-semibold">
-              Import recipe
-            </button>
-          </div>
+        // Ellie, Dec 27: "in the top right corner so it's taking up less space".
+        corner={
+          <button type="button" onClick={() => setStep("menu")} className="flex min-h-11 items-center rounded-btn bg-stone px-5 text-[15px] leading-5 font-semibold sm:hidden">
+            Import recipe
+          </button>
         }
         onClose={() => router.push("/")}
         onSaved={(id) => router.push(`/recipes/${id}`)}
