@@ -17,6 +17,7 @@ Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals
 - `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
 - A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
+- "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.
 - Tests: `meal-history.spec.ts`. Two locked tests look for the old note box and fail: `deck-sheets` B5 and the "How did it go?" one in `spacing`. They need the separate checker. Friends, hearts, comments and a feed are separate work and need accounts.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):

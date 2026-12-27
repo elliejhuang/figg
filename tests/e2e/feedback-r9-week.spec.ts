@@ -75,7 +75,8 @@ test("R9-w4 Recipes I've made: one card per dish, from any week, sorted into lik
   await about(page);
   await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
   const list = page.locator("[data-history] li");
-  await expect(list).toHaveCount(3);
+  // The three dishes she made, then the three seeded recipes that are only on the wheel.
+  await expect(list).toHaveCount(6);
   await expect(list.filter({ hasText: "Cottage cheese and pear" })).toContainText("2 times");
   await page.getByRole("button", { name: "Didn’t like" }).click();
   await expect(list).toHaveCount(1);

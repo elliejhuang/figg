@@ -3,7 +3,7 @@ import { MealDeck } from "@/components/deck";
 import { TopBar } from "@/components/deck/top-bar";
 import { TodayView } from "@/components/today-view";
 import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel } from "@/lib/plan/actions";
-import { getCookedMeal, getDeckData, getRotationRecipeIds } from "@/lib/plan/server";
+import { getCookedMeal, getDeckData, getRotationRecipeIds, isOnWheel } from "@/lib/plan/server";
 import { listRecipes } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +24,7 @@ export default async function HomePage({
 
   if (view === "recipes") {
     const rotation = await getRotationRecipeIds();
-    const recipes = (await listRecipes()).filter(
-      (r) => r.mealPeriods.length && (!r.tags.includes("meal plan") || rotation.has(r.id)),
-    );
+    const recipes = (await listRecipes()).filter((r) => isOnWheel(r, rotation));
     return (
       <>
         {/* Feedback r1: the h1 lives in the wheel view now ("Recipes for dinner"), so no title in the corner. */}
