@@ -132,3 +132,71 @@ test("R15-6 a pasted recipe she has is caught as soon as it's read; a plan-only 
   await page.waitForTimeout(800);
   await expect(d).toHaveCount(0);
 });
+
+/**
+ * Ellie, Dec 26: "just double it for the time I'm making it", then "that should only be available in voice mode when you're
+ * actually cooking". Tacos are planned on Monday, Wednesday, Saturday and Sunday.
+ */
+test("R15-7 amounts change only while cooking, and only for that meal; the recipe and its other days don't", async ({ page }) => {
+  const id = (key: string) => sql(`select id from plan_meals where plan_key = '${key}'`);
+  const saved = () => sql(`select r.servings || ' ' || r.calories || ' ' || (select string_agg(raw, ';' order by position) from ingredients where recipe_id = r.id) || (select string_agg(calories::text, ',' order by id) from plan_meals) from recipes r where r.id = ${recipeOf("wed-dinner")}`);
+  const before = saved();
+  const sizes = page.getByRole("group", { name: "Change all amounts" });
+  const list = page.getByRole("region", { name: "Ingredients" });
+  await pinClock(page);
+
+  await page.goto(`/cook/${id("wed-dinner")}?page=ingredients&${DS}`);
+  await expect(sizes.getByRole("button", { name: "The recipe as written" })).toHaveAttribute("aria-pressed", "true");
+  await expect(list).toContainText("300 g Chicken breast");
+  const double = sizes.getByRole("button", { name: "Double the recipe" });
+  await expect(async () => {
+    await double.click();
+    await expect(double).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
+  }).toPass();
+  await expect(list).toContainText("600 g Chicken breast");
+  await expect(double).toBeInViewport({ ratio: 1 });
+  expect(await sizes.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  if (SHOTS) {
+    await page.addStyleTag({ content: "nextjs-portal { display: none }" });
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/cooking-doubled.png` });
+  }
+
+  await page.reload();
+  await expect(list, "still doubled if she steps out and back").toContainText("600 g Chicken breast");
+  await sizes.getByRole("button", { name: "Half the recipe" }).click();
+  await expect(list, "half of the recipe, not of the double").toContainText("150 g Chicken breast");
+  await sizes.getByRole("button", { name: "The recipe as written" }).click();
+  await expect(list).toContainText("300 g Chicken breast");
+  await double.click();
+  await expect(list).toContainText("600 g Chicken breast");
+  expect(saved()).toBe(before);
+
+  await page.goto(`/cook/${id("sat-dinner")}?page=ingredients&${DS}`);
+  await expect(list).toContainText("300 g Chicken breast");
+  await page.goto(`/?${DS}`);
+  const card = page.locator(`[data-meal-card="${id("wed-dinner")}"]`);
+  await expect(async () => {
+    const toggle = card.locator("[data-meal-toggle]");
+    if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
+  }).toPass();
+  await expect(card).toContainText("300 g");
+  await expect(sizes).toHaveCount(0);
+  await page.goto(`/?view=recipes&${DS}`);
+  await page.locator('[role="option"][aria-selected="true"]').click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Amount" }).first()).toBeVisible();
+  await expect(sizes).toHaveCount(0);
+});
+
+test("R15-8 on the smallest phone the sizes fit, and a long list still scrolls above them", async ({ page }) => {
+  sql(`insert into ingredients (recipe_id, raw, name, quantity, unit, position, selected) select ${recipeOf("wed-dinner")}, n || '0 g extra ' || n, 'extra ' || n, n * 10, 'g', 20 + n, true from generate_series(1, 14) n`);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await pinClock(page);
+  await page.goto(`/cook/${sql("select id from plan_meals where plan_key = 'wed-dinner'")}?page=ingredients&${DS}`);
+  const sizes = page.getByRole("group", { name: "Change all amounts" });
+  await expect(sizes.getByRole("button", { name: "Four times the recipe" })).toBeInViewport({ ratio: 1 });
+  const [box, list] = [(await sizes.boundingBox())!, page.getByRole("region", { name: "Ingredients" })];
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight && e.getBoundingClientRect().height > 100)).toBe(true);
+});

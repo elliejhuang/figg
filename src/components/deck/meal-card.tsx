@@ -3,7 +3,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { VoiceLink } from "../voice/voice-link";
-import { ScaleButtons } from "../scale-buttons";
 import { Notes } from "../last-note";
 import { DetailTabs, type DetailTab } from "../detail-tabs";
 import { FoodIcon } from "../food-icons";
@@ -52,9 +51,6 @@ type Props = {
   onDone(): void;
   onSkip(): void;
   onSwap(): void;
-  /** Half, double or four times every amount. Missing: not offered. */
-  onScale?(factor: number): void;
-  scaling?: boolean;
 };
 
 /** Height animates 0 → auto via grid rows. Closed content is inert (out of tab order and the a11y tree) and invisible once the fold ends. */
@@ -181,7 +177,7 @@ function tiles(x: number, w: number, armed: boolean): { key: ActionKey; size: nu
 }
 
 /** One meal as a solid coloured card. Tap to open it; swipe left for Swap and Skip, right for Made it. */
-export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onToggle, onDone, onSkip, onSwap, onScale, scaling }: Props) {
+export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onToggle, onDone, onSkip, onSwap }: Props) {
   const [drag, setDrag] = useState<number | null>(null); // the card's offset while a finger is on it
   const [exit, setExit] = useState<"done" | "skip" | null>(null);
   const [folding, setFolding] = useState<number | null>(null); // the height it folds from once it has left
@@ -402,14 +398,6 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
         )}
 
         <DetailTabs label="Meal details" className="mx-5 mt-1" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
-
-        {onScale && (
-          <Collapse open={open && tab === "ingredients"} reduced={reduced}>
-            <div className="px-5 pt-3">
-              <ScaleButtons onScale={onScale} disabled={scaling} />
-            </div>
-          </Collapse>
-        )}
 
         {/* Feedback r1: tapping the preview opens it too (the button above is the keyboard path). Open, it's for reading: a tap there only puts a swiped card back. */}
         <div onClick={open && !swiped ? undefined : tap} className={open ? undefined : "cursor-pointer"}>
