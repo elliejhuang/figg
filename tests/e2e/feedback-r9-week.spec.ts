@@ -12,7 +12,6 @@ async function week(page: Page, saved?: unknown) {
 }
 const about = async (page: Page) => { await page.getByRole("button", { name: "About me", exact: true }).click(); await page.waitForTimeout(450); };
 const box = async (l: Locator) => (await l.boundingBox())!;
-const note = (page: Page) => page.getByRole("dialog").getByRole("textbox", { name: "Note" });
 
 test("R9-w1 the button on Plan and the page it opens have the same name", async ({ page }) => {
   await pinClock(page);
@@ -55,18 +54,16 @@ test("R9-w3 tapping a last-week meal opens it; rating, note and photo are saved 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.waitForTimeout(300);
   await page.mouse.click(b.x + 60, b.y + 30);
-  await expect(note(page)).toHaveValue("Too dry");
   await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("R0lGODlhAQABAAAAACwAAAAAAQABAAA=", "base64") });
   await expect(page.getByRole("button", { name: "Change photo" }).last()).toBeVisible();
   await page.getByRole("radio", { name: "5 stars" }).click();
-  await note(page).fill("Better with feta");
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(card.getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
-  await expect(card).toContainText("Better with feta");
+  await expect(card).toContainText("Too dry");
   await expect(card.locator("img")).toHaveCount(1);
-  expect(sql("select rating || note from plan_meals where plan_key = 'tue-dinner'")).toBe("5Better with feta");
+  expect(sql("select rating || note from plan_meals where plan_key = 'tue-dinner'")).toBe("5Too dry");
 });
 
 test("R9-w4 Recipes I've made: one card per dish, from any week, sorted into liked and didn't like as ratings change", async ({ page }) => {

@@ -33,13 +33,12 @@ test("adding a meal to the wheel opens its recipe for tweaks, on the steps, with
   await page.goto(`/?${DS}`);
   const sheet = await madeIt(page, "Cottage cheese and pear");
   await sheet.getByRole("radio", { name: "4 stars" }).click();
-  await sheet.getByLabel("Note").fill("Less pear");
   await sheet.getByRole("button", { name: "Done" }).click();
   await sheet.getByRole("button", { name: "Add to wheel" }).click();
   const recipe = page.getByRole("dialog", { name: "Cottage cheese and pear" });
   await expect(recipe.getByRole("heading", { name: "Any tweaks for next time?" })).toBeVisible();
   await expect(recipe.getByRole("tab", { name: "Steps" })).toHaveAttribute("aria-selected", "true");
-  await expect(recipe.locator("[data-last-note]")).toHaveText(/Less pear/);
+  await expect(recipe.getByText("It’s on your wheel.")).toBeVisible();
   await expect(recipe.getByRole("button", { name: "Delete recipe" })).toHaveCount(0);
   const step = recipe.getByRole("textbox", { name: "Step" }).first();
   await step.fill("Slice half a pear on top.");
@@ -50,6 +49,30 @@ test("adding a meal to the wheel opens its recipe for tweaks, on the steps, with
   await expect(recipe).toHaveCount(0);
   await expect.poll(() => sql("select method || '|' || notes from recipes where notes is not null")).toBe("Slice half a pear on top.|Good with honey");
   expect(sql("select count(*) from list_recipes")).toBe("1");
+});
+
+test("the rating asks for tweaks on the full recipe, with no note box of its own, and keeps an older note", async ({ page }) => {
+  sql("update plan_meals set note = 'Ripe pear' where plan_key = 'mon-snack'");
+  await page.goto(`/?${DS}`);
+  const sheet = await madeIt(page, "Cottage cheese and pear");
+  await expect(sheet.getByRole("textbox")).toHaveCount(0);
+  await sheet.getByRole("radio", { name: "4 stars" }).click();
+  await sheet.getByRole("button", { name: "Any tweaks for next time?" }).click();
+  const recipe = page.getByRole("dialog", { name: "Cottage cheese and pear" });
+  await expect(recipe.getByRole("heading", { name: "Any tweaks for next time?" })).toBeVisible();
+  await expect(recipe.getByText("It’s on your wheel.")).toHaveCount(0);
+  await expect(recipe.locator("[data-last-note]")).toHaveText(/Ripe pear/);
+  await recipe.getByRole("textbox", { name: "Notes" }).fill("Less pear");
+  // Escape closes only the recipe; the rating is still there, as it was.
+  await page.keyboard.press("Escape");
+  await expect(recipe).toHaveCount(0);
+  await expect(sheet.getByRole("radio", { name: "4 stars" })).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await sheet.getByRole("button", { name: "Add to wheel" }).click();
+  // The recipe has been looked at already, so it isn't opened a second time.
+  await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 8000 });
+  await expect.poll(() => sql("select notes from recipes where title = 'Cottage cheese and pear'")).toBe("Less pear");
+  expect(sql("select rating || note from plan_meals where plan_key = 'mon-snack'")).toBe("4Ripe pear");
 });
 
 test("not adding it to the wheel ends there, and 3 stars isn't asked", async ({ page }) => {
@@ -82,7 +105,6 @@ test("the profile shows every time a meal was made, each with its own photo", as
 
   await tiles(page).nth(0).click();
   await page.getByRole("radio", { name: "2 stars" }).click();
-  await page.getByLabel("Note").fill("Too sweet");
   await page.getByRole("button", { name: "Done" }).click();
   await expect(tiles(page).nth(0).getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
   // The first time keeps its own rating.

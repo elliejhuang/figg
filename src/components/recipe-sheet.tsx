@@ -41,13 +41,13 @@ type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
  */
-export function RecipeSheet({ recipe, color, photo, tweaking = false, onClose }: {
+export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
   recipe: SheetRecipe;
   color: string;
   /** The round photo it was opened from, which travels into the sheet and back. */
   photo?(): HTMLElement | null;
-  /** Just added to the wheel: asks for changes, opens on the steps, and can't be deleted, which would take the meal just made with it. */
-  tweaking?: boolean;
+  /** Opened after a meal, from its rating or once it's on the wheel: asks for changes, opens on the steps, and can't be deleted, which would take the meal just made with it. */
+  tweaking?: "rated" | "added";
   onClose(): void;
 }) {
   const { id } = recipe;
@@ -339,7 +339,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking = false, onClose }:
           {tweaking && (
             <div className="pt-6 pr-12">
               <h2 className="text-[20px] leading-7 font-medium text-ink">Any tweaks for next time?</h2>
-              <p className="text-[15px] leading-5 text-fig">It’s on your wheel.</p>
+              {tweaking === "added" && <p className="text-[15px] leading-5 text-fig">It’s on your wheel.</p>}
             </div>
           )}
           <header className={clsx("flex items-center gap-4", tweaking ? "pt-5" : "pt-[60px]")}>

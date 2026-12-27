@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { Camera, Lock, Star, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Camera, ChevronRight, Star, X } from "lucide-react";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { useFocusTrap } from "./use-focus-trap";
@@ -9,7 +9,7 @@ import { WheelStep } from "./wheel-step";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 
 export type CookedActions = {
-  /** rating null = not rated; a note can be saved on its own. */
+  /** rating null = not rated. The note is the one the meal already has: a rating must not clear it. */
   rate(mealId: number, rating: number | null, note: string): Promise<void>;
   saveToWheel(mealId: number): Promise<void>;
   /** Uploads a photo of this meal to its recipe and returns its URL. `replace` makes it the one shown. Defaults to POST /api/photos. */
@@ -32,8 +32,8 @@ export async function uploadToRecipe(recipeId: number, file: File, replace: bool
 }
 
 /**
- * After a meal is made: a photo, a 1 to 5 rating and a note to herself. A light sheet over a light backdrop. Done saves what
- * changed; for a dish she liked (4 or 5 stars) that isn't on the wheel yet, a second page then offers to add it, and adding it
+ * After a meal is made: a photo, a 1 to 5 rating, and the recipe itself for any tweaks or notes (it has no note box of its own).
+ * A light sheet over a light backdrop. Done saves what changed; for a dish she liked (4 or 5 stars) that isn't on the wheel yet, a second page then offers to add it, and adding it
  * opens the recipe for any tweaks (Ellie, Dec 26).
  */
 export function CookedSheet({
@@ -48,10 +48,10 @@ export function CookedSheet({
   const [photo, setPhoto] = useState<string | null>(meal.photoUrl);
   const [busy, setBusy] = useState<"photo" | "save" | null>(null);
   const [rating, setRating] = useState(meal.rating ?? 0);
-  const [note, setNote] = useState(meal.note ?? "");
+  // The recipe, opened over the rating to change it. "seen" once it has been, so adding to the wheel doesn't ask again.
+  const [tweaks, setTweaks] = useState<"open" | "seen" | null>(null);
   const [page, setPage] = useState<"rate" | "wheel" | "tweak">("rate");
   const [error, setError] = useState<string | null>(null);
-  const noteId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const saveRef = useRef<() => Promise<void>>(async () => {});
@@ -89,9 +89,8 @@ export function CookedSheet({
   const stars = useRef({ saved: meal.rating ?? 0, queue: Promise.resolve() });
   function pickStars(n: number) {
     setRating(n);
-    const { mealId, note: savedNote } = meal;
     stars.current.queue = stars.current.queue
-      .then(() => actions.rate(mealId, n > 0 ? n : null, savedNote ?? ""))
+      .then(() => actions.rate(meal.mealId, n > 0 ? n : null, meal.note ?? ""))
       // Done tries again, and says so if that fails too.
       .then(() => void (stars.current.saved = n), () => {});
   }
@@ -104,10 +103,9 @@ export function CookedSheet({
     setError(null);
     setBusy("save");
     try {
-      // A note alone is worth keeping: don't make a rating the price of saving it.
       await stars.current.queue;
-      if (rating !== stars.current.saved || note.trim() !== (meal.note ?? "")) {
-        await actions.rate(meal.mealId, rating > 0 ? rating : null, note);
+      if (rating !== stars.current.saved) {
+        await actions.rate(meal.mealId, rating > 0 ? rating : null, meal.note ?? "");
       }
       if (done && rating >= 4 && !meal.inRotation) {
         setBusy(null);
@@ -122,24 +120,24 @@ export function CookedSheet({
 
   // Closing the sheet: from the first page that also saves, from the second there is nothing left to save.
   const leave = async () => {
-    if (page === "rate") return save();
     // The recipe open for tweaks closes itself, and calls onClose once it has slid away.
+    if (tweaks === "open") return;
+    if (page === "rate") return save();
     if (page === "wheel") onClose();
   };
   useEffect(() => {
     saveRef.current = leave;
   });
 
-  if (page === "tweak") {
-    return (
-      <RecipeSheet
-        recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo ?? meal.imageUrl ?? null }}
-        color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
-        tweaking
-        onClose={onClose}
-      />
-    );
-  }
+  const recipe = (tweaking: "rated" | "added", close: () => void) => (
+    <RecipeSheet
+      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo ?? meal.imageUrl ?? null }}
+      color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
+      tweaking={tweaking}
+      onClose={close}
+    />
+  );
+  if (page === "tweak") return recipe("added", onClose);
 
   return (
     <div className="fixed inset-0 z-40">
@@ -157,7 +155,7 @@ export function CookedSheet({
             <button type="button" onClick={onClose} aria-label="Close" className="icon-btn !absolute top-4 right-4 z-10">
               <X size={20} strokeWidth={1.75} />
             </button>
-            <WheelStep title={meal.title} image={photo ?? meal.imageUrl ?? null} onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => setPage("tweak")} onClose={onClose} />
+            <WheelStep title={meal.title} image={photo ?? meal.imageUrl ?? null} onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => (tweaks ? onClose() : setPage("tweak"))} onClose={onClose} />
           </>
         ) : (
           <>
@@ -230,22 +228,15 @@ export function CookedSheet({
           ))}
         </div>
 
-        <div className="mt-4 flex items-center justify-between gap-3 text-[13px] leading-5">
-          <label htmlFor={noteId} className="font-medium text-ink">Note to yourself</label>
-          <span className="flex items-center gap-1 text-secondary">
-            <Lock aria-hidden size={12} strokeWidth={2} />
-            Only you see this
-          </span>
-        </div>
-        <textarea
-          id={noteId}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          aria-label="Note"
-          placeholder="What to change next time"
-          className="field mt-2 resize-none text-[15px] leading-5"
-        />
+        {/* Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note". */}
+        <button
+          type="button"
+          onClick={() => setTweaks("open")}
+          className="mt-4 flex min-h-12 w-full items-center justify-between gap-3 rounded-btn bg-card px-4 text-left text-[15px] leading-5 font-medium text-ink hover:bg-pill focus-visible:outline-ink"
+        >
+          Any tweaks for next time?
+          <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0 text-fig" />
+        </button>
 
         {error && (
           <p role="alert" className="mt-3 text-[13px] leading-5 text-warn">
@@ -264,6 +255,7 @@ export function CookedSheet({
           </>
         )}
       </div>
+      {tweaks === "open" && recipe("rated", () => setTweaks("seen"))}
     </div>
   );
 }
