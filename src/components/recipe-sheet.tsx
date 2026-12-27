@@ -14,7 +14,6 @@ import { CaloriesSheet } from "./calories-sheet";
 import { DeleteSheet, MealsSheet, PhotoSheet } from "./recipe-edit-sheets";
 import { MacroLine, useMacros } from "./recipe-view";
 import { InlineText, SheetIngredients, SheetSteps, linesOf, type IngredientEdits, type StepEdits } from "./recipe-fields";
-import { LastNote } from "./last-note";
 import { DetailTabs, type DetailTab } from "./detail-tabs";
 import { addIngredientLine, addSwap, chooseOption, removeIngredient, removeRecipe, restoreIngredient, scaleRecipe, setMealPeriods, setServings, unscaleRecipe, updateIngredientLine, updateRecipeField } from "@/lib/actions";
 import { EASE_SHEET } from "@/lib/motion/curves";
@@ -43,13 +42,13 @@ type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
  */
-export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }: {
+export function RecipeSheet({ recipe, color, photo, tweaking = false, onClose }: {
   recipe: SheetRecipe;
   color: string;
   /** The round photo it was opened from, which travels into the sheet and back. */
   photo?(): HTMLElement | null;
-  /** False while the meal is being rated: deleting the recipe would take the meal with it. */
-  deletable?: boolean;
+  /** Just added to the wheel: asks for changes, opens on the steps, and can't be deleted, which would take the meal just made with it. */
+  tweaking?: boolean;
   onClose(): void;
 }) {
   const { id } = recipe;
@@ -57,7 +56,7 @@ export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }:
   const [shown, setShown] = useState(false);
   const [dragY, setDragY] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [tab, setTab] = useState<DetailTab>("ingredients");
+  const [tab, setTab] = useState<DetailTab>(tweaking ? "steps" : "ingredients");
   const [toast, setToast] = useState<{ text: string; undo?: () => void; step?: { index: number; text: string } } | null>(null);
   // Shown at once and saved behind. The loaded recipe keeps its saved count, which a fixed calorie total is split by.
   const [count, setCount] = useState<number | null>(null);
@@ -216,6 +215,11 @@ export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }:
   const stepEdits: StepEdits = {
     change: (index, text) => saveSteps((s) => s.map((x, i) => (i === index ? text : x))),
     add: (text) => saveSteps((s) => [...s, text]),
+    note: (text) => {
+      const before = full?.notes ?? null;
+      patch(() => ({ notes: text || null }));
+      updateRecipeField(id, "notes", text).catch(failed(() => patch((r) => ({ notes: (r.notes ?? "") === text ? before : r.notes }))));
+    },
     remove: (index) => {
       const text = linesOf(full?.method ?? null)[index];
       saveSteps((s) => s.filter((_, i) => i !== index));
@@ -382,7 +386,13 @@ export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }:
             Feedback r6: "image on the left and then the title, tags, and calorie information on the right ... almost like a
             profile". Photo, name and tags come from the wheel's data, so nothing moves when the rest arrives.
           */}
-          <header className="flex items-center gap-4 pt-[60px]">
+          {tweaking && (
+            <div className="pt-6 pr-12">
+              <h2 className="text-[20px] leading-7 font-medium text-ink">Any tweaks for next time?</h2>
+              <p className="text-[15px] leading-5 text-fig">It’s on your wheel.</p>
+            </div>
+          )}
+          <header className={clsx("flex items-center gap-4", tweaking ? "pt-5" : "pt-[60px]")}>
             <div className="relative shrink-0">
               <button
                 type="button"
@@ -446,7 +456,6 @@ export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }:
             </div>
           </header>
 
-          {loaded?.lastNote && <LastNote note={loaded.lastNote} className="mt-4" />}
           <DetailTabs label="Recipe details" className="mt-4" tab={tab} onTab={setTab} panelId={`${uid}-panel`} idFor={(t) => `${uid}-${t}`} />
           <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} aria-busy={data === null} className="pt-2">
             {loaded ? (
@@ -454,19 +463,26 @@ export function RecipeSheet({ recipe, color, photo, deletable = true, onClose }:
                 {tab === "ingredients" ? (
                   <SheetIngredients rows={loaded.recipe.ingredients} servings={count ?? loaded.recipe.servings} onServings={changeServings} onScale={(f) => void scale(f)} scaling={scaling} edits={edits} />
                 ) : (
-                  <SheetSteps method={loaded.recipe.method} edits={stepEdits} />
+                  <SheetSteps method={loaded.recipe.method} notes={loaded.recipe.notes} lastNote={loaded.lastNote} edits={stepEdits} />
                 )}
               </div>
             ) : data === "missing" ? (
               <p className="py-10 text-center text-[15px] text-ink/75">Couldn&apos;t open that recipe.</p>
             ) : null}
           </div>
-          {loaded && deletable && (
+          {loaded && !tweaking && (
             <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
               Delete recipe
             </button>
           )}
         </div>
+        {tweaking && (
+          <div className="shrink-0 px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            <button type="button" onClick={close} className="h-12 w-full rounded-btn bg-fig text-[15px] font-medium text-white hover:opacity-90 focus-visible:outline-ink">
+              Done
+            </button>
+          </div>
+        )}
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-center px-5">
           {toast && (
             <div className="wheel-fade pointer-events-auto flex min-h-[52px] max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white">

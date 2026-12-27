@@ -82,6 +82,8 @@ export type DeckMeal = {
   note?: string | null;
   /** What she wrote the last time she made this dish, for a meal still to come. */
   lastNote?: LastNote | null;
+  /** The notes kept with the recipe itself. */
+  recipeNotes?: string | null;
   /** For a meal swapped out: the plan meal that took its place, and that one's name. */
   swappedTo?: number | null;
   swappedFor?: string | null;

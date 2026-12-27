@@ -3,12 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Star } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { RecipeImage } from "@/components/recipe-image";
+import { Stars } from "@/components/week-checkin/made-card";
 import { plateFor } from "@/lib/plates";
 import type { MadeTime } from "@/lib/plan/types";
 
@@ -30,15 +31,9 @@ function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
           </Plate>
         </span>
         <span className="mt-2 line-clamp-2 text-[13px] leading-[18px] font-medium text-ink [overflow-wrap:anywhere]">{meal.title}</span>
-        <span className="mt-0.5 flex items-center justify-center gap-1 text-[13px] leading-[18px] text-secondary tabular-nums">
-          {day(meal.date)}
-          {meal.rating && (
-            <span role="img" aria-label={`${meal.rating} out of 5 stars`} className="flex items-center gap-0.5">
-              <span aria-hidden>· {meal.rating}</span>
-              <Star aria-hidden size={12} strokeWidth={1.75} className="fill-current" />
-            </span>
-          )}
-        </span>
+        <span className="mt-0.5 block text-[13px] leading-[18px] text-secondary tabular-nums">{day(meal.date)}</span>
+        {/* Ellie, Dec 26: "instead of like the number and then the star, let's show the actual stars". */}
+        {meal.rating && <span className="mt-1 flex justify-center"><Stars rating={meal.rating} small /></span>}
       </button>
     </li>
   );

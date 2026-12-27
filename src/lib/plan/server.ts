@@ -394,7 +394,7 @@ export async function getDeckData(): Promise<DeckData | null> {
   if (!week) return null;
 
   const rows = await db
-    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method })
+    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes })
     .from(planMeals)
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(eq(planMeals.weekId, week.id))
@@ -478,7 +478,7 @@ export async function getDeckData(): Promise<DeckData | null> {
 
   const titleOf = new Map(rows.map((r) => [r.meal.id, r.meal.title]));
   const recipeTitle = new Map(rows.map((r) => [r.meal.recipeId, r.title]));
-  const toDeck = ({ meal, imageUrl }: Pick<(typeof rows)[number], "meal" | "imageUrl">): DeckMeal => {
+  const toDeck = ({ meal, imageUrl, notes }: Pick<(typeof rows)[number], "meal" | "imageUrl" | "notes">): DeckMeal => {
     const period = meal.period as PlanPeriod;
     const swapOptions: SwapOption[] = dedupeSwaps([
       ...rows
@@ -514,6 +514,7 @@ export async function getDeckData(): Promise<DeckData | null> {
       rating: meal.rating,
       note: meal.note,
       lastNote: meal.status === "queued" ? lastNote(meal.title) : null,
+      recipeNotes: notes,
       swappedTo: meal.swappedTo,
       swappedFor: titleOf.get(meal.swappedTo ?? -1) ?? null,
       swapOptions,

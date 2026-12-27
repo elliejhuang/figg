@@ -10,12 +10,12 @@ const TILE = 88; // px: the Remove tile that waits at the trailing edge
 const REVEAL = TILE + 8; // px the card slides: the tile and an 8px gap
 const START = 10; // px of clear sideways travel before a swipe takes over
 
-export function Stars({ rating }: { rating: number }) {
+export function Stars({ rating, small }: { rating: number; small?: boolean }) {
   return (
-    <span role="img" aria-label={`${rating} out of 5 stars`} className="flex shrink-0 gap-0.5 text-ink">
+    <span role="img" aria-label={`${rating} out of 5 stars`} className={clsx("flex shrink-0 text-fig", small ? "gap-px" : "gap-0.5")}>
       {[1, 2, 3, 4, 5].map((i) => (
         /* A 2px stroke with round joins softens the points; the wider viewBox keeps the drawn size. */
-        <svg key={i} viewBox="-1 -1 26 26" aria-hidden className={i <= rating ? "size-3.5" : "size-3.5 opacity-25"} fill="currentColor" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
+        <svg key={i} viewBox="-1 -1 26 26" aria-hidden className={clsx(small ? "size-3" : "size-3.5", i > rating && "opacity-25")} fill="currentColor" stroke="currentColor" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round">
           <path d="M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3 6.1 20.6l1.3-6.6L2.5 9.4l6.6-.8z" />
         </svg>
       ))}

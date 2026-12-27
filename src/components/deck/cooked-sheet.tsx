@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Camera, ChevronRight, Star, X } from "lucide-react";
-import { clsx } from "clsx";
+import { useEffect, useId, useRef, useState } from "react";
+import { Camera, Lock, Star, X } from "lucide-react";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { useFocusTrap } from "./use-focus-trap";
@@ -33,9 +32,9 @@ export async function uploadToRecipe(recipeId: number, file: File, replace: bool
 }
 
 /**
- * After a meal is made: a photo, a 1 to 5 rating, a note for next time, and the recipe itself to change. A light sheet
- * over a light backdrop. Done saves what changed. For a dish that isn't on the wheel yet, a second page then offers to add it,
- * if she liked it (4 or 5 stars) or opened the recipe to fix it and didn't rate it low.
+ * After a meal is made: a photo, a 1 to 5 rating and a note to herself. A light sheet over a light backdrop. Done saves what
+ * changed; for a dish she liked (4 or 5 stars) that isn't on the wheel yet, a second page then offers to add it, and adding it
+ * opens the recipe for any tweaks (Ellie, Dec 26).
  */
 export function CookedSheet({
   meal,
@@ -50,20 +49,16 @@ export function CookedSheet({
   const [busy, setBusy] = useState<"photo" | "save" | null>(null);
   const [rating, setRating] = useState(meal.rating ?? 0);
   const [note, setNote] = useState(meal.note ?? "");
-  const [recipeOpen, setRecipeOpen] = useState(false);
-  const [sawRecipe, setSawRecipe] = useState(false);
-  const [page, setPage] = useState<"rate" | "wheel">("rate");
+  const [page, setPage] = useState<"rate" | "wheel" | "tweak">("rate");
   const [error, setError] = useState<string | null>(null);
+  const noteId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const saveRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
     panel.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      // With the recipe open over it, Escape closes that.
-      if (e.key === "Escape" && !panel.current?.inert) void saveRef.current();
-    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && void saveRef.current();
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
@@ -114,8 +109,7 @@ export function CookedSheet({
       if (rating !== stars.current.saved || note.trim() !== (meal.note ?? "")) {
         await actions.rate(meal.mealId, rating > 0 ? rating : null, note);
       }
-      const worthKeeping = rating >= 4 || (sawRecipe && (rating === 0 || rating === 3));
-      if (done && worthKeeping && !meal.inRotation) {
+      if (done && rating >= 4 && !meal.inRotation) {
         setBusy(null);
         setPage("wheel");
       } else onClose();
@@ -127,10 +121,25 @@ export function CookedSheet({
   }
 
   // Closing the sheet: from the first page that also saves, from the second there is nothing left to save.
-  const leave = async () => (page === "wheel" ? onClose() : save());
+  const leave = async () => {
+    if (page === "rate") return save();
+    // The recipe open for tweaks closes itself, and calls onClose once it has slid away.
+    if (page === "wheel") onClose();
+  };
   useEffect(() => {
     saveRef.current = leave;
   });
+
+  if (page === "tweak") {
+    return (
+      <RecipeSheet
+        recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo ?? meal.imageUrl ?? null }}
+        color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
+        tweaking
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-40">
@@ -148,7 +157,7 @@ export function CookedSheet({
             <button type="button" onClick={onClose} aria-label="Close" className="icon-btn !absolute top-4 right-4 z-10">
               <X size={20} strokeWidth={1.75} />
             </button>
-            <WheelStep title={meal.title} image={photo ?? meal.imageUrl ?? null} onAdd={() => actions.saveToWheel(meal.mealId)} onClose={onClose} />
+            <WheelStep title={meal.title} image={photo ?? meal.imageUrl ?? null} onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => setPage("tweak")} onClose={onClose} />
           </>
         ) : (
           <>
@@ -167,18 +176,17 @@ export function CookedSheet({
           </button>
         </div>
 
-        <div className="mt-4 flex items-center gap-3">
-          {photo && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="" className="meal-photo size-12 shrink-0" />
-          )}
-          <button
-            type="button"
-            onClick={() => file.current?.click()}
-            disabled={busy === "photo"}
-            className="inline-flex h-11 items-center gap-2 rounded-btn bg-stone px-5 text-[15px] font-medium text-ink hover:bg-pill disabled:opacity-50"
-          >
-            <Camera size={20} strokeWidth={1.75} />
+        {/* Ellie, Dec 26: "a little bit more circular just because everything is circular in this app". */}
+        <div className="mt-4 flex justify-center">
+          <button type="button" onClick={() => file.current?.click()} disabled={busy === "photo"} className="group flex flex-col items-center gap-2 rounded-2xl px-3 text-[15px] leading-5 font-medium text-ink disabled:opacity-50">
+            <span className="relative flex size-24 items-center justify-center overflow-hidden rounded-full bg-lilac text-fig group-hover:brightness-95">
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="" className="size-full object-cover" />
+              ) : (
+                <Camera size={28} strokeWidth={1.75} />
+              )}
+            </span>
             {busy === "photo" ? "Adding…" : photo ? "Change photo" : "Add photo"}
           </button>
           <input
@@ -216,33 +224,28 @@ export function CookedSheet({
               <Star
                 size={24}
                 strokeWidth={1.75}
-                className={clsx(n <= rating ? "fill-ink text-ink" : "text-faint")}
+                className={n <= rating ? "fill-fig text-fig" : "text-fig/50"}
               />
             </button>
           ))}
         </div>
 
+        <div className="mt-4 flex items-center justify-between gap-3 text-[13px] leading-5">
+          <label htmlFor={noteId} className="font-medium text-ink">Note to yourself</label>
+          <span className="flex items-center gap-1 text-secondary">
+            <Lock aria-hidden size={12} strokeWidth={2} />
+            Only you see this
+          </span>
+        </div>
         <textarea
+          id={noteId}
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={2}
           aria-label="Note"
-          placeholder="Notes for next time"
+          placeholder="What to change next time"
           className="field mt-2 resize-none text-[15px] leading-5"
         />
-
-        {/* Ellie, Dec 27: "you can like adjust anything about the meal before you like save it to your wheel". */}
-        <button
-          type="button"
-          onClick={() => {
-            setSawRecipe(true);
-            setRecipeOpen(true);
-          }}
-          className="mt-2 flex h-12 w-full items-center justify-between rounded-btn bg-stone pr-3 pl-4 text-[15px] font-medium text-ink hover:bg-pill"
-        >
-          Change the recipe
-          <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="text-secondary" />
-        </button>
 
         {error && (
           <p role="alert" className="mt-3 text-[13px] leading-5 text-warn">
@@ -261,14 +264,6 @@ export function CookedSheet({
           </>
         )}
       </div>
-      {recipeOpen && (
-        <RecipeSheet
-          recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo ?? meal.imageUrl ?? null }}
-          color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
-          deletable={false}
-          onClose={() => setRecipeOpen(false)}
-        />
-      )}
     </div>
   );
 }

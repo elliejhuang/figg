@@ -11,8 +11,9 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"): **needs `drizzle/0014_photo_meal.sql` on the live database before it's merged**, or every recipe and photo page breaks.
 
-- The rating sheet asks for notes for next time and has "Change the recipe", which opens the recipe over it. The wheel is offered after 4 or 5 stars as before, and also after a look at the recipe unless it got 1 or 2.
-- The newest note on a dish, by name, shows on its open Plan card and in its recipe (`last-note.tsx`).
+- The rating sheet (her second round, same evening): a round photo button, purple stars, and a "Note to yourself" marked as only hers. Adding a meal to the wheel then opens its recipe on the steps, asking for tweaks. How a comment for friends will sit beside the private note is her pick; posting itself needs accounts.
+- Notes live under the steps, never at the top (Ellie): the recipe's own (`recipes.notes`), then the newest note from a time it was made, by dish name. Same on the open Plan card.
+- The servings stepper says "This recipe makes".
 - `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
 - A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.

@@ -10,6 +10,8 @@ import { clsx } from "clsx";
 import type { Ingredient } from "@/db/schema";
 import { shortenAmount, splitAmount } from "@/lib/parse-ingredient";
 import { choiceSlots } from "@/lib/slots";
+import { DatedNote } from "./last-note";
+import type { LastNote } from "@/lib/plan/types";
 import { ScaleButtons } from "./scale-buttons";
 import { Fold } from "./week-checkin/fold";
 
@@ -266,22 +268,26 @@ function Servings({ value, onChange }: { value: number; onChange(n: number): voi
     </button>
   );
   return (
-    <div role="group" aria-label="Servings" className="mt-5 flex w-max items-center rounded-btn bg-white/60 text-ink">
-      {step(-1, "Fewer servings", Minus, value <= 1)}
-      <span aria-live="polite" className="min-w-[5.5rem] text-center text-[15px] leading-5 font-medium tabular-nums">
-        {value === 1 ? "1 serving" : `${value} servings`}
+    <div role="group" aria-label="Servings" className="mt-5 flex items-center justify-between gap-3 text-ink">
+      {/* Ellie, Dec 26: "let's make that more clear. It's like how much did that make?" */}
+      <span className="text-[15px] leading-5">This recipe makes</span>
+      <span className="flex items-center rounded-btn bg-white/60">
+        {step(-1, "Fewer servings", Minus, value <= 1)}
+        <span aria-live="polite" className="min-w-[5.5rem] text-center text-[15px] leading-5 font-medium tabular-nums">
+          {value === 1 ? "1 serving" : `${value} servings`}
+        </span>
+        {step(1, "More servings", Plus, value >= 99)}
       </span>
-      {step(1, "More servings", Plus, value >= 99)}
     </div>
   );
 }
 
 export const linesOf = (method: string | null) => (method ?? "").split("\n").map((l) => l.trim().replace(/^(\d+[.)]|[-\u2022*])\s+/, "")).filter(Boolean);
 
-export type StepEdits = { change(index: number, text: string): void; remove(index: number): void; add(text: string): void };
+export type StepEdits = { change(index: number, text: string): void; remove(index: number): void; add(text: string): void; note(text: string): void };
 
 /** Feedback r8b: each step keeps its own key, so removing one can't hand its field (and the cursor in it) to the next. */
-export function SheetSteps({ method, edits }: { method: string | null; edits: StepEdits }) {
+export function SheetSteps({ method, notes, lastNote, edits }: { method: string | null; notes: string | null; lastNote: LastNote | null; edits: StepEdits }) {
   const lines = linesOf(method);
   const [steps, setSteps] = useState(() => lines.map((text, key) => ({ key, text })));
   const [nextKey, setNextKey] = useState(lines.length);
@@ -324,6 +330,12 @@ export function SheetSteps({ method, edits }: { method: string | null; edits: St
       <div className="flex pl-7">
         <AddLine label="Add a step" onAdd={edits.add} />
       </div>
+      {/* Ellie, Dec 26: "let's make a notes area, but hide it under the steps". */}
+      <section data-notes aria-label="Notes" className="mt-5">
+        <h3 className="mb-1.5 text-[13px] leading-5 text-fig">Notes to yourself</h3>
+        <InlineText label="Notes" placeholder="Add a note" value={notes ?? ""} onSave={edits.note} pill className="w-full !px-3.5 !py-3 text-[15px] leading-[22px] text-ink" />
+        {lastNote && <DatedNote note={lastNote} className="mt-3" />}
+      </section>
     </>
   );
 }
