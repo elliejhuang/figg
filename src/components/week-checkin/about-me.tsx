@@ -94,6 +94,17 @@ function None({ children }: { children: string }) {
   return <span data-none className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[15px] leading-5 whitespace-nowrap text-secondary">{children}</span>;
 }
 
+/** A choice on the account page, where every one is in view: smaller than a Tile, so they fit side by side. */
+const chip = "inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3.5 text-[15px] leading-5 transition-colors duration-150";
+function Chip({ look: { Icon, color }, on, children, ...rest }: { look: Look; on: boolean; children: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" {...rest} className={clsx(chip, "focus-visible:outline-2 focus-visible:outline-ink", on ? [color, "font-medium"] : "bg-card text-secondary")}>
+      <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+      {children}
+    </button>
+  );
+}
+
 /** A field that opens its choices underneath. Folded, what's chosen sits under its name. */
 function PickRow({ id, label, chosen, children, startOpen = false }: { id: string; label: string; chosen: React.ReactNode; children: React.ReactNode; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
@@ -136,7 +147,7 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
 export function AboutMe({ state, patch, bare = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
-  /** Only the fields, always open. Account shows them right under her photo and name (Ellie, Dec 27: the label was "unnecessary"). */
+  /** Only the fields, straight on the page with every choice in view. Account shows them under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold). */
   bare?: boolean;
   /** "Recipes I've made", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: WheelRecipe): void };
@@ -162,90 +173,131 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
 
   const activity = ACTIVITY.filter((a) => a === state.activity).map((a) => <Tag key={a} look={ACTIVITY_LOOK[a]}>{a}</Tag>);
 
-  const fields = (
-    <div className="pb-3">
-      <PickRow
-        id="goals-panel"
-        label="Goals"
-        chosen={goals.length ? <TagLine tags={goals} /> : <None>Not selected</None>}
-      >
-        <div role="group" aria-label="Goals" className="flex flex-col gap-3">
-          {GOALS.map((g) => {
-            const on = state.goals.includes(g);
-            return (
-              <Tile
-                key={g}
-                look={GOAL_LOOK[g]}
-                on={on}
-                label={g}
-                aria-pressed={on}
-                onClick={() => patch({ goals: on ? state.goals.filter((x) => x !== g) : GOALS.filter((x) => x === g || state.goals.includes(x)) })}
-              />
-            );
-          })}
-          <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-white")}>
-            <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
-            <input
-              aria-label="Other goal"
-              placeholder="Other"
-              maxLength={80}
-              value={state.otherGoal}
-              onChange={(e) => patch({ otherGoal: e.target.value })}
-              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-              className={clsx("h-14 min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] leading-6 placeholder:text-ink focus:outline-none", other && "font-medium")}
+  const toggleGoal = (g: (typeof GOALS)[number]) => patch({ goals: state.goals.includes(g) ? state.goals.filter((x) => x !== g) : GOALS.filter((x) => x === g || state.goals.includes(x)) });
+  const toggleActivity = (a: (typeof ACTIVITY)[number]) => patch({ activity: state.activity === a ? "" : a });
+
+  const goalsField = bare ? (
+    <div role="group" aria-label="Goals" className="py-3.5">
+      <span className={name}>Goals</span>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {GOALS.map((g) => <Chip key={g} look={GOAL_LOOK[g]} on={state.goals.includes(g)} aria-pressed={state.goals.includes(g)} onClick={() => toggleGoal(g)}>{g}</Chip>)}
+        <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [LILAC, "font-medium"] : "bg-card text-secondary")}>
+          <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+          <input
+            aria-label="Other goal"
+            placeholder="Other"
+            maxLength={80}
+            value={state.otherGoal}
+            onChange={(e) => patch({ otherGoal: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className="max-w-[60vw] min-w-0 border-0 bg-transparent p-0 [field-sizing:content] placeholder:text-secondary focus:outline-none"
+          />
+        </label>
+      </div>
+    </div>
+  ) : (
+    <PickRow
+      id="goals-panel"
+      label="Goals"
+      chosen={goals.length ? <TagLine tags={goals} /> : <None>Not selected</None>}
+    >
+      <div role="group" aria-label="Goals" className="flex flex-col gap-3">
+        {GOALS.map((g) => {
+          const on = state.goals.includes(g);
+          return (
+            <Tile
+              key={g}
+              look={GOAL_LOOK[g]}
+              on={on}
+              label={g}
+              aria-pressed={on}
+              onClick={() => toggleGoal(g)}
             />
-            <Dot on={!!other} />
-          </label>
-        </div>
-      </PickRow>
+          );
+        })}
+        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-white")}>
+          <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
+          <input
+            aria-label="Other goal"
+            placeholder="Other"
+            maxLength={80}
+            value={state.otherGoal}
+            onChange={(e) => patch({ otherGoal: e.target.value })}
+            onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            className={clsx("h-14 min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] leading-6 placeholder:text-ink focus:outline-none", other && "font-medium")}
+          />
+          <Dot on={!!other} />
+        </label>
+      </div>
+    </PickRow>
+  );
+
+  const activityField = bare ? (
+    <div role="radiogroup" aria-label="Activity" className="py-3.5">
+      <span className={name}>Activity</span>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {ACTIVITY.map((a) => <Chip key={a} look={ACTIVITY_LOOK[a]} on={state.activity === a} role="radio" aria-checked={state.activity === a} onClick={() => toggleActivity(a)}>{a}</Chip>)}
+      </div>
+    </div>
+  ) : (
+    <PickRow
+      id="activity-panel"
+      label="Activity"
+      chosen={activity.length ? activity : <None>Not selected</None>}
+      startOpen={taken === "activity"}
+    >
+      <div role="radiogroup" aria-label="Activity" className="flex flex-col gap-3">
+        {ACTIVITY.map((a) => (
+          <Tile key={a} look={ACTIVITY_LOOK[a]} on={state.activity === a} label={a} about={ACTIVITY_MEANS[a]} aria-label={a} role="radio" aria-checked={state.activity === a} onClick={() => toggleActivity(a)} />
+        ))}
+      </div>
+    </PickRow>
+  );
+
+  const fields = (
+    <div className={bare ? "divide-y divide-rule *:rounded-none!" : "pb-3"}>
+      {goalsField}
 
       <HealthRow health={health} />
 
-      {health.synced("activity") && state.activity ? (
-        <SyncedRow id="activity" label="Activity" onOwn={() => own("activity")}><span className="mt-2 block">{activity}</span></SyncedRow>
-      ) : (
-        <PickRow
-          id="activity-panel"
-          label="Activity"
-          chosen={activity.length ? activity : <None>Not selected</None>}
-          startOpen={taken === "activity"}
-        >
-          <div role="radiogroup" aria-label="Activity" className="flex flex-col gap-3">
-            {ACTIVITY.map((a) => (
-              <Tile key={a} look={ACTIVITY_LOOK[a]} on={state.activity === a} label={a} about={ACTIVITY_MEANS[a]} aria-label={a} role="radio" aria-checked={state.activity === a} onClick={() => patch({ activity: state.activity === a ? "" : a })} />
-            ))}
-          </div>
-        </PickRow>
-      )}
-      {health.owned("activity") && <UseHealth onClick={() => giveBack("activity")} />}
+      <div>
+        {health.synced("activity") && state.activity ? (
+          <SyncedRow id="activity" label="Activity" onOwn={() => own("activity")}><span className="mt-2 block">{activity}</span></SyncedRow>
+        ) : (
+          activityField
+        )}
+        {health.owned("activity") && <UseHealth onClick={() => giveBack("activity")} />}
+      </div>
 
-      {health.synced("weight") && state.weight ? (
-        <SyncedRow id="weight" label="Weight" onOwn={() => own("weight")}><span className="tabular-nums">{state.weight}</span> <span className="text-secondary">lb</span></SyncedRow>
-      ) : (
-        <label className={clsx(field, "cursor-text")}>
-          <span className="min-w-0 flex-1">
-            <span className={name}>Weight</span>
-            <span className="mt-1 flex items-baseline gap-1.5">
-              <input
-                aria-label="Weight"
-                autoFocus={taken === "weight"}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                value={state.weight}
-                onChange={(e) => patch({ weight: e.target.value })}
-                placeholder="Add"
-                // As wide as the number, so "lb" sits right after it.
-                style={state.weight !== "" ? { width: `${state.weight.length + 0.5}ch` } : undefined}
-                className={clsx(value, "[appearance:textfield] tabular-nums [&::-webkit-inner-spin-button]:appearance-none")}
-              />
-              {state.weight !== "" && <span aria-hidden className="text-[17px] leading-7 text-secondary">lb</span>}
+      <div>
+        {health.synced("weight") && state.weight ? (
+          <SyncedRow id="weight" label="Weight" onOwn={() => own("weight")}><span className="tabular-nums">{state.weight}</span> <span className="text-secondary">lb</span></SyncedRow>
+        ) : (
+          <label className={clsx(field, "cursor-text")}>
+            <span className="min-w-0 flex-1">
+              <span className={name}>Weight</span>
+              <span className="mt-1 flex items-baseline gap-1.5">
+                <input
+                  aria-label="Weight"
+                  autoFocus={taken === "weight"}
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="any"
+                  value={state.weight}
+                  onChange={(e) => patch({ weight: e.target.value })}
+                  placeholder="Add"
+                  // As wide as the number, so "lb" sits right after it.
+                  style={state.weight !== "" ? { width: `${state.weight.length + 0.5}ch` } : undefined}
+                  className={clsx(value, "[appearance:textfield] tabular-nums [&::-webkit-inner-spin-button]:appearance-none")}
+                />
+                {state.weight !== "" && <span aria-hidden className="text-[17px] leading-7 text-secondary">lb</span>}
+              </span>
             </span>
-          </span>
-        </label>
-      )}
-      {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
+          </label>
+        )}
+        {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
+      </div>
       {([["Food I like", "prefs"], ["Food I avoid", "avoid"]] as const).map(([label, key]) => (
         <label key={key} className={clsx(field, "cursor-text")}>
           <span className="min-w-0 flex-1">
@@ -260,7 +312,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
     </div>
   );
 
-  if (bare) return <div data-about className="rounded-[24px] bg-card px-6 pt-3">{fields}</div>;
+  if (bare) return <div data-about>{fields}</div>;
   return (
     <div data-about className="mt-4 rounded-[24px] bg-card px-6">
       <div className="-ml-2 flex min-h-20 items-center gap-4">

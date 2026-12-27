@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Heart, Lock } from "lucide-react";
+import { Heart } from "lucide-react";
 import { clsx } from "clsx";
 import type { CheckinState } from "@/lib/plan/checkin";
 import { HEALTH_KEY, NO_LINK, applyHealth, healthReader, isSynced, reviveLink, type HealthLink, type Synced } from "@/lib/plan/health";
@@ -45,7 +45,7 @@ export function useHealth(patch: (p: Partial<CheckinState>) => void) {
     const next = applyHealth(result.data, latest.current);
     keep(next.link);
     patch(next.patch);
-    setStatus(next.found ? "Up to date" : PROBLEM.empty);
+    setStatus(next.found ? "" : PROBLEM.empty);
   }
 
   useEffect(() => {
@@ -100,9 +100,7 @@ export function HealthRow({ health: { shown, on, status, toggle } }: { health: R
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 text-[15px] leading-5 text-secondary"><HealthHeart />Apple Health</span>
-        <span id="health-status" role="status" className="mt-1 block text-[15px] leading-6">
-          {status || "Fill in weight and activity for me"}
-        </span>
+        <span id="health-status" role="status" className={clsx("block text-[15px] leading-6", status && "mt-1")}>{status}</span>
       </span>
       <span aria-hidden className={clsx("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 motion-reduce:transition-none", on ? "bg-fig" : "bg-ink/15")}>
         <span className={clsx("size-6 rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none", on && "translate-x-5")} />
@@ -124,7 +122,6 @@ export function SyncedRow({ id, label, onOwn, children }: { id: string; label: s
           <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] leading-5 text-secondary">
             <HealthHeart />
             From Apple Health
-            <Lock aria-hidden size={14} strokeWidth={1.75} />
           </span>
         </span>
         <span className="mt-1 block text-[17px] leading-7">{children}</span>

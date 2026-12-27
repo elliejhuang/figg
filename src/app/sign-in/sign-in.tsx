@@ -85,16 +85,18 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
 
   return (
     <div className="mx-auto max-w-sm pt-[6svh]">
-      <PeekingFig />
+      <div className="fixed inset-0 -z-10 overflow-hidden bg-[#fbf5ea]">
+        {/* Smaller beside the code, which has more under it: the words stay clear of the fig on a short phone. */}
+        <PeekingFig size={step === "code" ? "min(110vw, 50svh, 40rem)" : "min(150vw, 75svh, 40rem)"} />
+      </div>
       <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">{words.title}</h1>
       <p className="mt-1 text-[15px] leading-5 text-fig [overflow-wrap:anywhere]">{words.hint}</p>
 
       <form onSubmit={submit} noValidate className="mt-6">
-        <label htmlFor="sign-in-field" className="label text-fig!">{words.label}</label>
         <input
           key={step}
           ref={field}
-          id="sign-in-field"
+          aria-label={words.label}
           className="field bg-white!"
           aria-invalid={!!error}
           aria-describedby={error ? "sign-in-error" : undefined}
@@ -104,10 +106,10 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
             (step === "email" ? setEmail : setValue)(e.target.value);
           }}
           {...(step === "email"
-            ? { type: "email", autoComplete: "email", inputMode: "email", autoCapitalize: "none", placeholder: "name@example.com" }
+            ? { type: "email", autoComplete: "email", inputMode: "email", autoCapitalize: "none", placeholder: "Your email" }
             : step === "code"
-              ? { type: "text", autoComplete: "one-time-code", inputMode: "numeric", maxLength: 12 }
-              : { type: "text", autoComplete: "given-name", maxLength: 40 })}
+              ? { type: "text", autoComplete: "one-time-code", inputMode: "numeric", maxLength: 12, placeholder: "Code from the email" }
+              : { type: "text", autoComplete: "given-name", maxLength: 40, placeholder: "Your name" })}
         />
         {error && <p id="sign-in-error" role="alert" className="mt-2 text-[13px] leading-5 text-warn">{error}</p>}
         <button type="submit" disabled={busy} className="btn btn-primary mt-4 w-full">{words.button}</button>

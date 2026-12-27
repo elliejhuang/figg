@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Pencil, Share, X } from "lucide-react";
+import { ChevronLeft, Pencil } from "lucide-react";
 import { AboutMe } from "@/components/week-checkin/about-me";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { deleteAccount, invite, saveName, signOut, takeBackInvite } from "@/lib/auth/actions";
+import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
-import { inviteMessage } from "@/lib/auth/rules";
 import { TOAST_MS } from "@/lib/toast";
+import { InviteCard } from "./invite-card";
+import { InviteSheet, type Invited } from "./invite-sheet";
+import { OFFLINE } from "./offline";
 
-type Invited = { id: number; email: string; name: string | null; joined: boolean };
-
-type Place = "photo" | "name" | "invite" | "leave";
-
-const OFFLINE = { error: "That didn’t go through. Check your connection and try again." };
+type Place = "photo" | "name" | "leave";
 
 /** The next person on this phone mustn't be shown this one's saved pages. */
 async function leave(work: () => Promise<{ error?: string } | void>) {
@@ -34,7 +32,7 @@ async function forgetAndDelete() {
 
 export function Account({ name, email, canInvite, canDelete, invited }: { name: string; email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] }) {
   const [called, setCalled] = useState(name);
-  const [friend, setFriend] = useState("");
+  const [inviting, setInviting] = useState(false);
   const [error, setError] = useState<{ at: Place; text: string } | null>(null);
   const checkin = useSavedCheckin();
   const [toast, setToast] = useState<string | null>(null);
@@ -57,30 +55,6 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
     setToast("Name saved");
   };
 
-  const share = async (to: string) => {
-    const text = inviteMessage(window.location.origin, to);
-    try {
-      if (navigator.share) return await navigator.share({ text });
-      await navigator.clipboard.writeText(text);
-      setToast("Invite copied");
-    } catch (e) {
-      // Closing the share sheet isn't a problem to report.
-      if ((e as Error).name !== "AbortError") setError({ at: "invite", text: "The invite couldn’t be shared from here." });
-    }
-  };
-
-  const add = async (e: FormEvent) => {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    const { error: text } = await invite(friend).catch(() => OFFLINE);
-    setBusy(false);
-    if (text) return setError({ at: "invite", text });
-    setError(null);
-    setFriend("");
-    setToast("Invited. Send them the message.");
-  };
-
   const go = async (work: () => Promise<{ error?: string } | void>) => {
     setBusy(true);
     const text = await leave(work);
@@ -93,9 +67,14 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
 
   return (
     <div className="mx-auto max-w-md">
-      <Link href="/profile" aria-label="Back to your meals" className="icon-btn">
-        <ChevronLeft size={20} strokeWidth={1.75} />
-      </Link>
+      <div className="flex items-center justify-between">
+        <Link href="/profile" aria-label="Back to your meals" className="icon-btn">
+          <ChevronLeft size={20} strokeWidth={1.75} />
+        </Link>
+        {/* Up here, away from inviting (Ellie, Dec 27, asked whether the two belong together). */}
+        <button type="button" disabled={busy} onClick={() => go(signOut)} className="min-h-11 px-1 text-[15px] leading-5 font-medium text-secondary">Sign out</button>
+      </div>
+      {!deleting && problem("leave")}
       <header className="mt-4 flex items-center gap-4">
         <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => setError(text ? { at: "photo", text } : null)} />
         <div className="min-w-0 flex-1">
@@ -112,67 +91,31 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
       {problem("photo")}
       {problem("name")}
 
-      <div className="mt-6">
+      <div className="mt-4">
         <AboutMe state={checkin.state} patch={checkin.patch} bare />
         <p className="mt-2 text-[13px] leading-5 text-secondary">For Claude, when you plan a week. Kept on this phone.</p>
       </div>
 
-      {canInvite && (
-        <section aria-labelledby="friends" className="mt-8">
-          <h2 id="friends" className="text-[20px] leading-7 font-medium">Invite a friend</h2>
-          <form onSubmit={add} noValidate className="mt-3">
-            <label htmlFor="friend" className="label">Their email</label>
-            <div className="flex gap-2">
-              <input id="friend" type="email" inputMode="email" autoCapitalize="none" autoComplete="off" placeholder="name@example.com" className="field min-w-0 flex-1" value={friend} onChange={(e) => { setFriend(e.target.value); setError(null); }} />
-              <button type="submit" disabled={busy} className="btn btn-primary shrink-0">Invite</button>
-            </div>
-            {problem("invite")}
-          </form>
-          {invited.length > 0 && (
-            <ul className="mt-4">
-              {invited.map((p) => (
-                <li key={p.id} className="flex min-h-14 items-center gap-1 border-b border-rule last:border-0">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] leading-5 font-medium">{(p.joined && p.name) || p.email}</p>
-                    <p className="text-[13px] leading-[18px] text-secondary">{p.joined ? "Joined" : "Hasn’t joined yet"}</p>
-                  </div>
-                  {!p.joined && (
-                    <>
-                      <button type="button" onClick={() => share(p.email)} aria-label={`Send the invite to ${p.email}`} className="flex size-11 items-center justify-center rounded-full hover:bg-stone">
-                        <Share size={20} strokeWidth={1.75} />
-                      </button>
-                      <button type="button" onClick={() => takeBackInvite(p.id).catch(() => setError({ at: "invite", text: OFFLINE.error }))} aria-label={`Take back the invite to ${p.email}`} className="-mr-3 flex size-11 items-center justify-center rounded-full hover:bg-stone">
-                        <X size={20} strokeWidth={1.75} />
-                      </button>
-                    </>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {canInvite && <InviteCard onInvite={() => setInviting(true)} />}
+
+      {canDelete && !deleting && (
+        <button type="button" onClick={() => setDeleting(true)} className="mt-6 min-h-11 w-full text-[15px] leading-5 font-medium text-warn">Delete account</button>
+      )}
+      {deleting && (
+        <div role="group" aria-label="Delete account" className="mt-6 rounded-3xl bg-card p-5">
+          <p className="text-[15px] leading-5 font-medium">Delete everything?</p>
+          <p className="mt-1 text-[13px] leading-5 text-secondary">Your recipes, plans, lists and photos go for good.</p>
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={() => setDeleting(false)} className="btn flex-1">Keep account</button>
+            <button type="button" disabled={busy} onClick={() => go(forgetAndDelete)} className="btn flex-1 border-transparent! bg-warn! text-white">Delete</button>
+          </div>
+          {problem("leave")}
+        </div>
       )}
 
-      <section className="mt-8">
-        <button type="button" disabled={busy} onClick={() => go(signOut)} className="btn w-full">Sign out</button>
-        {canDelete && !deleting && (
-          <button type="button" onClick={() => setDeleting(true)} className="mt-2 min-h-11 w-full text-[15px] leading-5 font-medium text-warn">Delete account</button>
-        )}
-        {deleting && (
-          <div role="group" aria-label="Delete account" className="mt-4 rounded-3xl bg-card p-5">
-            <p className="text-[15px] leading-5 font-medium">Delete everything?</p>
-            <p className="mt-1 text-[13px] leading-5 text-secondary">Your recipes, plans, lists and photos go for good.</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" onClick={() => setDeleting(false)} className="btn flex-1">Keep account</button>
-              <button type="button" disabled={busy} onClick={() => go(forgetAndDelete)} className="btn flex-1 border-transparent! bg-warn! text-white">Delete</button>
-            </div>
-          </div>
-        )}
-        {problem("leave")}
-      </section>
-
+      {inviting && <InviteSheet invited={invited} onToast={setToast} onClose={() => setInviting(false)} />}
       {toast && (
-        <p role="status" className="fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 mx-auto w-fit rounded-btn bg-ink px-4 py-3 text-[15px] leading-5 text-white">{toast}</p>
+        <p role="status" className="fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-50 mx-auto w-fit rounded-btn bg-ink px-4 py-3 text-[15px] leading-5 text-white">{toast}</p>
       )}
     </div>
   );

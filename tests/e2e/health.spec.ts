@@ -41,7 +41,7 @@ test("turning it on fills in weight and activity and locks them; one she takes o
   await page.reload();
   await about(page).click();
   await expect(health(page)).toBeChecked();
-  await expect(page.getByText("Up to date", { exact: true })).toBeVisible();
+  await expect(page.locator('[data-synced="activity"]')).toBeVisible();
   await expect(weight(page)).toHaveValue("140");
   await page.getByRole("button", { name: "Use Apple Health" }).click();
   await expect(locked).toContainText("138.2 lb");

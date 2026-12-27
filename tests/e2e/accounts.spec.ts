@@ -71,10 +71,12 @@ test("the first person signs in to everything they had, and a friend starts with
   await page.getByRole("link", { name: "Account" }).click();
   await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete account" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Invite a friend" }).click();
   await page.getByLabel("Their email").fill("ben@example.com");
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(page.getByText("ben@example.com")).toBeVisible();
   await expect(page.getByText("Hasn’t joined yet")).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Sign out" }).click()]); // ends in a full load
   await expect(page).toHaveURL(/\/sign-in$/);
 
@@ -94,7 +96,7 @@ test("the first person signs in to everything they had, and a friend starts with
   await expect(page.getByText(title)).toHaveCount(0);
 
   await page.goto("/account");
-  await expect(page.getByLabel("Their email")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Invite a friend" })).toHaveCount(0);
   // Ben's own About me, which goes from the phone with the account.
   await page.getByLabel("Food I avoid").fill("olives");
   await page.getByRole("button", { name: "Delete account" }).click();
@@ -122,7 +124,6 @@ test("the photo and About me on the account page are the ones Plan next week use
   await page.getByLabel("Name").fill("Ana Maria");
   await page.getByLabel("Name").press("Enter");
   await expect(page.getByText("Name saved")).toBeVisible();
-  await page.getByRole("button", { name: /^Goals/ }).click();
   await page.getByRole("button", { name: "Build muscle" }).click();
   await page.getByLabel("Food I avoid").fill("cilantro");
   // Straight out by a link, before the pause that saves.
