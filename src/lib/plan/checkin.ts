@@ -53,11 +53,30 @@ export function recipeList(history: HistoryMeal[], wheel: WheelRecipe[]): { made
   const others = [...twins].filter(([key]) => !had.has(key)).map(([, r]) => r);
   return { made, others: others.sort((a, b) => (b.lastMade ?? "").localeCompare(a.lastMade ?? "") || a.title.localeCompare(b.title)) };
 }
-export const TASTES = ["All", "New", "Liked", "Didn’t like"] as const;
+export const TASTES = ["All", "New"] as const;
 export type Taste = (typeof TASTES)[number];
-/** Liked is 4 or 5 stars and didn't like is 1 or 2, the same cut-offs Claude is given. */
-export const byTaste = (all: Dish[], taste: Taste) =>
-  taste === "All" ? all : taste === "New" ? all.filter((d) => d.isNew) : all.filter((d) => d.rating !== null && (taste === "Liked" ? d.rating >= 4 : d.rating <= 2));
+export const byTaste = (all: Dish[], taste: Taste) => (taste === "All" ? all : all.filter((d) => d.isNew));
+
+export type RecipeList = { made: Dish[]; others: WheelRecipe[]; /** How many she deleted. */ hidden: number };
+const mealsOf = (history: HistoryMeal[], key: string) => history.filter((h) => dishKey(h.title) === key).map((h) => h.id);
+/**
+ * Without the recipes she deleted from the list. Deleting leaves a dish's meals out of the copy too, so Claude doesn't hear
+ * about it, and a dish comes back when she makes it again or puts one of its meals back.
+ */
+export function shownRecipes(history: HistoryMeal[], wheel: WheelRecipe[], s: Pick<CheckinState, "deleted" | "leftOut">): RecipeList {
+  const { made, others } = recipeList(history, wheel);
+  const gone = ({ title }: { title: string }) => s.deleted.includes(dishKey(title)) && mealsOf(history, dishKey(title)).every((id) => s.leftOut.includes(id));
+  const list = { made: made.filter((d) => !gone(d)), others: others.filter((r) => !gone(r)) };
+  return { ...list, hidden: made.length + others.length - list.made.length - list.others.length };
+}
+export function deleteRecipe(s: CheckinState, history: HistoryMeal[], title: string): Pick<CheckinState, "deleted" | "leftOut"> {
+  const key = dishKey(title);
+  return { deleted: [...new Set([...s.deleted, key])], leftOut: [...new Set([...s.leftOut, ...mealsOf(history, key)])] };
+}
+export function putBackRecipes(s: CheckinState, history: HistoryMeal[]): Pick<CheckinState, "deleted" | "leftOut"> {
+  const back = new Set(s.deleted.flatMap((key) => mealsOf(history, key)));
+  return { deleted: [], leftOut: s.leftOut.filter((id) => !back.has(id)) };
+}
 
 /** Ratings of meals she left out of the copy don't count, this week or later. */
 const counted = (all: Rated[], leftOut: number[]) => latestRatings(all.filter((r) => r.id === undefined || !leftOut.includes(r.id)));
@@ -84,6 +103,8 @@ export type CheckinState = {
   cycleOn: boolean;
   /** Meals she swiped out of the copy, by id, so they stay out. */
   leftOut: number[];
+  /** Dishes she deleted from "Recipes I've made", by dish key. They stay on the wheel. */
+  deleted: string[];
 };
 
 export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain"] as const;
@@ -101,7 +122,7 @@ export const AUTO = "auto";
 
 export const EMPTY_STATE: CheckinState = {
   text: {}, notes: "", prefs: "", avoid: "", goals: [], otherGoal: "", activity: "", weight: "",
-  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, leftOut: [],
+  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, leftOut: [], deleted: [],
 };
 
 export const STORAGE_KEY = "recipe-box:week-checkin@1";
@@ -147,6 +168,7 @@ export function reviveState(raw: string | null): CheckinState {
       cycle: phase ?? EMPTY_STATE.cycle,
       cycleOn: typeof o.cycleOn === "boolean" ? o.cycleOn : phase !== undefined,
       leftOut: Array.isArray(o.leftOut) ? o.leftOut.filter((x): x is number => Number.isInteger(x)) : [],
+      deleted: Array.isArray(o.deleted) ? o.deleted.filter((x): x is string => typeof x === "string") : [],
     };
   } catch {
     return EMPTY_STATE;

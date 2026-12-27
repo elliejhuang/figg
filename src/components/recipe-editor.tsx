@@ -9,6 +9,7 @@ import { clsx } from "clsx";
 import {
   deleteRecipe,
   saveRecipe,
+  setPlate,
   type RecipeInput,
 } from "@/lib/actions";
 import { findSavedRecipe } from "@/lib/plan/actions";
@@ -18,6 +19,8 @@ import { ADD_INGREDIENT } from "./recipe-fields";
 import { joinAmount, parseIngredientLine, splitAmount } from "@/lib/parse-ingredient";
 import { selectedLines, type DraftSlot } from "@/lib/slots";
 import { CENTRE, PhotoCropper } from "./photo-crop";
+import { Plate } from "./plate";
+import type { PlateName } from "@/lib/plates";
 import { leaveAfterSave, uploadCoverPhoto } from "@/lib/photo-upload";
 
 /** Everything the editor carries, so nothing an import brought in is lost on save. */
@@ -52,9 +55,6 @@ const MEALS = [
   { key: "snack", label: "Snack", icon: "snack" },
 ] as const;
 
-/** The cover photo's hidden file input — a `photoMenu`'s "Add photo" is a `<label htmlFor>` to this. */
-export const COVER_PHOTO_INPUT_ID = "recipe-cover-photo";
-
 const PILL = "rounded-btn-sm px-3.5 py-[7px] text-[15px] leading-[18px] border-[1.5px]";
 
 /**
@@ -70,8 +70,8 @@ export function RecipeEditor({
   learnedFoods,
   mode,
   header,
-  photoMenu,
   belowPhoto,
+  plate,
   onClose,
   onSaved,
 }: {
@@ -84,17 +84,10 @@ export function RecipeEditor({
   mode: "new" | "edit" | "import";
   /** Shown under the top bar: on the New screen, the ways to bring a recipe in. */
   header?: ReactNode;
-  /**
-   * The same ways to bring a recipe in, but meant for inside the empty photo
-   * box on a phone — centred, left-aligned, "Add photo" among them. Shown in
-   * place of the floating "Add photo" button until there's a photo. Its own
-   * "Add photo" should be a `<label htmlFor={COVER_PHOTO_INPUT_ID}>`, so it
-   * opens the box's own file picker without reaching for a ref.
-   */
-  photoMenu?: ReactNode;
-  /** Shown right under the photo box, before the title — on the New screen
-   *  (phone), the "Import recipe" link. */
+  /** Shown under the empty plate, before the title: on the New screen (phone), "Import recipe". */
   belowPhoto?: ReactNode;
+  /** The plate the photo sits on here, and is saved on. */
+  plate: PlateName;
   onClose: () => void;
   onSaved: (id: number) => void;
 }) {
@@ -184,6 +177,9 @@ export function RecipeEditor({
         return;
       }
 
+      // It stays on the plate she saw it on. The recipe is saved either way, so a miss only changes the rim.
+      if (!recipeId) await setPlate(id, plate).catch(() => {});
+
       if (photo) {
         const uploadError = await uploadCoverPhoto(id, photo);
         if (!leaveAfterSave(uploadError)) {
@@ -242,26 +238,31 @@ export function RecipeEditor({
       {header}
 
       {(shownPhoto || uploadsEnabled) && (
-        <div className={shownPhoto ? "flex flex-col items-center gap-2" : clsx("relative overflow-hidden rounded-2xl bg-placeholder sm:h-[300px] sm:rounded-3xl", mode === "new" ? "h-24" : "h-[190px]")}>
+        <div className="flex flex-col items-center gap-2">
           {/* Feedback r9: one round photo, placed right here, instead of a wide one with a small circle under it. */}
-          {shownPhoto && <PhotoCropper src={shownPhoto} crop={draft.photoCrop ?? CENTRE} onChange={(crop) => set("photoCrop", crop)} />}
-          {!shownPhoto && photoMenu}
-          {uploadsEnabled && (
-            <button
-              onClick={() => fileRef.current?.click()}
-              className={clsx(
-                "items-center gap-1.5 rounded-btn font-semibold",
-                shownPhoto ? "min-h-11 bg-stone px-5 text-[15px] leading-5" : "absolute right-3 bottom-3 bg-white/92 px-3 py-[7px] text-[13px] leading-4",
-                !shownPhoto && photoMenu ? "hidden sm:flex" : "flex",
+          {shownPhoto ? (
+            <>
+              <PhotoCropper src={shownPhoto} crop={draft.photoCrop ?? CENTRE} onChange={(crop) => set("photoCrop", crop)} plate={plate} />
+              {uploadsEnabled && (
+                <button onClick={() => fileRef.current?.click()} className="flex min-h-11 items-center gap-1.5 rounded-btn bg-stone px-5 text-[15px] leading-5 font-semibold">
+                  <Camera size={14} strokeWidth={2.2} />
+                  Change photo
+                </button>
               )}
-            >
-              <Camera size={14} strokeWidth={2.2} />
-              {shownPhoto ? "Change photo" : "Add photo"}
+            </>
+          ) : (
+            // Ellie, Dec 27: "it should be in a circle with the borders". An empty plate, waiting for its photo.
+            <button type="button" onClick={() => fileRef.current?.click()} className="relative size-44 rounded-full transition-transform active:scale-[0.98]">
+              <Plate name={plate}>
+                <span className="flex flex-col items-center gap-1.5 text-[15px] leading-5 font-medium text-fig">
+                  <Camera aria-hidden size={28} strokeWidth={1.75} />
+                  Add photo
+                </span>
+              </Plate>
             </button>
           )}
           <input
             ref={fileRef}
-            id={COVER_PHOTO_INPUT_ID}
             type="file"
             accept="image/*"
             className="hidden"
@@ -278,7 +279,7 @@ export function RecipeEditor({
         </div>
       )}
 
-      {belowPhoto}
+      {!shownPhoto && belowPhoto}
 
       <div className="pt-5 pb-4">
         <input

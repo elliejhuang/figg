@@ -1,5 +1,5 @@
 /** Ellie, Dec 27: notes for next time, changing a recipe before it goes on the wheel, and a grid of every meal made. */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DS, pinClock, reseed, sandboxQuery as sql } from "./helpers";
 
 test.beforeEach(async ({ page }) => {
@@ -140,7 +140,7 @@ const recipesMade = async (page: Page) => {
   return page.locator("[data-history] [data-card]");
 };
 
-test("Recipes I've made lines up: every picture on a plate, the fig where there's none, and no fact cut in two", async ({ page }) => {
+test("Recipes I've made lines up: every picture on a plate, the fig where there's none, and no meal, date or count", async ({ page }) => {
   made("mon-snack", ", rating = 4");
   made("tue-dinner");
   made("mon-lunch", ", rating = 5");
@@ -153,11 +153,8 @@ test("Recipes I've made lines up: every picture on a plate, the fig where there'
   await expect(cards.locator("[data-fig=photo]")).toHaveCount(5);
   const names = await cards.evaluateAll((all) => all.map((c) => c.querySelector(".font-semibold")!.getBoundingClientRect().left));
   expect(new Set(names.map(Math.round)).size).toBe(1);
-  const snack = cards.filter({ hasText: "2 times" });
-  // Both measured in one go, because the panel is still gliding open.
-  const lines = await snack.locator(".whitespace-nowrap").evaluateAll((all) => all.map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(lines).toHaveLength(3);
-  expect(new Set(lines).size).toBe(1);
+  // Ellie: "you kind of don't need the labels of like breakfast December 16th 2 times".
+  await expect(cards.filter({ hasText: /Snack|Lunch|Dinner|Dec \d|times/ })).toHaveCount(0);
 });
 
 test("Recipes I've made has the whole wheel after what was made, each dish once, and New has only what's new and made", async ({ page }) => {
@@ -173,11 +170,91 @@ test("Recipes I've made has the whole wheel after what was made, each dish once,
   await expect(cards).toHaveText([/^Chicken, farro/]);
   await page.getByRole("button", { name: "All", exact: true }).click();
   // One with no meal to rate opens as a recipe, and a change made there shows in the list.
-  await cards.nth(2).click();
+  await cards.nth(2).getByRole("button").click();
   const recipe = page.getByRole("dialog", { name: "Banana oat pancakes" });
   await expect(recipe.getByRole("tab", { name: "Ingredients" })).toBeVisible();
   sql("update recipes set title = 'Banana pancakes' where title = 'Banana oat pancakes'");
   await page.keyboard.press("Escape");
   await expect(recipe).toHaveCount(0);
   await expect(cards.nth(2)).toContainText("Banana pancakes");
+});
+
+/** Drags a card sideways by `dx`. */
+const swipe = async (page: Page, card: Locator, dx: number) => {
+  await card.scrollIntoViewIfNeeded();
+  const b = (await card.boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(350);
+};
+
+test("Recipes I've made: swipe left edits the rating; swipe right deletes, which Claude no longer hears but the wheel keeps", async ({ page }) => {
+  made("mon-snack", ", rating = 1");
+  made("mon-lunch", ", rating = 5");
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = String(t)) } }));
+  const copied = async () => {
+    await page.getByRole("button", { name: "Copy for Claude" }).click();
+    return page.evaluate(() => (window as unknown as { copied: string }).copied.split("Plan my next week")[0]);
+  };
+  const cards = await recipesMade(page);
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Deleting hides it from Claude, not your wheel.")).toBeVisible();
+  const row = (name: string) => page.locator("[data-history] li").filter({ hasText: name });
+
+  await swipe(page, row("Cottage cheese and pear"), -130);
+  await row("Cottage cheese and pear").getByRole("button", { name: "Edit rating" }).click();
+  await page.getByRole("radio", { name: "2 stars" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(row("Cottage cheese and pear").getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
+  expect(await copied()).toContain("Recipes I don't like: Cottage cheese and pear (2/5)");
+
+  const wheel = sql("select count(*) from recipes") + sql("select count(*) from list_recipes");
+  await swipe(page, row("Cottage cheese and pear"), 130);
+  await row("Cottage cheese and pear").getByRole("button", { name: "Delete" }).click();
+  await swipe(page, row("Banana oat pancakes"), 130);
+  await row("Banana oat pancakes").getByRole("button", { name: "Delete" }).click();
+  await expect(cards).toHaveCount(3);
+  expect(await copied()).not.toContain("Cottage cheese");
+  expect(sql("select count(*) from recipes") + sql("select count(*) from list_recipes")).toBe(wheel);
+  expect(sql("select rating from plan_meals where plan_key = 'mon-snack'")).toBe("2");
+
+  // It stays deleted next time, and can be put back.
+  await page.waitForTimeout(400);
+  await page.reload();
+  await recipesMade(page);
+  await expect(cards).toHaveCount(3);
+  await page.locator("[data-history]").getByRole("button", { name: "Put back 2" }).click();
+  await expect(cards).toHaveCount(5);
+  expect(await copied()).toContain("Cottage cheese and pear (2/5)");
+});
+
+test("one swipe left on a recipe with no meal to rate does nothing, and a short one snaps back", async ({ page }) => {
+  made("mon-snack");
+  await recipesMade(page);
+  await page.waitForTimeout(500);
+  const row = (name: string) => page.locator("[data-history] li").filter({ hasText: name });
+  await swipe(page, row("Banana oat pancakes"), -130);
+  await expect(row("Banana oat pancakes").getByRole("button", { name: "Edit rating" })).toHaveCount(0);
+  await swipe(page, row("Cottage cheese and pear"), 30);
+  await expect(row("Cottage cheese and pear").getByRole("button", { name: "Delete" })).toBeHidden();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("a new recipe's photo sits on a plate before it's saved, and stays on that plate", async ({ page }) => {
+  await page.route("**/api/import", (r) => r.fulfill({ json: { recipe: { title: "Miso eggplant", imageUrl: "/vercel.svg", servings: 2, tags: [], nutrition: null, ingredientLines: ["1 eggplant"], stepLines: ["Roast it."] } } }));
+  await page.goto(`/recipes/import?mode=text&${DS}`);
+  await page.getByRole("textbox").first().fill("Miso eggplant");
+  await page.getByRole("button", { name: /^(Read|Import)/ }).click();
+  const photo = page.getByRole("img", { name: /Photo in its circle/ });
+  await expect(photo).toBeVisible();
+  const rim = await photo.locator("xpath=preceding-sibling::*[1]").innerHTML();
+  const lunch = page.getByRole("button", { name: "Lunch" });
+  await lunch.click();
+  await page.getByRole("button", { name: "Save", exact: true }).last().click();
+  await expect.poll(() => sql("select plate is not null from recipes where title = 'Miso eggplant'")).toBe("t");
+  await page.waitForURL(/\/recipes\/\d+$/);
+  await expect.poll(() => page.locator("svg").evaluateAll((all, saved) => all.some((s) => s.innerHTML === saved), rim)).toBe(true);
 });

@@ -66,7 +66,7 @@ test("R9-w3 tapping a last-week meal opens it; rating, note and photo are saved 
   expect(sql("select rating || note from plan_meals where plan_key = 'tue-dinner'")).toBe("5Too dry");
 });
 
-test("R9-w4 Recipes I've made: one card per dish, from any week, sorted into liked and didn't like as ratings change", async ({ page }) => {
+test("R9-w4 Recipes I've made: one card per dish, from any week, with its latest rating", async ({ page }) => {
   sql("update plan_meals set status = 'done' where period = 'snack' and plan_key in ('mon-snack', 'tue-snack')");
   sql("update plan_meals set status = 'done', rating = 1 where plan_key = 'mon-lunch'");
   sql("update plan_meals set status = 'done', rating = 5 where plan_key = 'mon-dinner'");
@@ -77,16 +77,15 @@ test("R9-w4 Recipes I've made: one card per dish, from any week, sorted into lik
   const list = page.locator("[data-history] li");
   // The three dishes she made, then the three seeded recipes that are only on the wheel.
   await expect(list).toHaveCount(6);
-  await expect(list.filter({ hasText: "Cottage cheese and pear" })).toContainText("2 times");
-  await page.getByRole("button", { name: "Didn’t like" }).click();
-  await expect(list).toHaveCount(1);
-  await list.first().getByRole("button").click();
+  await expect(list.filter({ hasText: "Cottage cheese and pear" })).toHaveCount(1);
+  // Round 16 (Ellie, Dec 27): liked and didn't like are just the stars now, not pages of their own.
+  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "New"]);
+  const lunch = list.filter({ hasText: "Chicken, farro and cucumber salad" });
+  await lunch.getByRole("button", { name: /^Edit/ }).click();
   await page.getByRole("radio", { name: "4 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
-  await expect(list).toHaveCount(0);
-  await page.getByRole("button", { name: "Liked", exact: true }).click();
-  await expect(list).toHaveCount(2);
+  await expect(lunch.getByRole("img", { name: "4 out of 5 stars" })).toBeVisible();
   expect(sql("select rating from plan_meals where plan_key = 'mon-lunch'")).toBe("4");
 });
 

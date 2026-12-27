@@ -77,6 +77,7 @@ export function RecipeView({
         mode="edit"
         recipeId={recipe.id}
         coverUrl={cover?.url ?? null}
+        plate={plateFor(recipe)}
         uploadsEnabled={uploadsEnabled}
         learnedFoods={learnedFoods}
         initial={{

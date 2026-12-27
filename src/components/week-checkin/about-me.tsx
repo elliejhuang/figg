@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Activity, Bike, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
-import { ACTIVITY, ACTIVITY_MEANS, GOALS, recipeList, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
+import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
 import { History } from "./history";
 import { ProfilePhoto } from "../profile-photo";
@@ -169,7 +169,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
 
   const other = state.otherGoal.trim();
   const goals = [...GOALS.filter((g) => state.goals.includes(g)).map((g) => ({ text: g as string, look: GOAL_LOOK[g] })), ...(other ? [{ text: other, look: OTHER }] : [])];
-  const list = recipes && recipeList(recipes.history, recipes.wheel);
+  const list = recipes && shownRecipes(recipes.history, recipes.wheel, state);
   const total = list ? list.made.length + list.others.length : 0;
 
   const activity = ACTIVITY.filter((a) => a === state.activity).map((a) => <Tag key={a} look={ACTIVITY_LOOK[a]}>{a}</Tag>);
@@ -322,8 +322,8 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
           </span>
         </label>
       ))}
-      {recipes && <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
-        <History {...recipes} />
+      {recipes && list && <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
+        <History list={list} onEdit={recipes.onEdit} onOpen={recipes.onOpen} onDelete={(title) => patch(deleteRecipe(state, recipes.history, title))} onPutBack={() => patch(putBackRecipes(state, recipes.history))} />
       </PickRow>}
     </div>
   );

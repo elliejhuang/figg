@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Camera, ChevronLeft, Link2, Loader2, Type } from "lucide-react";
 import { RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
+import type { PlateName } from "@/lib/plates";
 import type { ImportedRecipe } from "@/lib/import-recipe";
 import type { LearnedFoods } from "@/lib/nutrition";
 import { slotsFromLines } from "@/lib/slots";
@@ -19,6 +20,7 @@ export function ImportClient({
   initialImage = null,
   uploadsEnabled,
   learnedFoods,
+  plate,
 }: {
   initialUrl: string;
   initialText: string;
@@ -28,6 +30,7 @@ export function ImportClient({
   initialImage?: File | null;
   uploadsEnabled: boolean;
   learnedFoods: LearnedFoods;
+  plate: PlateName;
 }) {
   const router = useRouter();
   const [url, setUrl] = useState(initialUrl);
@@ -165,6 +168,7 @@ export function ImportClient({
         initial={draft}
         uploadsEnabled={uploadsEnabled}
         learnedFoods={learnedFoods}
+        plate={plate}
         onClose={() => {
           setDraft(null);
           setText("");
