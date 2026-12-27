@@ -151,6 +151,9 @@ test("R9-w7 a dish rated 4 or 5 gets a second page to add it to the wheel; it is
   await expect(sheet.getByRole("heading", { name: "Add it to your wheel?" })).toBeFocused();
   await sheet.getByRole("button", { name: "Add to wheel" }).click();
   await expect(sheet.getByRole("heading", { name: "It’s on your wheel" })).toBeVisible();
+  // Ellie, Dec 26 evening: then "it pulls up the recipe for you to make any tweaks".
+  await expect(sheet.getByRole("heading", { name: "Any tweaks for next time?" })).toBeVisible();
+  await sheet.getByRole("button", { name: "Done" }).click();
   await expect(sheet).toHaveCount(0);
   expect(onWheel()).toBe("1");
   await rate("4 stars");
