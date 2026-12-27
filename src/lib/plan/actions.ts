@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { me } from "@/lib/auth/me";
 import { parseWeek } from "./format";
 import type { SavedTwin } from "./types";
 import { addMealAgain, findTwin, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, swapMeal, undoMeal } from "./server";
@@ -11,6 +12,8 @@ export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: s
 export async function importWeekAction(raw: string): Promise<ImportResult> {
   const parsed = parseWeek(raw);
   if (!parsed.ok) return parsed;
+  // Outside the try, which would swallow being sent to sign in.
+  await me();
   try {
     const weekId = await importWeek(parsed.week, raw);
     revalidatePath("/");

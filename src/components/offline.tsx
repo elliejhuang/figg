@@ -41,7 +41,7 @@ export function Offline({ cooking = false }: { cooking?: boolean }) {
 
   useEffect(() => {
     if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
-    if (path.startsWith("/unlock")) return;
+    if (path.startsWith("/unlock") || path.startsWith("/sign-in")) return;
     navigator.serviceWorker.ready.then((r) => r.active?.postMessage({ keep: location.href })).catch(() => {});
   }, [path]);
 

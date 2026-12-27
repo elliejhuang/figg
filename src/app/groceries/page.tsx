@@ -1,4 +1,5 @@
 import { GroceryLists } from "@/components/grocery-lists";
+import { me } from "@/lib/auth/me";
 import { getWeekListId } from "@/lib/plan/server";
 import { ensureAutoList, getGroceryLists } from "@/lib/queries";
 
@@ -11,7 +12,7 @@ export default async function GroceriesPage({
 }) {
   const { list } = await searchParams;
   // A fresh database has no lists at all, and the auto one is always there.
-  await ensureAutoList();
+  await ensureAutoList(await me());
   const lists = await getGroceryLists();
   // The Groceries tab sends ?list=week: open this week's list.
   const weekListId = await getWeekListId();

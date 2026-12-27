@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { spendClaude } from "./auth/ai-use";
 import type { ImportedRecipe } from "./import-recipe";
 
 const MODEL = "claude-opus-5-5";
@@ -44,6 +45,10 @@ export async function extractRecipeFromText(text: string): Promise<ExtractResult
   }
   if (!text.trim()) {
     return { fallback: false, error: "There's no text to read." };
+  }
+
+  if (!(await spendClaude("read"))) {
+    return { fallback: true, error: "You’ve used this month’s recipe reads. Type it in, or try next month." };
   }
 
   const client = new Anthropic();

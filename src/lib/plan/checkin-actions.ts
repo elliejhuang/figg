@@ -1,9 +1,10 @@
 "use server";
 
-import { asc, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { photos, planMeals } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
+import { mealOf } from "@/lib/auth/me";
 import { getCurrentWeek, getOnWheel } from "./server";
 import type { LastWeek } from "./checkin";
 
@@ -23,7 +24,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
   const past = await db
     .select({ id: planMeals.id, title: planMeals.title, rating: planMeals.rating, date: planMeals.date, weekId: planMeals.weekId, period: planMeals.period, minutes: planMeals.minutes, note: planMeals.note, recipeId: planMeals.recipeId })
     .from(planMeals)
-    .where(or(eq(planMeals.status, "done"), isNotNull(planMeals.rating)));
+    .where(and(mealOf(week.ownerId), or(eq(planMeals.status, "done"), isNotNull(planMeals.rating))));
   const onWheel = await getOnWheel();
   // One query for all of them: cover first, then by position, so the first row seen per recipe is the one shown.
   const ids = [...new Set(past.map((r) => r.recipeId))];
