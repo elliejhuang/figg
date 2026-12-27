@@ -10,6 +10,7 @@ import type { PlanPeriod } from "@/lib/plan/types";
  */
 const YOLK = "#f4b860";
 const CRUST = "#e3ab72";
+const LEAF_LIGHT = "#b9cc9f";
 
 /** The line round everything. On the tab bar, which is the same purple, it turns cream so the shapes still stand out. */
 const LINE = "var(--food-line)";
@@ -24,13 +25,15 @@ const ART = {
       <path d="M20.2 23C20.6 21 21.8 19.8 23.8 19.4" fill="none" stroke={GLAZE} strokeWidth="2.6" strokeLinecap="round" />
     </>
   ),
-  /** Half a sandwich, cut corner to corner. */
+  /** A bowl of salad with a tomato (Ellie, Dec 26: "either a salad or, like, pasta", not the sandwich it was). */
   lunch: (
     <>
-      <path d="M27 5.6C28.4 3.8 30.4 3.8 31.6 5.8L44.4 27.4C45.6 29.6 44.6 31.4 42.2 31.4L16 32Z" fill={CRUST} {...ink} />
-      <path d="M22.4 8.6C25.4 8.2 26 10.8 27.8 12.6C29.8 14.4 31.2 15.4 31.4 18C31.6 20.6 34.4 21.4 35.8 23.6C37.2 25.8 37 27.8 39 29.4C41.4 31.4 41.4 34.6 38.4 35.4L12 36Z" fill={LEAF} {...ink} />
-      <path d="M17.6 13.4C18.8 11.4 21 11.4 22.2 13.4L36.2 37.8C37.4 40 36.4 42 33.8 42L6.4 42.4C3.8 42.4 2.8 40.4 4 38.2Z" fill={GLAZE} {...ink} />
-      <path d="M19.8 21.4L28.6 36.4L11.2 36.6Z" fill={ROSE} stroke={ROSE} strokeWidth="3" strokeLinejoin="round" />
+      <path d="M8.4 25C3.8 20.6 6.2 13.6 12 13.4C12.6 7.4 19.6 4.4 24.2 8.2C29.4 3.8 36.6 7.4 36.4 13.4C42.2 14 44 20.8 39.8 25Z" fill={LEAF} {...ink} />
+      <path d="M14.6 21.4C15 18 16.6 15.4 19.2 13.4" fill="none" stroke={LEAF_LIGHT} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M31.4 11.6C35.4 11.6 38 14.4 38 18C38 21.8 35.2 24.4 31.4 24.4C27.6 24.4 24.8 21.8 24.8 18C24.8 14.2 27.6 11.6 31.4 11.6Z" fill={FLESH} {...ink} />
+      <path d="M28.6 17.4C28.8 16 29.6 15.2 31 15" fill="none" stroke={GLAZE} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M4.4 24.4C14 25.4 34 25.4 43.6 24.2C43.8 31.6 40.4 37.2 34.4 40.2C33.8 42.6 32.6 43.4 30.4 43.4L17.8 43.6C15.6 43.6 14.4 42.6 13.8 40.4C7.8 37.4 4.4 31.8 4.4 24.4Z" fill={GLAZE} {...ink} />
+      <path d="M9.6 31.4C18 33 30 33 38.4 31.2" fill="none" stroke={ROSE} strokeWidth="3" strokeLinecap="round" />
     </>
   ),
   /** A pair of cherries, one fig-coloured. */
