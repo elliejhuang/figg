@@ -2,13 +2,13 @@
 
 For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) has the detail and the reasons; [AGENTS.md](AGENTS.md) has the rules. This repo is public, so keep secrets, addresses and personal details out of it.
 
-**Pull requests, in merging order:** #48 (meal notes and history), #51 (accounts, switched off), #52 (Plan next week buttons, and this file). GitHub shows which are in. Merging to `main` updates the live app, so ask Ellie first.
+**Everything below is live**, with accounts switched off. Merging to `main` updates the live app, so ask Ellie first.
 
 ## Done
-- **Live before these three:** Claude's week as cards, swipes, the recipe wheel on plates, voice cooking, groceries, Copy for Claude, Apple Health in the iPhone app, no repeat recipes, and amounts changed only while cooking.
-- **#48:** rating opens the full recipe for tweaks, notes sit under the steps, and `/profile` shows every meal made. Its database update (`0014`) has run.
-- **#51:** sign-in by emailed code, invites, and a separate Figg for each person. Off until `ACCOUNTS=on`. Its database update (`0015`) has run; `0016` has not, on purpose.
-- **#52:** Plan next week is a small plate with a plus, and a bigger purple button from the plan's last day.
+- **The app so far:** Claude's week as cards, swipes, the recipe wheel on plates, voice cooking, groceries, Copy for Claude, Apple Health in the iPhone app, no repeat recipes, and amounts changed only while cooking.
+- **Meal notes and history (#48):** rating opens the full recipe for tweaks, notes sit under the steps, and `/profile` shows every meal made. Its database update (`0014`) has run.
+- **Accounts, switched off (#51):** sign-in by emailed code, invites, and a separate Figg for each person. Nobody signs in until `ACCOUNTS=on`. Its database update (`0015`) has run; `0016` has not, on purpose.
+- **Plan next week (#52):** it's a small plate with a plus, and a bigger purple button from the plan's last day.
 
 ## Next
 1. Set up sign-in emails, then switch accounts on. Ellie paused this on Dec 27, so wait for a go-ahead. The steps are in PROGRESS.md, and each needs Ellie's yes.
