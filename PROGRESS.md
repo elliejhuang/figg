@@ -15,6 +15,7 @@ Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals
 - The newest note on a dish, by name, shows on its open Plan card and in its recipe (`last-note.tsx`).
 - `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
 - A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
+- Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
 - Tests: `meal-history.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
