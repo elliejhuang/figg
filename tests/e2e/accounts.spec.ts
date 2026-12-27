@@ -96,7 +96,6 @@ test("the first person signs in to everything they had, and a friend starts with
   await page.goto("/account");
   await expect(page.getByLabel("Their email")).toHaveCount(0);
   // Ben's own About me, which goes from the phone with the account.
-  await page.getByRole("button", { name: "About me" }).click();
   await page.getByLabel("Food I avoid").fill("olives");
   await page.getByRole("button", { name: "Delete account" }).click();
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Delete", exact: true }).click()]); // ends in a full load
@@ -119,8 +118,10 @@ test("the photo and About me on the account page are the ones Plan next week use
   await signIn(page, "ana@example.com");
   await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
 
-  await page.getByRole("button", { name: "About me" }).click();
   await expect(page.getByRole("button", { name: "Recipes I’ve made" })).toHaveCount(0);
+  await page.getByLabel("Name").fill("Ana Maria");
+  await page.getByLabel("Name").press("Enter");
+  await expect(page.getByText("Name saved")).toBeVisible();
   await page.getByRole("button", { name: /^Goals/ }).click();
   await page.getByRole("button", { name: "Build muscle" }).click();
   await page.getByLabel("Food I avoid").fill("cilantro");
@@ -136,7 +137,6 @@ test("the photo and About me on the account page are the ones Plan next week use
   await page.waitForTimeout(400);
 
   await page.goto("/account");
-  await page.getByRole("button", { name: "About me" }).click();
   await expect(page.getByLabel("Food I like")).toHaveValue("figs");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Change photo" }).click();

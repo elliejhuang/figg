@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ChevronLeft, Share, X } from "lucide-react";
+import { ChevronLeft, Pencil, Share, X } from "lucide-react";
 import { AboutMe } from "@/components/week-checkin/about-me";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -98,21 +98,22 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
       </Link>
       <header className="mt-4 flex items-center gap-4">
         <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => setError(text ? { at: "photo", text } : null)} />
-        <div className="min-w-0">
-          <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">Account</h1>
+        <div className="min-w-0 flex-1">
+          <h1 className="sr-only">Account</h1>
+          <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
+            <label className="flex min-h-11 cursor-text items-center gap-2">
+              <input aria-label="Name" autoComplete="given-name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} className="max-w-full min-w-[2ch] rounded-sm border-0 bg-transparent p-0 text-[28px] leading-9 font-medium tracking-[-0.02em] [field-sizing:content] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink" />
+              <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-secondary" />
+            </label>
+          </form>
           <p className="text-[15px] leading-5 text-secondary [overflow-wrap:anywhere]">{email}</p>
         </div>
       </header>
       {problem("photo")}
-
-      <form className="mt-6" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
-        <label htmlFor="account-name" className="label">Name</label>
-        <input id="account-name" className="field" autoComplete="given-name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} />
-        {problem("name")}
-      </form>
+      {problem("name")}
 
       <div className="mt-6">
-        <AboutMe state={checkin.state} patch={checkin.patch} />
+        <AboutMe state={checkin.state} patch={checkin.patch} bare />
         <p className="mt-2 text-[13px] leading-5 text-secondary">For Claude, when you plan a week. Kept on this phone.</p>
       </div>
 

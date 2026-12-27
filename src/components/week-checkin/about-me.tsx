@@ -7,7 +7,7 @@ import { ACTIVITY, ACTIVITY_MEANS, GOALS, recipeList, type CheckinState, type Hi
 import { Fold } from "./fold";
 import { History } from "./history";
 import { ProfilePhoto } from "../profile-photo";
-import { HealthRow } from "./health-row";
+import { HealthRow, SyncedRow, UseHealth, useHealth } from "./health-row";
 
 const BLUSH = "bg-blush", SAGE = "bg-sage", LILAC = "bg-lilac";
 
@@ -95,8 +95,8 @@ function None({ children }: { children: string }) {
 }
 
 /** A field that opens its choices underneath. Folded, what's chosen sits under its name. */
-function PickRow({ id, label, chosen, children }: { id: string; label: string; chosen: React.ReactNode; children: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
+function PickRow({ id, label, chosen, children, startOpen = false }: { id: string; label: string; chosen: React.ReactNode; children: React.ReactNode; startOpen?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
   return (
     <div>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="block w-full rounded-xl py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
@@ -133,27 +133,139 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
  * Feedback r6: "About me", one grey rounded box that drops open. Tap the photo to change it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
-export function AboutMe({ state, patch, photo = false, made: recipes }: {
+export function AboutMe({ state, patch, bare = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
-  /** Her photo beside the title. Account has its own, bigger one. */
-  photo?: boolean;
+  /** Only the fields, always open. Account shows them right under her photo and name (Ellie, Dec 27: the label was "unnecessary"). */
+  bare?: boolean;
   /** "Recipes I've made", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
+  const health = useHealth(patch);
+  // Just taken over from Health, so it opens ready to change.
+  const [taken, setTaken] = useState<"weight" | "activity" | null>(null);
+  const own = (key: "weight" | "activity") => {
+    setTaken(key);
+    health.own(key);
+  };
+  const giveBack = (key: "weight" | "activity") => {
+    setTaken(null);
+    health.giveBack(key);
+  };
 
   const other = state.otherGoal.trim();
   const goals = [...GOALS.filter((g) => state.goals.includes(g)).map((g) => ({ text: g as string, look: GOAL_LOOK[g] })), ...(other ? [{ text: other, look: OTHER }] : [])];
   const list = recipes && recipeList(recipes.history, recipes.wheel);
   const total = list ? list.made.length + list.others.length : 0;
 
+  const activity = ACTIVITY.filter((a) => a === state.activity).map((a) => <Tag key={a} look={ACTIVITY_LOOK[a]}>{a}</Tag>);
+
+  const fields = (
+    <div className="pb-3">
+      <PickRow
+        id="goals-panel"
+        label="Goals"
+        chosen={goals.length ? <TagLine tags={goals} /> : <None>Not selected</None>}
+      >
+        <div role="group" aria-label="Goals" className="flex flex-col gap-3">
+          {GOALS.map((g) => {
+            const on = state.goals.includes(g);
+            return (
+              <Tile
+                key={g}
+                look={GOAL_LOOK[g]}
+                on={on}
+                label={g}
+                aria-pressed={on}
+                onClick={() => patch({ goals: on ? state.goals.filter((x) => x !== g) : GOALS.filter((x) => x === g || state.goals.includes(x)) })}
+              />
+            );
+          })}
+          <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-white")}>
+            <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
+            <input
+              aria-label="Other goal"
+              placeholder="Other"
+              maxLength={80}
+              value={state.otherGoal}
+              onChange={(e) => patch({ otherGoal: e.target.value })}
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+              className={clsx("h-14 min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] leading-6 placeholder:text-ink focus:outline-none", other && "font-medium")}
+            />
+            <Dot on={!!other} />
+          </label>
+        </div>
+      </PickRow>
+
+      <HealthRow health={health} />
+
+      {health.synced("activity") && state.activity ? (
+        <SyncedRow id="activity" label="Activity" onOwn={() => own("activity")}><span className="mt-2 block">{activity}</span></SyncedRow>
+      ) : (
+        <PickRow
+          id="activity-panel"
+          label="Activity"
+          chosen={activity.length ? activity : <None>Not selected</None>}
+          startOpen={taken === "activity"}
+        >
+          <div role="radiogroup" aria-label="Activity" className="flex flex-col gap-3">
+            {ACTIVITY.map((a) => (
+              <Tile key={a} look={ACTIVITY_LOOK[a]} on={state.activity === a} label={a} about={ACTIVITY_MEANS[a]} aria-label={a} role="radio" aria-checked={state.activity === a} onClick={() => patch({ activity: state.activity === a ? "" : a })} />
+            ))}
+          </div>
+        </PickRow>
+      )}
+      {health.owned("activity") && <UseHealth onClick={() => giveBack("activity")} />}
+
+      {health.synced("weight") && state.weight ? (
+        <SyncedRow id="weight" label="Weight" onOwn={() => own("weight")}><span className="tabular-nums">{state.weight}</span> <span className="text-secondary">lb</span></SyncedRow>
+      ) : (
+        <label className={clsx(field, "cursor-text")}>
+          <span className="min-w-0 flex-1">
+            <span className={name}>Weight</span>
+            <span className="mt-1 flex items-baseline gap-1.5">
+              <input
+                aria-label="Weight"
+                autoFocus={taken === "weight"}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                value={state.weight}
+                onChange={(e) => patch({ weight: e.target.value })}
+                placeholder="Add"
+                // As wide as the number, so "lb" sits right after it.
+                style={state.weight !== "" ? { width: `${state.weight.length + 0.5}ch` } : undefined}
+                className={clsx(value, "[appearance:textfield] tabular-nums [&::-webkit-inner-spin-button]:appearance-none")}
+              />
+              {state.weight !== "" && <span aria-hidden className="text-[17px] leading-7 text-secondary">lb</span>}
+            </span>
+          </span>
+        </label>
+      )}
+      {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
+      {([["Food I like", "prefs"], ["Food I avoid", "avoid"]] as const).map(([label, key]) => (
+        <label key={key} className={clsx(field, "cursor-text")}>
+          <span className="min-w-0 flex-1">
+            <span className={name}>{label}</span>
+            <textarea aria-label={label} rows={1} placeholder="Add" value={state[key]} onChange={(e) => patch({ [key]: e.target.value })} className={clsx(value, "mt-1 resize-none [field-sizing:content]")} />
+          </span>
+        </label>
+      ))}
+      {recipes && <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
+        <History {...recipes} />
+      </PickRow>}
+    </div>
+  );
+
+  if (bare) return <div data-about className="rounded-[24px] bg-card px-6 pt-3">{fields}</div>;
   return (
     <div data-about className="mt-4 rounded-[24px] bg-card px-6">
-      <div className={clsx("flex min-h-20 items-center gap-4", photo && "-ml-2")}>
+      <div className="-ml-2 flex min-h-20 items-center gap-4">
         {/* Only while the box is open: a small hint that the photo can be tapped. */}
-        {photo && <ProfilePhoto className="size-12" hint={open} onError={setError} />}
+        <ProfilePhoto className="size-12" hint={open} onError={setError} />
         <button
           type="button"
           aria-expanded={open}
@@ -168,89 +280,7 @@ export function AboutMe({ state, patch, photo = false, made: recipes }: {
       <p role="status" className={clsx("text-[13px] leading-5 text-warn", error && "pb-3")}>{error}</p>
 
       <Fold id="about-panel" open={open}>
-        <div className="pb-3">
-          <PickRow
-            id="goals-panel"
-            label="Goals"
-            chosen={goals.length ? <TagLine tags={goals} /> : <None>Not selected</None>}
-          >
-            <div role="group" aria-label="Goals" className="flex flex-col gap-3">
-              {GOALS.map((g) => {
-                const on = state.goals.includes(g);
-                return (
-                  <Tile
-                    key={g}
-                    look={GOAL_LOOK[g]}
-                    on={on}
-                    label={g}
-                    aria-pressed={on}
-                    onClick={() => patch({ goals: on ? state.goals.filter((x) => x !== g) : GOALS.filter((x) => x === g || state.goals.includes(x)) })}
-                  />
-                );
-              })}
-              <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-white")}>
-                <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
-                <input
-                  aria-label="Other goal"
-                  placeholder="Other"
-                  maxLength={80}
-                  value={state.otherGoal}
-                  onChange={(e) => patch({ otherGoal: e.target.value })}
-                  onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                  className={clsx("h-14 min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] leading-6 placeholder:text-ink focus:outline-none", other && "font-medium")}
-                />
-                <Dot on={!!other} />
-              </label>
-            </div>
-          </PickRow>
-
-          <PickRow
-            id="activity-panel"
-            label="Activity"
-            chosen={state.activity ? ACTIVITY.filter((a) => a === state.activity).map((a) => <Tag key={a} look={ACTIVITY_LOOK[a]}>{a}</Tag>) : <None>Not selected</None>}
-          >
-            <div role="radiogroup" aria-label="Activity" className="flex flex-col gap-3">
-              {ACTIVITY.map((a) => (
-                <Tile key={a} look={ACTIVITY_LOOK[a]} on={state.activity === a} label={a} about={ACTIVITY_MEANS[a]} aria-label={a} role="radio" aria-checked={state.activity === a} onClick={() => patch({ activity: state.activity === a ? "" : a })} />
-              ))}
-            </div>
-          </PickRow>
-
-          <HealthRow patch={patch} />
-
-          <label className={clsx(field, "cursor-text")}>
-            <span className="min-w-0 flex-1">
-              <span className={name}>Weight</span>
-              <span className="mt-1 flex items-baseline gap-1.5">
-                <input
-                  aria-label="Weight"
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="any"
-                  value={state.weight}
-                  onChange={(e) => patch({ weight: e.target.value })}
-                  placeholder="Add"
-                  // As wide as the number, so "lb" sits right after it.
-                  style={state.weight !== "" ? { width: `${state.weight.length + 0.5}ch` } : undefined}
-                  className={clsx(value, "[appearance:textfield] tabular-nums [&::-webkit-inner-spin-button]:appearance-none")}
-                />
-                {state.weight !== "" && <span aria-hidden className="text-[17px] leading-7 text-secondary">lb</span>}
-              </span>
-            </span>
-          </label>
-          {([["Food I like", "prefs"], ["Food I avoid", "avoid"]] as const).map(([label, key]) => (
-            <label key={key} className={clsx(field, "cursor-text")}>
-              <span className="min-w-0 flex-1">
-                <span className={name}>{label}</span>
-                <textarea aria-label={label} rows={1} placeholder="Add" value={state[key]} onChange={(e) => patch({ [key]: e.target.value })} className={clsx(value, "mt-1 resize-none [field-sizing:content]")} />
-              </span>
-            </label>
-          ))}
-          {recipes && <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
-            <History {...recipes} />
-          </PickRow>}
-        </div>
+        {fields}
       </Fold>
     </div>
   );

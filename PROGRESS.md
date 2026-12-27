@@ -16,7 +16,9 @@ Built, switched off, waiting for Ellie (Dec 27, "let's start building it" and "l
 - Recipes, lists, grocery lists, weeks and learned foods have an owner. Everything else belongs to whoever has what it hangs off. Every read and save goes through `me()`; a new action or read has to be added to `accounts-db.test.ts`, which fails until it is.
 - What's kept on the phone (check-in draft, profile photo, voice log) is put away and brought back when someone else signs in on it (`lib/auth/device.ts`).
 - A friend gets 40 recipe reads and 300 voice questions from Claude a month. Person 1 has no limit. These numbers are a guess.
-- Ellie's second round (Dec 27): figs and leaves on beige behind `/sign-in` only (`fig-pattern.tsx`); the profile photo and all of About me can be changed on `/account`. About me is one saved copy, on the phone, behind both that page and Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone.
+- `/sign-in` (Ellie, Dec 27: no white card, no green, faint enough to write on, maybe no pattern at all): beige with the fig looking up from the foot of the screen. That is our pick of three; hers is still to come.
+- `/account` (Ellie, Dec 27): the name is the heading and is edited in place, with the About me fields right under it and no "About me" label. They're one saved copy, on the phone, shared with Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone.
+- With Apple Health on, weight and activity are locked and marked as from Apple Health, on both pages. "Fill it in myself" takes one over, "Use Apple Health" gives it back (`HealthLink.own`). Something typed over Health's value before this goes back to Health's.
 - To switch it on, in this order, each needing Ellie's yes: merge PR #48, then #51; run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
 - `0015_accounts.sql` ran on the live database on Dec 27, with Ellie's yes, after every table was copied.
 - Not tried yet: a real emailed code. The tests use a fixed one.

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { FigPhoto } from "@/components/fig";
-import { FigPattern } from "@/components/fig-pattern";
+import { PeekingFig } from "@/components/peeking-fig";
 import { saveName, sendCode, signIn } from "@/lib/auth/actions";
 import { forgetDevice } from "@/lib/auth/device";
 import { CODE_EVERY_MS } from "@/lib/auth/rules";
@@ -85,21 +84,18 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   }[step];
 
   return (
-    <div className="mx-auto mt-[8vh] max-w-sm rounded-[28px] bg-white p-6 shadow-[0_10px_30px_rgba(93,59,102,0.12)]">
-      <FigPattern />
-      <div aria-hidden className="relative size-20 overflow-hidden rounded-full">
-        <FigPhoto bright />
-      </div>
-      <h1 className="mt-6 text-[28px] leading-9 font-medium tracking-[-0.02em]">{words.title}</h1>
-      <p className="mt-1 text-[15px] leading-5 text-secondary [overflow-wrap:anywhere]">{words.hint}</p>
+    <div className="mx-auto max-w-sm pt-[6svh]">
+      <PeekingFig />
+      <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">{words.title}</h1>
+      <p className="mt-1 text-[15px] leading-5 text-fig [overflow-wrap:anywhere]">{words.hint}</p>
 
       <form onSubmit={submit} noValidate className="mt-6">
-        <label htmlFor="sign-in-field" className="label">{words.label}</label>
+        <label htmlFor="sign-in-field" className="label text-fig!">{words.label}</label>
         <input
           key={step}
           ref={field}
           id="sign-in-field"
-          className="field"
+          className="field bg-white!"
           aria-invalid={!!error}
           aria-describedby={error ? "sign-in-error" : undefined}
           value={step === "email" ? email : value}
@@ -120,7 +116,7 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
       {step === "code" && (
         <div className="mt-3 flex justify-between text-[15px] leading-5 font-medium">
           <button type="button" onClick={() => go("email")} className="min-h-11">Use another email</button>
-          <button type="button" onClick={send} disabled={!canResend || busy} className="min-h-11 disabled:text-secondary">
+          <button type="button" onClick={send} disabled={!canResend || busy} className="min-h-11 disabled:text-fig">
             {canResend ? "Send a new code" : "New code in a minute"}
           </button>
         </div>
