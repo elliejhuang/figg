@@ -18,12 +18,13 @@ import {
   type PlanMealRow,
 } from "@/db/schema";
 import { parseIngredientLine, shortenAmount, splitAmount } from "@/lib/parse-ingredient";
+import { dishKey } from "@/lib/dish-key";
 import { withUniqueNames, type DraftSlot } from "@/lib/slots";
 import type { MealPeriod } from "@/lib/meal-periods";
 import { type PlanDish, type PlanWeek } from "./format";
 import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
-import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type PlanMacros, type PlanPeriod, type SwapOption } from "./types";
+import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -90,12 +91,9 @@ async function insertRecipe(tx: Tx, dish: PlanDish, period: PlanPeriod): Promise
   return row.id;
 }
 
-/** "Black bean tacos " and "black bean tacos" are the same dish. */
-const dishKey = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
-
 /**
- * Whether a recipe, or another with its name, is on the wheel already. By name too, because every week Claude plans
- * makes new recipes, so the same dish comes back with a new id.
+ * Whether a recipe, or another with its name, is on the wheel already. By name too, because until
+ * Dec 26 every imported plan made new recipes, so one dish can have many ids.
  */
 export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
   if (process.env.OFFLINE_DB === "1") return () => false;
@@ -110,14 +108,55 @@ export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
   return (recipeId: number) => saved.has(recipeId) || names.has(dishKey(titleOf.get(recipeId) ?? ""));
 }
 
-async function rotationRecipeIds(): Promise<Map<string, number>> {
-  const rows = await db
-    .select({ id: recipes.id, title: recipes.title })
-    .from(listMembers)
-    .innerJoin(lists, eq(listMembers.listId, lists.id))
-    .innerJoin(recipes, eq(listMembers.recipeId, recipes.id))
-    .where(eq(lists.name, ROTATION_LIST));
-  return new Map(rows.map((r) => [r.title.trim().toLowerCase(), r.id]));
+/** The saved recipe a dish goes by. `macros` are the recipe's own, or null when it has none or the plan just made it. */
+type SavedDish = { id: number; title: string; shown?: boolean; macros: ReturnType<typeof macroColumns> | null };
+
+/**
+ * Every saved recipe by dish, one each. This is the only place that decides whether a recipe is a repeat. Where old plans
+ * left several copies it takes the one she'd know: on the wheel, else her own, else made most, else with a photo, else the newest.
+ */
+export async function savedDishes(q: Tx | typeof db = db): Promise<Map<string, SavedDish>> {
+  const has = <T>(rows: { id: T }[]) => new Set(rows.map((r) => r.id));
+  const all = await q
+    .select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods, calories: recipes.calories, proteinG: recipes.proteinG, carbsG: recipes.carbsG, fatG: recipes.fatG, fiberG: recipes.fiberG })
+    .from(recipes);
+  const wheel = has(await q.select({ id: listMembers.recipeId }).from(listMembers).innerJoin(lists, eq(listMembers.listId, lists.id)).where(eq(lists.name, ROTATION_LIST)));
+  const pictured = has(await q.selectDistinct({ id: photos.recipeId }).from(photos));
+  const made = new Map((await q.select({ id: cooks.recipeId, n: sql<number>`count(*)::int` }).from(cooks).groupBy(cooks.recipeId)).map((r) => [r.id, r.n]));
+
+  const own = (r: (typeof all)[number]) => r.mealPeriods.length > 0 && !r.tags.includes("meal plan");
+  const rank = (r: (typeof all)[number]) => [wheel.has(r.id) ? 1 : 0, own(r) ? 1 : 0, made.get(r.id) ?? 0, pictured.has(r.id) ? 1 : 0, r.id];
+  const better = (a: number[], b: number[]) => {
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i >= 0 && a[i] > b[i];
+  };
+  const best = new Map<string, (typeof all)[number]>();
+  for (const r of all) {
+    const now = best.get(dishKey(r.title));
+    if (!now || better(rank(r), rank(now))) best.set(dishKey(r.title), r);
+  }
+  return new Map(
+    [...best].map(([key, r]) => {
+      const { id, title, calories, proteinG, carbsG, fatG, fiberG } = r;
+      return [key, { id, title, shown: wheel.has(id) || own(r), macros: calories == null ? null : { calories, proteinG: proteinG ?? 0, carbsG, fatG: fatG ?? 0, fiberG } }];
+    }),
+  );
+}
+
+/** The recipe on the Recipes page that one about to be added repeats: the same dish, or read from the same link. */
+export async function findTwin(title: string, sourceUrl: string | null): Promise<SavedTwin | null> {
+  if (process.env.OFFLINE_DB === "1") return null;
+  const dish = title.trim() ? (await savedDishes()).get(dishKey(title)) : undefined;
+  let id = dish?.shown ? dish.id : undefined;
+  if (id === undefined && sourceUrl?.trim()) {
+    const [same] = await db.select({ id: recipes.id }).from(recipes).where(eq(recipes.sourceUrl, sourceUrl.trim())).orderBy(desc(recipes.id)).limit(1);
+    id = same?.id;
+  }
+  if (id === undefined) return null;
+  const [r] = await db.select().from(recipes).where(eq(recipes.id, id));
+  if (!r) return null;
+  const [photo] = await db.select({ url: photos.url }).from(photos).where(eq(photos.recipeId, id)).orderBy(desc(photos.isCover), asc(photos.position)).limit(1);
+  return { id, title: r.title, plate: r.plate, photoUrl: photo?.url ?? r.imageUrl, crop: { x: r.photoFocusX, y: r.photoFocusY, zoom: r.photoZoom } };
 }
 
 function macroColumns(m: PlanDish["macros"]) {
@@ -137,7 +176,6 @@ export async function importWeek(week: PlanWeek, raw: string): Promise<number> {
   // Ellie, Dec 26: a repeat "shouldn't count as a new thing". The same reply pasted twice is the plan she already has.
   const now = await getCurrentWeek();
   if (now?.raw === raw) return now.id;
-  const rotation = await rotationRecipeIds();
 
   return db.transaction(async (tx) => {
     let groceryListId: number | null = null;
@@ -187,53 +225,59 @@ export async function importWeek(week: PlanWeek, raw: string): Promise<number> {
 
     const keys = new Set(week.meals.map((m) => m.id));
     const isLeftover = (m: PlanWeek["meals"][number]) => !!m.leftover_of && keys.has(m.leftover_of);
-    const recipeByKey = new Map<string, number>();
+    const recipeByKey = new Map<string, SavedDish>();
+    const dishes = await savedDishes(tx);
+    // Ellie, Dec 26: "I want the old recipe card to show up and not a new one." A dish she has already, from any week or
+    // earlier in this one, is that recipe, with its own amounts, steps, photo and calories. Only a new dish makes a recipe.
+    const cardFor = async (dish: PlanDish, period: PlanPeriod): Promise<SavedDish> => {
+      const key = dishKey(dish.title);
+      const card = dishes.get(key) ?? { id: await insertRecipe(tx, dish, period), title: dish.title, macros: null };
+      dishes.set(key, card);
+      return card;
+    };
 
     // Cooked meals first, then leftovers, so a leftover can reuse the recipe
     // of the night it was cooked. Positions keep Claude's order either way.
     for (const meal of [...week.meals.filter((m) => !isLeftover(m)), ...week.meals.filter(isLeftover)]) {
       {
-        let recipeId: number;
         const cookedAs = meal.leftover_of ? recipeByKey.get(meal.leftover_of) : undefined;
-        if (cookedAs !== undefined) recipeId = cookedAs;
-        else if (meal.rotation && rotation.has(meal.title.trim().toLowerCase())) {
-          recipeId = rotation.get(meal.title.trim().toLowerCase())!;
-        } else recipeId = await insertRecipe(tx, meal, meal.period);
-        recipeByKey.set(meal.id, recipeId);
+        const card = cookedAs ?? (await cardFor(meal, meal.period));
+        recipeByKey.set(meal.id, card);
 
         const position = week.meals.indexOf(meal);
         const [row] = await tx
           .insert(planMeals)
           .values({
             weekId: w.id,
-            recipeId,
+            recipeId: card.id,
             planKey: meal.id,
             date: meal.date,
             period: meal.period,
             position,
-            title: meal.title,
+            // "Leftover chili" keeps its name; a repeat goes by the name on its card.
+            title: cookedAs ? meal.title : card.title,
             servings: meal.servings,
             minutes: meal.minutes ? Math.round(meal.minutes) : null,
             leftoverOfKey: meal.leftover_of ?? null,
-            ...macroColumns(meal.macros),
+            ...(card.macros ?? macroColumns(meal.macros)),
           })
           .returning({ id: planMeals.id });
 
         for (const [i, alt] of meal.alternates.entries()) {
-          const altRecipe = await insertRecipe(tx, alt, meal.period);
+          const altCard = await cardFor(alt, meal.period);
           await tx.insert(planMeals).values({
             weekId: w.id,
-            recipeId: altRecipe,
+            recipeId: altCard.id,
             planKey: `${meal.id}~alt${i + 1}`,
             date: meal.date,
             period: meal.period,
             position,
-            title: alt.title,
+            title: altCard.title,
             servings: alt.servings,
             minutes: alt.minutes ? Math.round(alt.minutes) : null,
             status: "alternate",
             alternateOf: row.id,
-            ...macroColumns(alt.macros),
+            ...(altCard.macros ?? macroColumns(alt.macros)),
           });
         }
       }
@@ -381,7 +425,9 @@ export async function getDeckData(): Promise<DeckData | null> {
         .filter((r) => r.meal.id !== meal.id)
         .map((r): SwapOption => ({ key: `alt:${r.meal.id}`, source: "alternate", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, optionPhoto(r.meal.recipeId, r.title, r.imageUrl)) })),
       ...rows
-        .filter((r) => r.meal.period === period && ["skipped", "swapped", "done"].includes(r.meal.status) && r.meal.recipeId !== meal.recipeId)
+        .filter((r) => r.meal.period === period && ["skipped", "swapped", "done"].includes(r.meal.status))
+        // Nor its own leftovers, or what it's leftovers of. A repeat under its own name goes in dedupeSwaps.
+        .filter((r) => r.meal.recipeId !== meal.recipeId || !(r.meal.leftoverOfKey || meal.leftoverOfKey))
         .map((r): SwapOption => ({ key: `week:${r.meal.id}`, source: "week", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, optionPhoto(r.meal.recipeId, r.title, r.imageUrl)), when: WHEN[r.meal.status] })),
       ...rotation
         // Ellie, Dec 26: nothing that's already in the plan. One she can trade days with is offered as that instead.

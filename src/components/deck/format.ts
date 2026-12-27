@@ -1,3 +1,4 @@
+import { dishKey } from "@/lib/dish-key";
 import type { PlanMacros } from "@/lib/plan/types";
 
 /** Whole number with grouping, or a dash when the value is missing or not a number. */
@@ -35,9 +36,9 @@ export function dayLabel(date: string, today: string): string {
 
 /** The same meal can come from alternates, the week and the rotation: keep the first of each title, and never the current one. */
 export function dedupeSwaps<T extends { title: string }>(options: T[], ownTitle: string): T[] {
-  const seen = new Set([ownTitle.trim().toLowerCase()]);
+  const seen = new Set([dishKey(ownTitle)]);
   return options.filter((o) => {
-    const k = o.title.trim().toLowerCase();
+    const k = dishKey(o.title);
     if (seen.has(k)) return false;
     seen.add(k);
     return true;

@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Camera, Loader2, Plus, X } from "lucide-react";
+import { AlreadySaved } from "./already-saved";
 import { FoodIcon } from "./food-icons";
 import { clsx } from "clsx";
 import {
@@ -9,6 +11,8 @@ import {
   saveRecipe,
   type RecipeInput,
 } from "@/lib/actions";
+import { findSavedRecipe } from "@/lib/plan/actions";
+import type { SavedTwin } from "@/lib/plan/types";
 import { estimateMacros, type LearnedFoods } from "@/lib/nutrition";
 import { ADD_INGREDIENT } from "./recipe-fields";
 import { joinAmount, parseIngredientLine, splitAmount } from "@/lib/parse-ingredient";
@@ -98,6 +102,10 @@ export function RecipeEditor({
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
+  // A recipe she has already, when this one repeats it, and the ones she chose to add again anyway.
+  const router = useRouter();
+  const [twin, setTwin] = useState<{ saved: SavedTwin; saving: boolean } | null>(null);
+  const addAnyway = useRef(new Set<number>());
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -105,6 +113,16 @@ export function RecipeEditor({
   const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
   const shownPhoto = preview ?? coverUrl ?? draft.imageUrl ?? null;
+
+  // An import is a repeat before anything is typed, so say so as soon as it's read.
+  useEffect(() => {
+    if (mode !== "import") return;
+    let stale = false;
+    findSavedRecipe(initial.title, initial.sourceUrl ?? null)
+      .then((saved) => saved && !stale && setTwin({ saved, saving: false }))
+      .catch(() => {}); // Save asks again.
+    return () => void (stale = true);
+  }, [mode, initial]);
 
   const set = <K extends keyof EditorDraft>(key: K, value: EditorDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -140,6 +158,15 @@ export function RecipeEditor({
         return;
       }
 
+      if (!recipeId && !savedId) {
+        // Not being able to look must not cost her the recipe, so then it just saves.
+        const saved = await findSavedRecipe(draft.title, draft.sourceUrl ?? null).catch(() => null);
+        if (saved && !addAnyway.current.has(saved.id)) {
+          setTwin({ saved, saving: true });
+          return;
+        }
+      }
+
       let id: number;
       try {
         id = await saveRecipe({
@@ -172,6 +199,18 @@ export function RecipeEditor({
 
   return (
     <div>
+      {twin && (
+        <AlreadySaved
+          twin={twin.saved}
+          onOpen={() => router.push(`/recipes/${twin.saved.id}`)}
+          onAdd={() => {
+            addAnyway.current.add(twin.saved.id);
+            setTwin(null);
+            if (twin.saving) save();
+          }}
+          onClose={() => setTwin(null)}
+        />
+      )}
       {/* Phone-only note: redundant on the New screen, where Close has no
           other reason to exist and Save was already a full-width button of
           its own below — dropped there instead of leaving an empty gap. Kept

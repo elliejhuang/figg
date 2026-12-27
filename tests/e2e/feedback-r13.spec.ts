@@ -131,6 +131,8 @@ test("R13-6 a dish whose name is on the wheel already isn't offered or added aga
   sql("insert into lists (name) values ('Rotation')");
   sql(`insert into list_recipes (list_id, recipe_id) select l.id, ${recipeOf("mon-dinner")} from lists l where l.name = 'Rotation'`);
   const saved = () => sql("select count(*) from list_recipes l join lists on lists.id = l.list_id where lists.name = 'Rotation'");
+  // A plan from before round 15, when every meal made its own recipe.
+  sql("with r as (insert into recipes (title, tags, meal_periods) values ('Black bean and sweet potato tacos', '{meal plan}', '{main}') returning id) update plan_meals set recipe_id = r.id from r where plan_key = 'wed-dinner'");
   expect(recipeOf("wed-dinner"), "the same dish, another recipe").not.toBe(recipeOf("mon-dinner"));
   sql("update plan_meals set status = 'done' where plan_key in ('wed-dinner', 'tue-dinner')");
   await plan(page);
