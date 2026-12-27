@@ -11,6 +11,9 @@ import type { PlanPeriod } from "@/lib/plan/types";
 const YOLK = "#f4b860";
 const CRUST = "#e3ab72";
 const LEAF_LIGHT = "#b9cc9f";
+const PEAR = "#d9d27c";
+const COCOA = "#8f5a4c";
+const COCOA_LIGHT = "#b47a66";
 
 /** The line round everything. On the tab bar, which is the same purple, it turns cream so the shapes still stand out. */
 const LINE = "var(--food-line)";
@@ -36,14 +39,13 @@ const ART = {
       <path d="M9.6 31.4C18 33 30 33 38.4 31.2" fill="none" stroke={ROSE} strokeWidth="3" strokeLinecap="round" />
     </>
   ),
-  /** A pair of cherries, one fig-coloured. */
+  /** A pear (Ellie, Dec 26: "snack should be like a pear maybe"). */
   snack: (
     <>
-      <path d="M15.4 27.4C16.6 18.8 20.8 11.4 28 7C29.4 14.4 31.6 20 35 25.4" fill="none" {...ink} />
-      <path d="M28 7.2C32 2.8 39.4 3 43.4 8.2C38.8 13.2 31.8 12.8 28 7.2Z" fill={LEAF} {...ink} />
-      <path d="M14.2 25.4C19.4 25.2 23.2 28.8 23.2 34C23.2 39.4 19.2 43.2 13.8 43.2C8.4 43.2 4.8 39.4 4.8 34.4C4.8 29.2 8.8 25.6 14.2 25.4Z" fill={FLESH} {...ink} />
-      <path d="M34.8 23.8C40 23.8 43.6 27.6 43.6 32.4C43.6 37.6 39.8 41.2 34.6 41.2C29.4 41.2 25.6 37.4 25.6 32.6C25.6 27.6 29.6 23.8 34.8 23.8Z" fill={MAUVE} {...ink} />
-      <path d="M9.8 33.4C10.2 31.6 11.4 30.6 13 30.4M30.4 31.6C30.8 29.8 32 28.8 33.6 28.6" fill="none" stroke={GLAZE} strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M23.4 10.8C28.2 10.6 30.8 13.8 31.2 18.2C31.6 22.4 38.6 25.2 38.6 32.8C38.6 39.8 32.4 43.8 24 43.8C15.6 43.8 9.4 39.6 9.4 32.6C9.4 25 16 22.6 16.6 18.2C17 13.8 19 11 23.4 10.8Z" fill={PEAR} {...ink} />
+      <path d="M23.8 11C23.6 8.4 23 6.4 21.6 4.4" fill="none" {...ink} />
+      <path d="M25.4 8.2C27.2 3.4 32.6 1.8 38 3.6C36.6 9 30.6 11.6 25.4 8.2Z" fill={LEAF} {...ink} />
+      <path d="M14.8 32C14.8 29.4 16 27.6 18 26.4" fill="none" stroke={GLAZE} strokeWidth="3" strokeLinecap="round" />
     </>
   ),
   /** A lidded pot, with the plates' scallops round it. */
@@ -57,14 +59,14 @@ const ART = {
       <path d="M13.4 17C14.6 15.6 16.4 14.8 18.8 14.4" fill="none" stroke={ROSE} strokeWidth="2.6" strokeLinecap="round" />
     </>
   ),
-  /** A cupcake with a little fig on top. */
+  /** A bitten chocolate bar in a rose wrapper (Ellie, Dec 26: "some sort of yogurt bowl or chocolate"). */
   dessert: (
     <>
-      <path d="M10 28.6L38.4 28.4L35 41.2C34.6 42.8 33.6 43.6 32 43.6L16.6 43.8C15 43.8 14 43 13.6 41.4Z" fill={GLAZE} {...ink} />
-      <path d="M18.4 33L19.6 39.4M24.2 33V39.4M30 33L28.8 39.4" fill="none" stroke={ROSE} strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M11.4 30C6.6 30 4.4 26.8 5.4 23.4C6.2 20.8 8.4 19.6 11 19.8C11.2 15.4 15 13 19 13.6H29.4C33.6 13 37 15.6 37 19.8C40 19.6 42.4 21 43 23.8C43.6 27.4 41.2 30 36.8 30C33.6 30 32.6 28.6 30.4 28.6C28 28.6 27 30.4 24 30.4C21 30.4 20 28.6 17.6 28.6C15.4 28.6 14.4 30 11.4 30Z" fill={ROSE} {...ink} />
-      <path d="M12.4 24.2C13 22.4 14.4 21.4 16.4 21.4" fill="none" stroke={GLAZE} strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M24.4 3.4C24.8 6.4 31 8.2 31 13.4C31 17 28 18.8 24.2 18.8C20.4 18.8 17.4 17 17.4 13.4C17.4 8.2 23.8 6.4 24.4 3.4Z" fill={FLESH} {...ink} />
+      <path d="M11.4 5.2L31.2 5C31.6 8 33.8 9.8 36.8 9.4C37 12.2 38 13.4 39.6 14L39.4 28L8.6 28.2L8.8 8C8.8 6.2 9.6 5.2 11.4 5.2Z" fill={COCOA} {...ink} />
+      <path d="M24 7V26M10.4 16.4H37.6" fill="none" {...ink} strokeWidth="2.4" />
+      <path d="M13.4 12V9.8H17M28.4 21.4H32M13.4 21.4H17" fill="none" stroke={COCOA_LIGHT} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M6.4 26.2L11.4 23.4L16.2 26.6L21 23.4L25.8 26.6L30.6 23.4L35.6 26.6L41.4 23.8L41.2 40.2C41.2 42.4 40 43.6 37.8 43.6L10 43.8C7.8 43.8 6.6 42.6 6.6 40.4Z" fill={ROSE} {...ink} />
+      <path d="M13.4 35.4H34.4" fill="none" stroke={GLAZE} strokeWidth="3.4" strokeLinecap="round" />
     </>
   ),
   /** The app icon's fig, without its eyes. */
