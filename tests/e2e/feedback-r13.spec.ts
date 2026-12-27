@@ -18,7 +18,6 @@ const shot = async (page: Page, name: string) => {
 };
 const PIXEL = (color: string) => `data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2280%22 height=%2280%22%3E%3Crect width=%2280%22 height=%2280%22 fill=%22${color}%22/%3E%3C/svg%3E`;
 const card = (page: Page, key: string) => page.locator(`[data-meal-card="${sql(`select id from plan_meals where plan_key = '${key}'`)}"]`);
-const lines = (title: string) => sql(`select string_agg(i.raw, '; ' order by i.position) from ingredients i join recipes r on r.id = i.recipe_id where i.selected and r.title = '${title}'`);
 const recipeOf = (key: string) => sql(`select recipe_id from plan_meals where plan_key = '${key}'`);
 
 async function plan(page: Page) {
@@ -67,52 +66,7 @@ test("R13-1 add ingredient sits at the left edge with an example that has the am
   await expect(d.getByRole("textbox", { name: "Amount" }).last()).toHaveValue("2 tbsp");
 });
 
-test("R13-2 in the sheet: half, double and quadruple change every amount and the servings; Undo puts them back", async ({ page }) => {
-  sql(`update recipes set servings = 2, calories = 520, nutrition_source = 'manual' where id = ${recipeOf("mon-lunch")}`);
-  const d = await sheet(page);
-  await d.getByRole("button", { name: "Double the amounts" }).click();
-  await expect(d.getByRole("textbox", { name: "Amount" }).first()).toHaveValue("300 g");
-  await expect(d.getByRole("group", { name: "Servings" })).toContainText("4 servings");
-  await expect(d.getByText(/^520 kcal/), "a serving is the same size").toBeVisible();
-  await expect.poll(salad).toBe("300 g chicken breast, cooked; 120 g farro, dry; 200 g cucumber; 30 ml olive oil (2 tbsp)");
-  await d.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(salad).toBe(SALAD);
-  await expect(d.getByRole("group", { name: "Servings" })).toContainText("2 servings");
-  await d.getByRole("button", { name: "Halve the amounts" }).click();
-  await expect.poll(salad).toContain("75 g chicken breast, cooked; 30 g farro");
-  await expect(d.getByRole("button", { name: "Quadruple the amounts" })).toBeEnabled();
-  await d.getByRole("button", { name: "Quadruple the amounts" }).click();
-  await expect.poll(salad).toContain("300 g chicken breast, cooked; 120 g farro");
-  await expect.poll(() => sql(`select servings || ' ' || round(calories) from recipes where id = ${recipeOf("mon-lunch")}`)).toBe("4 520");
-});
-
-test("R13-3 on an open Plan card: one tap changes the amounts, voice mode reads them, and Undo works", async ({ page }) => {
-  await plan(page);
-  const c = await openCard(page, "wed-dinner");
-  await expect(c.getByRole("button", { name: "Double the amounts" })).toBeVisible();
-  await c.getByRole("button", { name: "Double the amounts" }).click();
-  await expect(c).toContainText("600 g");
-  if (SHOTS) await c.evaluate((e) => window.scrollTo(0, window.scrollY + e.getBoundingClientRect().top - 40));
-  await shot(page, "plan-card-doubled");
-  await expect(page.getByText("Doubled the amounts")).toBeVisible();
-  const id = sql("select id from plan_meals where plan_key = 'wed-dinner'");
-  const cook = await page.context().newPage();
-  await cook.goto(`/cook/${id}?${DS}`);
-  await expect(cook.getByText(/600 g/).first()).toBeAttached();
-  await cook.close();
-  await page.locator("[data-toast-undo]").click();
-  await expect(c).toContainText("300 g");
-  await expect(c).not.toContainText("600 g");
-});
-
-test("R13-4 half of a recipe for one: the card's calories are halved too, and come back with Undo", async ({ page }) => {
-  await plan(page);
-  const c = await openCard(page, "wed-dinner");
-  await c.getByRole("button", { name: "Halve the amounts" }).click();
-  await expect(c.getByText(/^230 kcal/)).toBeVisible();
-  await page.locator("[data-toast-undo]").click();
-  await expect(c.getByText(/^460 kcal/)).toBeVisible();
-});
+// Retired: R13-2 to R13-4, half, double and quadruple in the sheet and on a Plan card. Ellie moved them to the cooking screen the same day; R15-7 checks that.
 
 test("R13-5 macros on a card: four bold numbers in the darkest ink, none cut off", async ({ page }) => {
   await plan(page);

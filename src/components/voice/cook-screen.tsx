@@ -24,6 +24,7 @@ import { isNativeApp, useVoice, type VoiceState } from "@/lib/voice/use-voice";
 import css from "./cook.module.css";
 import { Offline } from "@/components/offline";
 import { Orb } from "./orb";
+import { ScaleButtons } from "./scale-buttons";
 import { StepsWheel } from "./steps-wheel";
 
 type Line = { id: number; heard: string; reply: string; ok: boolean };
@@ -533,8 +534,8 @@ export function CookScreen({
             )}
           </div>
 
-          <div role="group" aria-label="Ingredients" className="h-full w-full shrink-0 snap-start snap-always">
-            <div role="region" aria-label="Ingredients" ref={ingRef} tabIndex={scrolls ? 0 : undefined} className={clsx("relative flex h-full flex-col overflow-x-hidden overflow-y-auto px-6 pb-6 pt-5", css.fade)}>
+          <div role="group" aria-label="Ingredients" className="flex h-full w-full shrink-0 snap-start snap-always flex-col">
+            <div role="region" aria-label="Ingredients" ref={ingRef} tabIndex={scrolls ? 0 : undefined} className={clsx("relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 pb-6 pt-5", css.fade)}>
               {/* No label on screen (feedback r11); VoiceOver still gets a heading to jump to, as on Steps. */}
               <h2 className="sr-only">Ingredients</h2>
               {ctx.ingredients.length === 0 ? (
@@ -562,6 +563,9 @@ export function CookScreen({
                 </ul>
               )}
             </div>
+            {ctx.ingredients.length > 0 && (
+              <ScaleButtons value={ctx.recipeServings / data.recipeServings} onPick={(size) => commit(applyEffect(ctxRef.current, { type: "scale", factor: (size * data.recipeServings) / ctxRef.current.recipeServings }))} />
+            )}
           </div>
 
           <StepsWheel steps={ctx.steps} step={ctx.step} announced={announced} onStep={(step, byScroll) => commit({ ...ctxRef.current, step }, byScroll)} />
