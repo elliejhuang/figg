@@ -20,3 +20,19 @@ export function swapDevice(person: string, store: Pick<Storage, "length" | "key"
   store.setItem("figg:person", person);
   return true;
 }
+
+const FORGET = "figg:forget";
+/** Set as an account is being deleted; unset if that fails. The sign-in page then clears what was theirs on the phone, once nothing is left open that could save it again. */
+export function forgetOnLeave(on: boolean) {
+  try {
+    if (on) localStorage.setItem(FORGET, "1");
+    else localStorage.removeItem(FORGET);
+  } catch {}
+}
+export function forgetDevice() {
+  try {
+    if (!localStorage.getItem(FORGET)) return;
+    for (const k of Object.keys(localStorage)) if (k.startsWith("recipe-box:")) localStorage.removeItem(k);
+    localStorage.removeItem(FORGET);
+  } catch {}
+}

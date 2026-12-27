@@ -16,7 +16,15 @@ const sql = (q: string) => execSync(`bash -c 'source tests/sandbox/env.sh 2>/dev
 test.use({ actionTimeout: 15_000 });
 
 test.beforeAll(() => void sql("delete from people where id <> 1; update people set email = 'ana@example.com', name = null, code_sent_at = null, code_tries = 0 where id = 1; delete from sessions"));
-test.beforeEach(({ page }) => page.clock.setFixedTime(new Date(`${SANDBOX_TODAY}T12:00:00`)));
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date(`${SANDBOX_TODAY}T12:00:00`));
+  // The notes bar that only development has sits over the foot of a page, and takes the taps meant for "Sign out".
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
+    const hide = document.createElement("style");
+    hide.textContent = "#markbot-root { display: none }";
+    document.body.append(hide);
+  }));
+});
 
 async function signIn(page: Page, email: string, name?: string) {
   await page.getByLabel("Email").fill(email);
@@ -87,10 +95,15 @@ test("the first person signs in to everything they had, and a friend starts with
 
   await page.goto("/account");
   await expect(page.getByLabel("Their email")).toHaveCount(0);
+  // Ben's own About me, which goes from the phone with the account.
+  await page.getByRole("button", { name: "About me" }).click();
+  await page.getByLabel("Food I avoid").fill("olives");
   await page.getByRole("button", { name: "Delete account" }).click();
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Delete", exact: true }).click()]); // ends in a full load
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(sql("select count(*) from people")).toBe("1");
+
+  await expect.poll(() => page.evaluate(() => JSON.stringify(localStorage))).not.toContain("olives");
 
   // Ana is back, and so is what was on the phone.
   sql("update people set code_sent_at = null");
@@ -98,4 +111,38 @@ test("the first person signs in to everything they had, and a friend starts with
   await expect(page).toHaveURL(/:\d+\/$/);
   await expect(page.locator("[data-tab-bar]")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("recipe-box:voice-log@1"))).toBe('["ana"]');
+});
+
+test("the photo and About me on the account page are the ones Plan next week uses", async ({ page }) => {
+  sql("update people set code_sent_at = null");
+  await page.goto("/account");
+  await signIn(page, "ana@example.com");
+  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+
+  await page.getByRole("button", { name: "About me" }).click();
+  await expect(page.getByRole("button", { name: "Recipes I’ve made" })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Goals/ }).click();
+  await page.getByRole("button", { name: "Build muscle" }).click();
+  await page.getByLabel("Food I avoid").fill("cilantro");
+  // Straight out by a link, before the pause that saves.
+  await page.getByRole("link", { name: "Back to your meals" }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+
+  await page.goto("/plan/import");
+  await page.getByRole("button", { name: "About me" }).click();
+  await expect(page.getByLabel("Food I avoid")).toHaveValue("cilantro");
+  await expect(page.getByRole("button", { name: /^Goals/ })).toContainText("Build muscle");
+  await page.getByLabel("Food I like").fill("figs");
+  await page.waitForTimeout(400);
+
+  await page.goto("/account");
+  await page.getByRole("button", { name: "About me" }).click();
+  await expect(page.getByLabel("Food I like")).toHaveValue("figs");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Change photo" }).click();
+  await (await chooser).setFiles({ name: "me.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#dde8d0"/><circle cx="150" cy="120" r="55" fill="#7f9a6a"/><circle cx="150" cy="290" r="100" fill="#7f9a6a"/></svg>') });
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("[data-profile-photo] img")).toBeVisible();
+  await page.goto("/plan/import");
+  await expect(page.locator("[data-profile-photo] img")).toBeVisible();
 });

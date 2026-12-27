@@ -3,11 +3,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ChevronLeft, Share, X } from "lucide-react";
+import { AboutMe } from "@/components/week-checkin/about-me";
+import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { deleteAccount, invite, saveName, signOut, takeBackInvite } from "@/lib/auth/actions";
+import { forgetOnLeave } from "@/lib/auth/device";
 import { inviteMessage } from "@/lib/auth/rules";
 import { TOAST_MS } from "@/lib/toast";
 
 type Invited = { id: number; email: string; name: string | null; joined: boolean };
+
+type Place = "photo" | "name" | "invite" | "leave";
 
 const OFFLINE = { error: "That didn’t go through. Check your connection and try again." };
 
@@ -19,10 +25,18 @@ async function leave(work: () => Promise<{ error?: string } | void>) {
   window.location.replace("/sign-in");
 }
 
+async function forgetAndDelete() {
+  forgetOnLeave(true);
+  const done = await deleteAccount().catch(() => OFFLINE);
+  if (done.error) forgetOnLeave(false);
+  return done;
+}
+
 export function Account({ name, email, canInvite, canDelete, invited }: { name: string; email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] }) {
   const [called, setCalled] = useState(name);
   const [friend, setFriend] = useState("");
-  const [error, setError] = useState<{ at: "name" | "invite" | "leave"; text: string } | null>(null);
+  const [error, setError] = useState<{ at: Place; text: string } | null>(null);
+  const checkin = useSavedCheckin();
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -75,21 +89,32 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
     setError({ at: "leave", text });
   };
 
-  const problem = (at: "name" | "invite" | "leave") => error?.at === at && <p role="alert" className="mt-2 text-[13px] leading-5 text-warn">{error.text}</p>;
+  const problem = (at: Place) => error?.at === at && <p role="alert" className="mt-2 text-[13px] leading-5 text-warn">{error.text}</p>;
 
   return (
     <div className="mx-auto max-w-md">
       <Link href="/profile" aria-label="Back to your meals" className="icon-btn">
         <ChevronLeft size={20} strokeWidth={1.75} />
       </Link>
-      <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Account</h1>
-      <p className="text-[15px] leading-5 text-secondary [overflow-wrap:anywhere]">{email}</p>
+      <header className="mt-4 flex items-center gap-4">
+        <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => setError(text ? { at: "photo", text } : null)} />
+        <div className="min-w-0">
+          <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">Account</h1>
+          <p className="text-[15px] leading-5 text-secondary [overflow-wrap:anywhere]">{email}</p>
+        </div>
+      </header>
+      {problem("photo")}
 
       <form className="mt-6" onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
         <label htmlFor="account-name" className="label">Name</label>
         <input id="account-name" className="field" autoComplete="given-name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} />
         {problem("name")}
       </form>
+
+      <div className="mt-6">
+        <AboutMe state={checkin.state} patch={checkin.patch} />
+        <p className="mt-2 text-[13px] leading-5 text-secondary">For Claude, when you plan a week. Kept on this phone.</p>
+      </div>
 
       {canInvite && (
         <section aria-labelledby="friends" className="mt-8">
@@ -138,7 +163,7 @@ export function Account({ name, email, canInvite, canDelete, invited }: { name: 
             <p className="mt-1 text-[13px] leading-5 text-secondary">Your recipes, plans, lists and photos go for good.</p>
             <div className="mt-4 flex gap-2">
               <button type="button" onClick={() => setDeleting(false)} className="btn flex-1">Keep account</button>
-              <button type="button" disabled={busy} onClick={() => go(deleteAccount)} className="btn flex-1 border-transparent! bg-warn! text-white">Delete</button>
+              <button type="button" disabled={busy} onClick={() => go(forgetAndDelete)} className="btn flex-1 border-transparent! bg-warn! text-white">Delete</button>
             </div>
           </div>
         )}

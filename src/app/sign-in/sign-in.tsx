@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { FigPhoto } from "@/components/fig";
+import { FigPattern } from "@/components/fig-pattern";
 import { saveName, sendCode, signIn } from "@/lib/auth/actions";
+import { forgetDevice } from "@/lib/auth/device";
 import { CODE_EVERY_MS } from "@/lib/auth/rules";
 
 type Step = "email" | "code" | "name";
@@ -24,6 +26,7 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   const [sends, setSends] = useState(0);
   const field = useRef<HTMLInputElement>(null);
 
+  useEffect(forgetDevice, []);
   useEffect(() => field.current?.focus(), [step]);
   useEffect(() => {
     if (!sends) return;
@@ -82,7 +85,8 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   }[step];
 
   return (
-    <div className="mx-auto max-w-sm pt-[12vh]">
+    <div className="mx-auto mt-[8vh] max-w-sm rounded-[28px] bg-white p-6 shadow-[0_10px_30px_rgba(93,59,102,0.12)]">
+      <FigPattern />
       <div aria-hidden className="relative size-20 overflow-hidden rounded-full">
         <FigPhoto bright />
       </div>

@@ -133,27 +133,27 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
  * Feedback r6: "About me", one grey rounded box that drops open. Tap the photo to change it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
-export function AboutMe({ state, patch, history, wheel, onEdit, onOpen }: {
+export function AboutMe({ state, patch, photo = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
-  history: HistoryMeal[];
-  wheel: WheelRecipe[];
-  onEdit(m: MadeMeal): void;
-  onOpen(r: WheelRecipe): void;
+  /** Her photo beside the title. Account has its own, bigger one. */
+  photo?: boolean;
+  /** "Recipes I've made", which only Plan next week shows. */
+  made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
 
   const other = state.otherGoal.trim();
   const goals = [...GOALS.filter((g) => state.goals.includes(g)).map((g) => ({ text: g as string, look: GOAL_LOOK[g] })), ...(other ? [{ text: other, look: OTHER }] : [])];
-  const { made, others } = recipeList(history, wheel);
-  const total = made.length + others.length;
+  const list = recipes && recipeList(recipes.history, recipes.wheel);
+  const total = list ? list.made.length + list.others.length : 0;
 
   return (
     <div data-about className="mt-4 rounded-[24px] bg-card px-6">
-      <div className="-ml-2 flex min-h-20 items-center gap-4">
+      <div className={clsx("flex min-h-20 items-center gap-4", photo && "-ml-2")}>
         {/* Only while the box is open: a small hint that the photo can be tapped. */}
-        <ProfilePhoto className="size-12" hint={open} onError={setError} />
+        {photo && <ProfilePhoto className="size-12" hint={open} onError={setError} />}
         <button
           type="button"
           aria-expanded={open}
@@ -247,9 +247,9 @@ export function AboutMe({ state, patch, history, wheel, onEdit, onOpen }: {
               </span>
             </label>
           ))}
-          <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
-            <History history={history} wheel={wheel} onEdit={onEdit} onOpen={onOpen} />
-          </PickRow>
+          {recipes && <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
+            <History {...recipes} />
+          </PickRow>}
         </div>
       </Fold>
     </div>
