@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { clearFinishedTimer } from "@/lib/voice/cook-memory";
 import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption } from "@/lib/plan/types";
 import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
 import { CookedSheet, type CookedActions } from "./cooked-sheet";
@@ -457,6 +458,7 @@ export function MealDeck({
                   onToggle={(el) => toggle(m.id, el)}
                   onDone={() => {
                     refocus.current = queue[i + 1]?.id ?? queue[i - 1]?.id ?? -1;
+                    clearFinishedTimer(m.id);
                     run([[m.id, { ...live(m.id), status: "done" }]], `Marked ${PERIOD_LABEL[m.period].toLowerCase()} done`, () => actions.done(m.id), () => actions.undo(m.id));
                     openCooked(m);
                   }}

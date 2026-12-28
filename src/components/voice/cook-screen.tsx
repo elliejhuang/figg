@@ -19,7 +19,7 @@ import { cookScreenShown, leaveForCard } from "@/lib/motion/card-reveal";
 import { PERIOD_COLOR } from "@/lib/plan/types";
 import { applyEffect, restoreIngredients, sameAmounts, interpret, isSettled, isUnfinished, recentForClaude, UNKNOWN_REPLY, type CookCtx } from "@/lib/voice/cook-engine";
 import { primeChime, ring } from "@/lib/voice/chime";
-import { forgetCook, loadCook, saveCook, stillRings } from "@/lib/voice/cook-memory";
+import { endTimer, finishedTimer, forgetCook, loadCook, saveCook, stillRings } from "@/lib/voice/cook-memory";
 import { isNativeApp, useVoice, type VoiceState } from "@/lib/voice/use-voice";
 import css from "./cook.module.css";
 import { Offline } from "@/components/offline";
@@ -142,8 +142,11 @@ export function CookScreen({
     setCtx(next);
   };
 
-  const timerLeft = () =>
-    timerEndRef.current === null ? null : Math.max(0, Math.ceil((timerEndRef.current - Date.now()) / 1000));
+  /** Seconds left; 0 when one has gone off and still says so, here or for another meal; null with no timer. */
+  const timerLeft = () => {
+    if (timerEndRef.current !== null) return Math.max(0, Math.ceil((timerEndRef.current - Date.now()) / 1000));
+    return timerDone || finishedTimer(data.mealId) ? 0 : null;
+  };
 
   async function doFinish() {
     if (preview) {
@@ -252,6 +255,9 @@ export function CookScreen({
         setNow(Date.now());
         setRang(null);
       } else if (e.type === "cancel-timer") {
+        // With none of its own, it's another meal's alert that's on screen.
+        const other = timerEndRef.current === null && !timerDone ? finishedTimer(data.mealId) : null;
+        if (other) endTimer(other.mealId);
         timerEndRef.current = null;
         setTimerEnd(null);
         setRang(null);
@@ -316,6 +322,12 @@ export function CookScreen({
     const again = [setTimeout(ring, 12_000), setTimeout(ring, 24_000)];
     return () => again.forEach(clearTimeout);
   }, [timerDone]);
+  /* Left open, it lets go after half an hour, like the alert on the other screens. */
+  useEffect(() => {
+    if (rang === null) return;
+    const id = setInterval(() => !stillRings(rang) && setRang(null), 1000);
+    return () => clearInterval(id);
+  }, [rang]);
 
   /* Her place, changed amounts and the timer survive leaving voice mode. Read after the first paint, since the server
      can't know them; nothing is written until that has happened. */

@@ -388,11 +388,12 @@ function match(input: string, ctx: CookCtx): Outcome {
   if (core) {
     if (core.kind === "timer") return done(core.text, [{ type: "timer", seconds: core.seconds }]);
     if (core.kind === "cancel-timer") {
-      return ctx.timerLeft === null ? done("There's no timer running.") : done(core.text, [{ type: "cancel-timer" }]);
+      return ctx.timerLeft === null ? done("There's no timer running.") : done(ctx.timerLeft ? core.text : "OK, timer's off.", [{ type: "cancel-timer" }]);
     }
     if (core.kind === "time-left") {
-      const left = ctx.timerLeft ?? 0;
-      if (left <= 0) return done("There's no timer running.");
+      const left = ctx.timerLeft;
+      if (left === null) return done("There's no timer running.");
+      if (left <= 0) return done("Your timer is done.");
       const m = Math.floor(left / 60);
       const sec = left % 60;
       const parts = [m ? `${m} minute${m === 1 ? "" : "s"}` : "", sec ? `${sec} second${sec === 1 ? "" : "s"}` : ""].filter(Boolean);
