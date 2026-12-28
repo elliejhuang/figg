@@ -15,12 +15,12 @@ For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) h
 - **Claude connector (#59), off:** lets Claude read the week and save a plan. It does nothing until `MCP_TOKEN` is set on Vercel (README, "Connecting Claude"). It replaces #11.
 
 ## Next
-1. Ellie looks at #63 and picks how calendar events come in. Try #57's paste steps on their iPhone.
+1. Ellie looks at #63 and merges it. Then try the calendar switch with a real week. Try #57's paste steps on their iPhone.
 2. Sign-in emails, then accounts on. Ellie paused this on Dec 27, so wait for a go-ahead. The steps are in PROGRESS.md, and each needs Ellie's yes.
 3. Friends and profiles, with sharing a recipe and private photo storage. Then the feed, then hearts and comments.
 
 ## Waiting on Ellie
-- The go-ahead to merge #63, and whether calendar events come from Claude (built), the iPhone app (needs a reinstall) or a Google sign-in.
+- The go-ahead to merge #63.
 - Whether to turn the connector on, and whether #11 can be closed.
 - When to start on sign-in emails.
 - "All the recipes should be public": does that mean friends only? We think so, but it isn't confirmed. Ask before step 3.
