@@ -15,8 +15,8 @@ import { copyMessage } from "@/lib/copy-message";
 import { importWeekAction, rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
 import {
-  AUTO, CYCLE, SEASONS, buildCopyText, ratingsOf, seasonOf, weekWords,
-  type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WheelRecipe,
+  AUTO, CYCLE, SEASONS, buildCopyText, pastWords, ratingsOf, seasonOf, weekWords,
+  type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WeekWords, type WheelRecipe,
 } from "@/lib/plan/checkin";
 import { PERIOD_COLOR, PERIOD_LABEL, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
@@ -65,8 +65,19 @@ function Section({ id, title, children }: { id: string; title: string; children:
 
 /** Feedback r6: the label is the box's own filler text, not a heading above it. */
 /** Feedback r7: `tall` boxes are twice the height. The box grows with its text, so `rows` alone does nothing. */
-function Box({ label, rows = 1, tall, value, onChange }: { label: string; rows?: number; tall?: boolean; value: string; onChange(v: string): void }) {
-  return <textarea aria-label={label} placeholder={label} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={clsx(soft, "block", tall && "min-h-28")} />;
+/** Ellie, Dec 28: past notes "should be separated by input field and should be near the input fields", so each box has its own, inside it. */
+function Box({ label, value, onChange, onPast }: { label: string; value: string; onChange(v: string): void; /** Missing while there is nothing to look back at. */ onPast?(): void }) {
+  return (
+    <div className="relative">
+      {/* The room under the words is always there, so nothing moves when the button arrives. */}
+      <textarea aria-label={label} placeholder={label} rows={1} value={value} onChange={(e) => onChange(e.target.value)} className={clsx(soft, "block min-h-28 pb-12!")} />
+      {onPast && (
+        <button type="button" aria-label={`Past notes: ${label}`} onClick={onPast} className="absolute bottom-0.5 left-2 min-h-11 rounded-btn px-3 text-[13px] leading-5 font-medium text-fig hover:text-ink focus-visible:-outline-offset-4 focus-visible:outline-ink">
+          Past notes
+        </button>
+      )}
+    </div>
+  );
 }
 
 /** Today where she is, YYYY-MM-DD. */
@@ -85,7 +96,7 @@ export function WeekCheckin() {
   const [recipe, setRecipe] = useState<MadeMeal | WheelRecipe | null>(null);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [past, setPast] = useState<WeekNote[]>([]);
-  const [pastOpen, setPastOpen] = useState(false);
+  const [pastOpen, setPastOpen] = useState<keyof WeekWords | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   /** After a copy with photos added: whether they went along. Null before that, and once the photos change. */
@@ -199,6 +210,7 @@ export function WeekCheckin() {
     });
   }
 
+  const lookBack = (key: keyof WeekWords) => (pastWords(past, key, today()).length ? () => setPastOpen(key) : undefined);
   const season = seasonOf(new Date());
   const waiting = meals === null && !lastFailed;
   const skipped = rest.missed.filter((m) => !m.swappedFor).length;
@@ -244,8 +256,8 @@ export function WeekCheckin() {
       </Section>
 
       <div className="mt-6 space-y-3">
-        <Box label="How last week went" tall value={state.text.how ?? ""} onChange={(v) => write("how", v)} />
-        <Box label="Leftover ingredients" tall value={state.text.leftovers ?? ""} onChange={(v) => write("leftovers", v)} />
+        <Box label="How last week went" value={state.text.how ?? ""} onChange={(v) => write("how", v)} onPast={lookBack("how")} />
+        <Box label="Leftover ingredients" value={state.text.leftovers ?? ""} onChange={(v) => write("leftovers", v)} onPast={lookBack("leftovers")} />
       </div>
 
       <Section id="sec-factors" title="Other factors">
@@ -285,12 +297,7 @@ export function WeekCheckin() {
       </Section>
 
       <div className="mt-6">
-        <Box label="Additional notes" tall value={state.notes} onChange={(notes) => patch({ notes })} />
-        {past.some((n) => n.day !== today()) && (
-          <button type="button" onClick={() => setPastOpen(true)} className="ml-2 mt-1 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink">
-            Past notes
-          </button>
-        )}
+        <Box label="Additional notes" value={state.notes} onChange={(notes) => patch({ notes })} onPast={lookBack("notes")} />
       </div>
 
       <button
@@ -393,7 +400,7 @@ export function WeekCheckin() {
           )}
         </div>
       )}
-      {pastOpen && <PastNotes all={past.filter((n) => n.day !== today())} onClose={() => setPastOpen(false)} />}
+      {pastOpen && <PastNotes of={pastOpen} all={pastWords(past, pastOpen, today())} onClose={() => setPastOpen(null)} />}
       {recipe?.recipeId !== undefined && (
         <RecipeSheet
           key={recipe.recipeId}

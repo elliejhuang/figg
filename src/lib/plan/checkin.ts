@@ -110,6 +110,12 @@ export type WeekWords = Record<(typeof WEEK_WORDS)[number][0], string>;
 export type WeekNote = WeekWords & { day: string };
 export const weekWords = (s: CheckinState): WeekWords => ({ how: (s.text.how ?? "").trim(), leftovers: (s.text.leftovers ?? "").trim(), notes: s.notes.trim() });
 
+/** What was in one box on earlier days, newest first. Words left in it for several weeks show once, under the last of them. */
+export function pastWords(all: WeekNote[], key: keyof WeekWords, today: string): { day: string; words: string }[] {
+  const filled = all.filter((n) => n.day !== today && n[key]).map((n) => ({ day: n.day, words: n[key] }));
+  return filled.filter((n, i) => n.words !== filled[i - 1]?.words);
+}
+
 export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain"] as const;
 export const ACTIVITY = ["Light", "Moderate", "Active", "Intense"] as const;
 /** What each level means, shown beside it and sent to Claude with it. */
