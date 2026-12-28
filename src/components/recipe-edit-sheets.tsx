@@ -16,8 +16,8 @@ import { FoodIcon } from "./food-icons";
 import { CENTRE, PhotoCropper } from "./photo-crop";
 import { PlatePicker } from "./plate-picker";
 
-/** Fills the sheet it opens over (which is transformed, so `absolute` is all it needs). */
-function EditSheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+/** Fills what it opens over: the recipe sheet (which is transformed, so `absolute` is all it needs), or a fixed box. */
+export function EditSheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
   useFocusTrap(panel);
@@ -37,7 +37,7 @@ function EditSheet({ title, onClose, children }: { title: string; onClose(): voi
           e.stopPropagation();
           onClose();
         }}
-        className="sheet-up relative max-h-full w-full overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink outline-none"
+        className="sheet-up relative mx-auto max-h-full w-full max-w-md overflow-y-auto rounded-t-[28px] bg-white px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] text-ink outline-none"
       >
         <div className="flex items-center justify-between">
           <h3 id={id} className="text-[17px] leading-6 font-semibold">{title}</h3>

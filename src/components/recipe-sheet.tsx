@@ -25,6 +25,7 @@ import { afterTap, choiceSlots, nextPick } from "@/lib/slots";
 import type { Ingredient } from "@/db/schema";
 import { TOAST_MS } from "@/lib/toast";
 import { useFocusTrap } from "./deck/use-focus-trap";
+import { Stars } from "./week-checkin/made-card";
 
 type Loaded = Awaited<ReturnType<typeof loadRecipeForSheet>>;
 type Loaded2 = NonNullable<Loaded>;
@@ -34,20 +35,25 @@ const EXIT_MS = 300;
 const ENTER_MS = 420;
 
 /** What the sheet can show before the rest arrives. The wheel knows all of it; Plan's log only the first three. */
-type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
+export type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
   Partial<Pick<RecipeWithCover, "coverPhotoUrl" | "mealPeriods" | "photoFocusX" | "photoFocusY" | "photoZoom" | "plate">>;
 
 /**
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
  */
-export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
+export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
   recipe: SheetRecipe;
   color: string;
   /** The round photo it was opened from, which travels into the sheet and back. */
   photo?(): HTMLElement | null;
   /** Opened after a meal, from its rating or once it's on the wheel: asks for changes, opens on the steps, and can't be deleted, which would take the meal just made with it. */
   tweaking?: "rated" | "added";
+  /**
+   * The time it was made that it was opened from. Shows the day and its stars; tapping them closes the recipe and calls `onRate`.
+   * Can't be deleted from here either: that would take every time it was made with it.
+   */
+  made?: { date: string; rating: number | null; onRate(): void };
   onClose(): void;
 }) {
   const { id } = recipe;
@@ -65,12 +71,14 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
   const panel = useRef<HTMLDivElement>(null);
   const start = useRef<{ y: number; flick: ReturnType<typeof createFlick>; from: number } | null>(null);
   const closing = useRef(false);
+  const rateNext = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const ownPhoto = () => panel.current?.querySelector<HTMLElement>("[data-recipe-photo]") ?? null;
   const finish = () => {
     clearTimeout(timer.current);
     onClose();
+    if (rateNext.current) made?.onRate();
   };
   const close = () => {
     if (closing.current) return;
@@ -406,6 +414,23 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
             </div>
           </header>
 
+          {/* Ellie, Dec 27: "clicking on the recipe should pull up the recipe first not ur rating". The rating is one tap further in. */}
+          {made && (
+            <button
+              type="button"
+              aria-label={`${made.rating ? "Change rating" : "Rate"}: ${title}`}
+              onClick={() => {
+                rateNext.current = true;
+                close();
+              }}
+              className="mt-4 flex min-h-12 w-full items-center gap-2 rounded-btn bg-white/60 px-4 text-left text-[15px] leading-5 font-medium text-ink hover:bg-white/80 focus-visible:outline-ink"
+            >
+              <span className="flex-1">Made {new Date(`${made.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
+              {made.rating ? <Stars rating={made.rating} /> : <span className="text-fig">Rate</span>}
+              <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0 text-fig" />
+            </button>
+          )}
+
           <DetailTabs label="Recipe details" className="mt-4" tab={tab} onTab={setTab} panelId={`${uid}-panel`} idFor={(t) => `${uid}-${t}`} />
           <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} aria-busy={data === null} className="pt-2">
             {loaded ? (
@@ -420,7 +445,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
               <p className="py-10 text-center text-[15px] text-ink/75">Couldn&apos;t open that recipe.</p>
             ) : null}
           </div>
-          {loaded && !tweaking && (
+          {loaded && !tweaking && !made && (
             <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
               Delete recipe
             </button>

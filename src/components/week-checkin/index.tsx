@@ -11,11 +11,11 @@ import { ChevronDown, ChevronLeft, ChevronRight, Droplet, Flower2, Leaf, Moon, S
 import { clsx } from "clsx";
 import { copyMessage } from "@/lib/copy-message";
 import { rateMeal, saveToWheel } from "@/lib/plan/actions";
-import { lastWeekAction } from "@/lib/plan/checkin-actions";
+import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
 import { CLAUDE_URL, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
-  AUTO, CYCLE, SEASONS, buildCopyText, ratingsOf, seasonOf,
-  type HistoryMeal, type LastWeek, type MadeMeal, type WheelRecipe,
+  AUTO, CYCLE, SEASONS, buildCopyText, ratingsOf, seasonOf, weekWords,
+  type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WheelRecipe,
 } from "@/lib/plan/checkin";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
@@ -23,6 +23,7 @@ import { MadeCard } from "./made-card";
 import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
+import { PastNotes } from "./past-notes";
 import { useSavedCheckin } from "./use-saved-checkin";
 import { FactorRow } from "./factor-row";
 import { Attachments, type Attachment } from "./attachments";
@@ -58,6 +59,9 @@ function Box({ label, rows = 1, tall, value, onChange }: { label: string; rows?:
   return <textarea aria-label={label} placeholder={label} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} className={clsx(soft, "block", tall && "min-h-28")} />;
 }
 
+/** Today where she is, YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("en-CA");
+
 const count = (n: number, what: string) => (n ? `${n} ${what}` : "");
 
 export function WeekCheckin() {
@@ -67,8 +71,10 @@ export function WeekCheckin() {
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
-  const [recipe, setRecipe] = useState<WheelRecipe | null>(null);
+  const [recipe, setRecipe] = useState<MadeMeal | WheelRecipe | null>(null);
   const [photos, setPhotos] = useState<Attachment[]>([]);
+  const [past, setPast] = useState<WeekNote[]>([]);
+  const [pastOpen, setPastOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   /** Stays after "Copied" fades, so the way to Claude does too. */
   const [ready, setReady] = useState(false);
@@ -78,11 +84,24 @@ export function WeekCheckin() {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [reply, setReply] = useState("");
   const started = useRef(false);
+  /** Counts the changes made here, so a slower reload can tell it is out of date. */
+  const changes = useRef(0);
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     loadLast();
+    // Words written before there was a history go into it first, or this week's would replace them. Without a connection
+    // the history just isn't offered this time.
+    const words = weekWords(latest.current);
+    pastWeekNotes()
+      .then(async (all) => {
+        if (all.length) return all;
+        await keepWeekNotes(words, null);
+        return pastWeekNotes();
+      })
+      .then(setPast, () => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page opens
   }, []);
 
   const write = (key: "how" | "leftovers", value: string) => patch({ text: { ...latest.current.text, [key]: value } });
@@ -114,6 +133,8 @@ export function WeekCheckin() {
       return;
     }
     setCopyFailed(false);
+    // Kept behind the scenes: the copy itself has worked either way.
+    keepWeekNotes(weekWords(latest.current), today()).then(pastWeekNotes).then(setPast, () => {});
     setCopied(true);
     setReady(true);
     startTrip(tripStore(), Date.now());
@@ -124,8 +145,19 @@ export function WeekCheckin() {
     if (m.recipeId === undefined) return;
     setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl, imageUrl: m.imageUrl });
   };
+  /** Brings the lists up to date after a sheet closes. If this fails they just stay as they were. */
+  const reloadQuietly = () => {
+    const before = changes.current;
+    lastWeekAction().then(({ made, ...others }) => {
+      // A rating given meanwhile is newer than this.
+      if (before !== changes.current) return;
+      setMeals(made);
+      setRest(others);
+    }, () => {});
+  };
   /** A saved change shows everywhere the meal does, without loading the page again. */
   const changed = (is: (m: MadeMeal) => boolean, change: Partial<MadeMeal>) => {
+    changes.current++;
     setMeals((all) => all && all.map((m) => (is(m) ? { ...m, ...change } : m)));
     setRest((all) => ({ ...all, history: all.history?.map((m): HistoryMeal => (is(m) ? { ...m, ...change } as HistoryMeal : m)) }));
   };
@@ -172,10 +204,10 @@ export function WeekCheckin() {
         ) : kept.length ? (
           <>
             {/* Feedback r10: one short line, above the meals. */}
-            <p className="mx-5 -mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Tap to edit, swipe left to leave out{missed && ` · ${missed}`}</p>
+            <p className="mx-5 -mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Swipe left to leave out{missed && ` · ${missed}`}</p>
             <div className="space-y-2 rounded-[24px] bg-white p-3">
               {kept.map((m) => (
-                <MadeCard key={m.id} meal={m} onOpen={() => edit(m)} onRemove={() => patch({ leftOut: [...latest.current.leftOut, m.id] })} />
+                <MadeCard key={m.id} meal={m} onOpen={() => m.recipeId !== undefined && setRecipe(m)} onRemove={() => patch({ leftOut: [...latest.current.leftOut, m.id] })} />
               ))}
             </div>
           </>
@@ -233,6 +265,11 @@ export function WeekCheckin() {
 
       <div className="mt-6">
         <Box label="Additional notes" tall value={state.notes} onChange={(notes) => patch({ notes })} />
+        {past.some((n) => n.day !== today()) && (
+          <button type="button" onClick={() => setPastOpen(true)} className="ml-2 mt-1 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink">
+            Past notes
+          </button>
+        )}
       </div>
 
       <button
@@ -292,18 +329,17 @@ export function WeekCheckin() {
           <WeekReview onPage reply={reply} saved={rest.saved ?? []} />
         </div>
       )}
-      {recipe && (
+      {pastOpen && <PastNotes all={past.filter((n) => n.day !== today())} onClose={() => setPastOpen(false)} />}
+      {recipe?.recipeId !== undefined && (
         <RecipeSheet
           key={recipe.recipeId}
           recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl ?? null, coverPhotoUrl: recipe.photoUrl, plate: recipe.plate }}
-          color={PERIOD_COLOR[wheelPeriod(recipe)]}
+          color={PERIOD_COLOR["id" in recipe ? recipe.period : wheelPeriod(recipe)]}
+          made={"id" in recipe ? { date: recipe.date, rating: recipe.rating, onRate: () => edit(recipe) } : undefined}
           onClose={() => {
             setRecipe(null);
-            // Its name, photo or place on the wheel may have changed in there. If this fails the list just stays as it was.
-            lastWeekAction().then(({ made, ...others }) => {
-              setMeals(made);
-              setRest(others);
-            }, () => {});
+            // Its name, photo or place on the wheel may have changed in there.
+            reloadQuietly();
           }}
         />
       )}

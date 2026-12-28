@@ -129,12 +129,12 @@ test("R10-5 Last week's hint is one line, above the meals", async ({ page }) => 
   sql("update plan_meals set status='skipped', acted_at=now() where plan_key = 'tue-lunch'");
   await pinClock(page);
   await page.goto(`/plan/import?${DS}`);
-  const hint = page.getByText("Tap to edit, swipe left to leave out");
+  const hint = page.getByText("Swipe left to leave out");
   await expect(hint).toContainText("1 skipped");
   const b = await rect(hint);
   expect(b.height).toBeLessThanOrEqual(21);
   expect(await hint.evaluate((e) => e.scrollWidth <= e.clientWidth), "nothing cut off").toBe(true);
-  expect(b.y + b.height).toBeLessThanOrEqual((await rect(page.getByRole("button", { name: /^Edit / }).first())).y);
+  expect(b.y + b.height).toBeLessThanOrEqual((await rect(page.getByRole("button", { name: /^Open / }).first())).y);
 });
 
 test("R10-6 Undo stays clear of the bottom bar on Plan and Groceries", async ({ page }) => {
