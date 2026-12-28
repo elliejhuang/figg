@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, Droplet, Flower2, Leaf, Moon, Snowflake, Sprout, Sun, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
-import { dayTotals, parseWeek } from "@/lib/plan/format";
+import { dayTotals, parseWeek, withSavedNumbers } from "@/lib/plan/format";
 import { copyMessage } from "@/lib/copy-message";
 import { importWeekAction, rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { lastWeekAction } from "@/lib/plan/checkin-actions";
@@ -99,7 +99,7 @@ export function WeekCheckin() {
   const write = (key: "how" | "leftovers", value: string) => patch({ text: { ...latest.current.text, [key]: value } });
   const kept = (meals ?? []).filter((m) => !state.leftOut.includes(m.id));
   const parsed = useMemo(() => (reply.trim() ? parseWeek(reply) : null), [reply]);
-  const days = parsed?.ok ? dayTotals(parsed.week) : [];
+  const days = parsed?.ok ? dayTotals(withSavedNumbers(parsed.week, rest.saved ?? [])) : [];
   const targets = parsed?.ok ? parsed.week.targets : {};
 
   function loadLast() {

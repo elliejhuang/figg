@@ -176,7 +176,7 @@ export async function getMadeMeals(): Promise<MadeTime[]> {
 }
 
 /** The saved recipe a dish goes by. `macros` are the recipe's own, or null when it has none or the plan just made it. */
-type SavedDish = { id: number; title: string; shown?: boolean; macros: ReturnType<typeof macroColumns> | null };
+type SavedDish = { id: number; title: string; shown?: boolean; servings?: number; /** Times made. */ made?: number; macros: ReturnType<typeof macroColumns> | null };
 
 /**
  * Every saved recipe by dish, one each. This is the only place that decides whether a recipe is a repeat. Where old plans
@@ -185,7 +185,7 @@ type SavedDish = { id: number; title: string; shown?: boolean; macros: ReturnTyp
 export async function savedDishes(owner: number, q: Tx | typeof db = db): Promise<Map<string, SavedDish>> {
   const has = <T>(rows: { id: T }[]) => new Set(rows.map((r) => r.id));
   const all = await q
-    .select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods, calories: recipes.calories, proteinG: recipes.proteinG, carbsG: recipes.carbsG, fatG: recipes.fatG, fiberG: recipes.fiberG })
+    .select({ id: recipes.id, title: recipes.title, servings: recipes.servings, tags: recipes.tags, mealPeriods: recipes.mealPeriods, calories: recipes.calories, proteinG: recipes.proteinG, carbsG: recipes.carbsG, fatG: recipes.fatG, fiberG: recipes.fiberG })
     .from(recipes)
     .where(eq(recipes.ownerId, owner));
   const wheel = has(await q.select({ id: listMembers.recipeId }).from(listMembers).innerJoin(lists, eq(listMembers.listId, lists.id)).where(and(eq(lists.ownerId, owner), eq(lists.name, ROTATION_LIST))));
@@ -205,8 +205,8 @@ export async function savedDishes(owner: number, q: Tx | typeof db = db): Promis
   }
   return new Map(
     [...best].map(([key, r]) => {
-      const { id, title, calories, proteinG, carbsG, fatG, fiberG } = r;
-      return [key, { id, title, shown: wheel.has(id) || own(r), macros: calories == null ? null : { calories, proteinG: proteinG ?? 0, carbsG, fatG: fatG ?? 0, fiberG } }];
+      const { id, title, servings, calories, proteinG, carbsG, fatG, fiberG } = r;
+      return [key, { id, title, servings, made: made.get(id) ?? 0, shown: wheel.has(id) || own(r), macros: calories == null ? null : { calories, proteinG: proteinG ?? 0, carbsG, fatG: fatG ?? 0, fiberG } }];
     }),
   );
 }

@@ -4,10 +4,11 @@ import { and, asc, eq, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { planMeals } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
-import { mealOf } from "@/lib/auth/me";
-import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel } from "./server";
+import { me, mealOf } from "@/lib/auth/me";
+import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel, savedDishes } from "./server";
 import { listRecipes } from "@/lib/queries";
 import type { LastWeek } from "./checkin";
+import type { SavedNumbers } from "./types";
 
 const periodOf = (p: string) => ((PLAN_PERIODS as readonly string[]).includes(p) ? (p as PlanPeriod) : "dinner");
 
@@ -21,11 +22,18 @@ async function recipeBook() {
   return { look: (id: number) => looks.get(id) ?? { photoUrl: null }, wheel };
 }
 
+/** Figg's own numbers for every saved dish, from the same recipe an imported plan would use. */
+async function savedNumbers(): Promise<SavedNumbers[]> {
+  return [...(await savedDishes(await me())).values()].flatMap(({ title, servings, macros, shown, made }) =>
+    macros ? [{ title, servings: servings ?? 1, ...macros, known: !!shown || !!made }] : [],
+  );
+}
+
 /** Last week's check-in input: what she made on the newest imported week (rating, note, photo), what she skipped or swapped, and every recipe she has. */
 export async function lastWeekAction(): Promise<LastWeek> {
   const week = await getCurrentWeek();
-  const { look, wheel } = await recipeBook();
-  if (!week) return { made: [], missed: [], targets: "", history: [], wheel };
+  const [{ look, wheel }, saved] = await Promise.all([recipeBook(), savedNumbers()]);
+  if (!week) return { made: [], missed: [], targets: "", history: [], wheel, saved };
   const all = await db
     .select()
     .from(planMeals)
@@ -57,5 +65,5 @@ export async function lastWeekAction(): Promise<LastWeek> {
     recipeId: r.recipeId,
     inRotation: onWheel(r.recipeId),
   }));
-  return { made, missed, targets, history, wheel };
+  return { made, missed, targets, history, wheel, saved };
 }

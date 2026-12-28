@@ -4,7 +4,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Live version:** `main` after PR #52, deployed on Vercel.
 
 ## Now
@@ -126,7 +126,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - "Make again" adds a copy of the meal to today, so the old one keeps its day and rating. Swapped-out meals from earlier weeks aren't listed, only made and skipped ones.
 - Macros on a card are four bold numbers with their names under them (Ellie, Dec 26: the single small line was hard to see). Still no rings.
 - One dish is one recipe. `savedDishes` in `plan/server.ts` is the only place that decides what counts as a repeat, by name through `dishKey`: capitals, accents, punctuation, "&" and a plural "s" don't count, a different word does. Names aren't unique in the database on purpose, because with accounts two people can each have the same dish.
-- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. Editing a recipe changes it on every day it's planned.
+- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. The copy for Claude lists her saved recipes with their numbers per serving (`reusable` in `checkin.ts`: on the wheel or made before, not disliked or deleted, 80 at most), and the import preview's day totals use the saved numbers too (`withSavedNumbers`), so a plan adds up the same in Claude, the preview and Plan (Ellie, Dec 28). It doesn't list ingredients, to keep the message short. Editing a recipe changes it on every day it's planned.
 - Each time a meal is made is still its own row in History. Old plans have copies of the same dish, so "already on the wheel" and a swap's photo go by name too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
 - "Make today" adds a skipped or swapped-out meal to today and leaves the rest of the plan alone. "Undo skip" shows only while its day is still ahead, and "Undo swap" only while the meal that replaced it hasn't been made or skipped.
 - Renaming a recipe renames its planned meals, unless Claude gave the meal a different name.
