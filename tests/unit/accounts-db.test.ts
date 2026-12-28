@@ -43,7 +43,7 @@ const COOKIE = "figg_session";
 const session: Record<string, string> = {};
 const as = (who: "ana" | "ben" | null) => (who ? void jar.set(COOKIE, session[who]) : void jar.delete(COOKIE));
 
-const TABLES = ["recipes", "ingredients", "lists", "list_recipes", "photos", "cooks", "grocery_lists", "grocery_items", "plan_weeks", "plan_meals", "learned_ingredients"];
+const TABLES = ["recipes", "ingredients", "lists", "list_recipes", "photos", "cooks", "grocery_lists", "grocery_items", "plan_weeks", "plan_meals", "learned_ingredients", "week_notes"];
 const rows = async (q: string): Promise<Any[]> => [...(await db.execute(sql.raw(q)))];
 /** Every row there is, table by table. */
 const everything = async () => Object.fromEntries(await Promise.all(TABLES.map(async (name) => [name, (await rows(`select to_jsonb(x) as row from ${name} x`)).map((r) => JSON.stringify(r.row)).sort()])));
@@ -81,6 +81,7 @@ async function setUp(who: "ana" | "ben") {
   const deck = await rows(`select id from plan_meals where week_id = ${done.weekId} order by id`);
   await plan.deckDone(deck[0].id);
   await plan.rateMeal(deck[0].id, 5, `${who} note`);
+  await checkin.keepWeekNotes({ how: `${who} note about the week`, leftovers: "", notes: "" }, DAY);
   const [photo] = await rows(`insert into photos (recipe_id, storage_path, url, caption, is_cover) values (${recipe}, '${who}/1.jpg', 'https://x.test/${who}.jpg', '${who} photo', true) returning id`);
   const [item] = await rows(`select id from grocery_items where list_id = ${groceryList}`);
   const [ingredient] = (await queries.getRecipe(recipe)).ingredients;
@@ -226,6 +227,10 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
     rateMeal: (h) => plan.rateMeal(h.meals[0], 1, "stolen"),
     saveToWheel: (h) => plan.saveToWheel(h.meals[0]),
   },
+  checkin: {
+    pastWeekNotes: () => checkin.pastWeekNotes(),
+    keepWeekNotes: () => checkin.keepWeekNotes({ how: "stolen", leftovers: "", notes: "" }, DAY),
+  },
   weekNotes: { weekNotesAction: () => weekNotes.weekNotesAction() },
   cook: { checkGroceries: (h) => cook.checkGroceries([h.item], true) },
 };
@@ -301,7 +306,7 @@ t("saving: nothing Ben does with Ana's ids changes a row of hers", async () => {
   const anas = async () => {
     const all: Record<string, unknown> = {};
     for (const q of [
-      "recipes x where owner_id = 1", "lists x where owner_id = 1", "grocery_lists x where owner_id = 1", "plan_weeks x where owner_id = 1", "learned_ingredients x where owner_id = 1",
+      "recipes x where owner_id = 1", "lists x where owner_id = 1", "grocery_lists x where owner_id = 1", "plan_weeks x where owner_id = 1", "learned_ingredients x where owner_id = 1", "week_notes x where owner_id = 1",
       `ingredients x where recipe_id in ${hers}`, `photos x where recipe_id in ${hers}`, `cooks x where recipe_id in ${hers}`,
       `list_recipes x where recipe_id in ${hers} or list_id in (select id from lists where owner_id = 1)`,
       "grocery_items x where list_id in (select id from grocery_lists where owner_id = 1)", "plan_meals x where week_id in (select id from plan_weeks where owner_id = 1)",
@@ -453,7 +458,7 @@ t("deleting an account takes everything of theirs and nothing of anyone else's",
   as("ben");
   assert.deepEqual(await auth.deleteAccount(), {});
   assert.deepEqual((await rows("select id from people")).map((r) => r.id), [1]);
-  for (const name of ["recipes", "lists", "grocery_lists", "plan_weeks", "learned_ingredients"]) {
+  for (const name of ["recipes", "lists", "grocery_lists", "plan_weeks", "learned_ingredients", "week_notes"]) {
     const owners = (await rows(`select distinct owner_id from ${name}`)).map((r) => r.owner_id);
     assert.deepEqual(owners, [1], name);
   }

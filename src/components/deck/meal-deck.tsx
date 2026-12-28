@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { clearFinishedTimer } from "@/lib/voice/cook-memory";
 import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption } from "@/lib/plan/types";
 import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
 import { CookedSheet, type CookedActions } from "./cooked-sheet";
@@ -25,7 +26,8 @@ type Change = { status: MealStatus; swap?: SwapOption; place?: Place; gone?: boo
 type Override = Change & { from?: MealStatus };
 /** How to take the last action back: what each card showed before, and the call that reverses it on the server. */
 type Undo = { before: [id: number, prev: Override | undefined][]; saved: Promise<boolean>; call(): Promise<void> };
-type Toast = { id: number; text: string; undo?: Undo };
+/** `skips`: how many skipped meals this one Undo brings back. */
+type Toast = { id: number; text: string; undo?: Undo; skips?: number };
 
 
 /** Puts each card back to what it showed before. */
@@ -171,12 +173,12 @@ export function MealDeck({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [swipedId]);
 
-  const notify = useCallback((text: string, undo?: Toast["undo"]) => {
-    setToast({ id: ++seq.current, text, undo });
+  const notify = useCallback((text: string, undo?: Undo, skips?: number) => {
+    setToast({ id: ++seq.current, text, undo, skips });
   }, []);
 
   /** Show the change now, save it behind, and offer Undo; if saving fails, put it back and say so. */
-  const run = (wanted: [id: number, next: Change][], text: string, call: () => Promise<void>, reverse: () => Promise<void>) => {
+  const run = (wanted: [id: number, next: Change][], text: string, call: () => Promise<void>, reverse: () => Promise<void>, skipping = false) => {
     const changes = wanted.map(([id, next]): [number, Override] => [id, { ...next, from: savedStatus.get(id) }]);
     const before: Undo["before"] = changes.map(([id]) => [id, live(id)]);
     setSwiped(null);
@@ -186,11 +188,30 @@ export function MealDeck({
       () => {
         // Unless something newer has happened to the same cards since.
         setOver((o) => (changes.every(([id, next]) => o[id] === next) ? revert(o, before) : o));
-        notify("Couldn’t save that. The card is back.");
+        // Meals skipped just before it keep their Undo, which already leaves this one alone.
+        setToast((t) => {
+          const left = skipping && t?.skips ? t.skips - 1 : 0;
+          return left ? { ...t!, id: ++seq.current, text: `Didn’t save. Skipped ${left} ${left === 1 ? "meal" : "meals"}`, skips: left } : { id: ++seq.current, text: "Couldn’t save that. The card is back." };
+        });
         return false;
       },
     );
-    notify(text, { before, saved, call: reverse });
+    // Meals skipped one after another, while the message is up, share its one Undo.
+    const last = skipping && toast?.skips ? toast.undo : undefined;
+    const skips = skipping ? (last ? toast!.skips! : 0) + 1 : undefined;
+    if (!last) return notify(text, { before, saved, call: reverse }, skips);
+    notify(
+      `Skipped ${skips} meals`,
+      {
+        before: [...before, ...last.before],
+        saved: Promise.all([saved, last.saved]).then((ok) => ok.some(Boolean)),
+        call: async () => {
+          const tried = await Promise.allSettled([saved.then((ok) => (ok ? reverse() : undefined)), last.saved.then((ok) => (ok ? last.call() : undefined))]);
+          if (tried.some((t) => t.status === "rejected")) throw new Error("Not everything came back.");
+        },
+      },
+      skips,
+    );
   };
 
   const undo = () => {
@@ -457,12 +478,13 @@ export function MealDeck({
                   onToggle={(el) => toggle(m.id, el)}
                   onDone={() => {
                     refocus.current = queue[i + 1]?.id ?? queue[i - 1]?.id ?? -1;
+                    clearFinishedTimer(m.id);
                     run([[m.id, { ...live(m.id), status: "done" }]], `Marked ${PERIOD_LABEL[m.period].toLowerCase()} done`, () => actions.done(m.id), () => actions.undo(m.id));
                     openCooked(m);
                   }}
                   onSkip={() => {
                     refocus.current = queue[i + 1]?.id ?? queue[i - 1]?.id ?? -1;
-                    run([[m.id, { ...live(m.id), status: "skipped" }]], `Skipped ${PERIOD_LABEL[m.period].toLowerCase()}`, () => actions.skip(m.id), () => actions.undo(m.id));
+                    run([[m.id, { ...live(m.id), status: "skipped" }]], `Skipped ${PERIOD_LABEL[m.period].toLowerCase()}`, () => actions.skip(m.id), () => actions.undo(m.id), true);
                   }}
                   onSwap={() => setSwapFor(m)}
                 />

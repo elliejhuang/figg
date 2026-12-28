@@ -296,6 +296,20 @@ export const planWeeks = pgTable("plan_weeks", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+/** What she wrote on Plan next week, one row per day she copied it for Claude, so writing the next week's doesn't lose it. */
+export const weekNotes = pgTable(
+  "week_notes",
+  {
+    id: serial("id").primaryKey(),
+    ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    writtenOn: date("written_on", { mode: "string" }).notNull(),
+    how: text("how").default("").notNull(),
+    leftovers: text("leftovers").default("").notNull(),
+    notes: text("notes").default("").notNull(),
+  },
+  (t) => [uniqueIndex("week_notes_owner_day_idx").on(t.ownerId, t.writtenOn)],
+);
+
 /**
  * One card in the deck. Claude's alternates are rows too (status
  * "alternate", alternate_of → the meal), so swapping one in is a status

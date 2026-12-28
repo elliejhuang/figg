@@ -163,7 +163,7 @@ test("R8-8 'so that part doesn't get wiped': next week's import replaces Claude'
     meals: [{ id: "mon-dinner", date: "2026-12-21", period: "dinner", title: "Lentil stew", servings: 1, minutes: 25, ingredients: ["150 g red lentils"], steps: ["Simmer."], macros: { calories: 500, protein_g: 30, carbs_g: 60, fat_g: 9, fiber_g: 15 }, alternates: [] }],
     groceries: [{ aisle: "Pantry", item: "red lentils", amount: "150 g" }] };
   await page.goto(`/plan/import?${DS}`);
-  await page.getByRole("button", { name: /Paste Claude's reply/ }).click();
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
   await page.getByRole("textbox", { name: "Claude's reply" }).fill("```json\n" + JSON.stringify(reply) + "\n```");
   await page.getByRole("button", { name: "Add to plan" }).click();
   await page.waitForURL((u) => u.pathname === "/");
@@ -340,9 +340,9 @@ test("R8-16 About me is roomy like the reference: label above value, 72px a fiel
   await page.getByRole("button", { name: /^Goals/ }).click();
   await page.waitForTimeout(400);
   const tiles = await Promise.all((await page.getByRole("group", { name: "Goals" }).getByRole("button").all()).map(box));
-  expect(tiles).toHaveLength(4);
+  expect(tiles, "four more goals since Dec 28").toHaveLength(8);
   for (const t of tiles) { expect(t.height).toBeGreaterThanOrEqual(52); expect(t.width).toBeGreaterThanOrEqual(a.width - 56); }
-  for (let i = 1; i < 4; i++) expect(tiles[i].y - tiles[i - 1].y - tiles[i - 1].height).toBeGreaterThanOrEqual(12);
+  for (let i = 1; i < tiles.length; i++) expect(tiles[i].y - tiles[i - 1].y - tiles[i - 1].height).toBeGreaterThanOrEqual(12);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 

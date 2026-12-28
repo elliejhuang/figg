@@ -19,7 +19,7 @@ import { cookScreenShown, leaveForCard } from "@/lib/motion/card-reveal";
 import { PERIOD_COLOR } from "@/lib/plan/types";
 import { applyEffect, restoreIngredients, sameAmounts, interpret, isSettled, isUnfinished, recentForClaude, UNKNOWN_REPLY, type CookCtx } from "@/lib/voice/cook-engine";
 import { primeChime, ring } from "@/lib/voice/chime";
-import { forgetCook, loadCook, saveCook, stillRings } from "@/lib/voice/cook-memory";
+import { endTimer, finishedTimer, forgetCook, loadCook, saveCook, stillRings } from "@/lib/voice/cook-memory";
 import { isNativeApp, useVoice, type VoiceState } from "@/lib/voice/use-voice";
 import css from "./cook.module.css";
 import { Offline } from "@/components/offline";
@@ -142,8 +142,12 @@ export function CookScreen({
     setCtx(next);
   };
 
-  const timerLeft = () =>
-    timerEndRef.current === null ? null : Math.max(0, Math.ceil((timerEndRef.current - Date.now()) / 1000));
+  /** Seconds left; 0 when one has gone off and still says so, here or for another meal; null with no timer. */
+  const timerLeft = () => {
+    if (timerEndRef.current !== null) return Math.max(0, Math.ceil((timerEndRef.current - Date.now()) / 1000));
+    return timerDone || finishedTimer(data.mealId) ? 0 : null;
+  };
+  const timers = (): Pick<CookCtx, "timerLeft" | "otherAlert"> => ({ timerLeft: timerLeft(), otherAlert: timerEndRef.current !== null && !!finishedTimer(data.mealId) });
 
   async function doFinish() {
     if (preview) {
@@ -204,7 +208,7 @@ export function CookScreen({
   useEffect(() => () => early.current?.stop.abort(), []);
   function askEarly(text: string) {
     if (early.current?.text === text || text.trim().split(/\s+/).length < 4) return;
-    const base = { ...ctxRef.current, timerLeft: timerLeft() };
+    const base = { ...ctxRef.current, ...timers() };
     const out = interpret(text, base);
     if (out.reply !== UNKNOWN_REPLY || out.effects.length) return;
     early.current?.stop.abort();
@@ -226,7 +230,7 @@ export function CookScreen({
   const answeredBy = useRef<"app" | "claude">("app");
   /** One heard sentence in, one spoken reply out. */
   async function handle(text: string, stop: AbortSignal): Promise<string | null> {
-    const base = { ...ctxRef.current, timerLeft: timerLeft() };
+    const base = { ...ctxRef.current, ...timers() };
     const out = interpret(text, base);
     answeredBy.current = "app";
     if (out.ignore) return null;
@@ -252,9 +256,14 @@ export function CookScreen({
         setNow(Date.now());
         setRang(null);
       } else if (e.type === "cancel-timer") {
-        timerEndRef.current = null;
-        setTimerEnd(null);
-        setRang(null);
+        // Unless its own has gone off, an alert on screen is another meal's: that's the one to stop, and a timer still running stays.
+        const other = timerDone ? null : finishedTimer(data.mealId);
+        if (other) endTimer(other.mealId);
+        else {
+          timerEndRef.current = null;
+          setTimerEnd(null);
+          setRang(null);
+        }
       } else if (e.type === "check") {
         actions.checkGroceries(e.ids, e.checked).catch(() => setNote("Couldn't update the grocery list."));
       } else if (e.type === "finish") {
@@ -316,6 +325,12 @@ export function CookScreen({
     const again = [setTimeout(ring, 12_000), setTimeout(ring, 24_000)];
     return () => again.forEach(clearTimeout);
   }, [timerDone]);
+  /* Left open, it lets go after half an hour, like the alert on the other screens. */
+  useEffect(() => {
+    if (rang === null) return;
+    const id = setInterval(() => !stillRings(rang) && setRang(null), 1000);
+    return () => clearInterval(id);
+  }, [rang]);
 
   /* Her place, changed amounts and the timer survive leaving voice mode. Read after the first paint, since the server
      can't know them; nothing is written until that has happened. */
@@ -503,6 +518,8 @@ export function CookScreen({
             <X {...ICON} />
           </Link>
         </header>
+        {/* Room for another meal's "Time's up", so it covers none of the words. */}
+        <div aria-hidden className="hidden h-[88px] shrink-0 [:root:has([data-timer-alert])_&]:block" />
 
         {/* Only the middle swipes: Talk, Ingredients, Steps. */}
         <div

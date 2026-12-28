@@ -28,7 +28,8 @@ import {
   EMPTY_MACROS,
 } from "./nutrition";
 import { isMealPeriod } from "./meal-periods";
-import { afterTap, choiceSlots, nextPick } from "@/lib/slots";
+import { issuedId } from "@/lib/issued-id";
+import { afterTap, choiceSlots, nextPick, type Choice } from "@/lib/slots";
 import { groceryFromText, parseIngredientLine } from "./parse-ingredient";
 import {
   normalizeSlots,
@@ -964,25 +965,40 @@ export async function removeIngredient(ingredientId: number, recipeId: number) {
   await ingredientsChanged(recipeId);
 }
 
-/** Undo for removeIngredient: the same line, choices and numbers, in its old place. */
-export async function restoreIngredient(recipeId: number, row: Ingredient) {
+/**
+ * Undo for removeIngredient: the same line, choices and numbers, in its old place and under its old number.
+ * `choices` is what was chosen among its swaps before each removal, earliest first. The first one that still makes sense is
+ * put back too. Answers with the line and what's chosen now.
+ */
+export async function restoreIngredient(recipeId: number, row: Ingredient, choices: Choice[] = []) {
   if (!(await ownsRecipe(recipeId))) throw new Error("That recipe isn't here anymore.");
-  const [back] = await db
-    .insert(ingredients)
-    .values({
-      recipeId,
-      position: row.position,
-      ...parsedLine(row.raw),
-      slot: row.slot,
-      selected: row.selected,
-      caloriesOverride: row.caloriesOverride,
-      proteinOverride: row.proteinOverride,
-      carbsOverride: row.carbsOverride,
-      fatOverride: row.fatOverride,
-      fiberOverride: row.fiberOverride,
-      sugarOverride: row.sugarOverride,
-    })
-    .returning();
+  const values = {
+    recipeId,
+    position: row.position,
+    ...parsedLine(row.raw),
+    slot: row.slot,
+    selected: row.selected,
+    caloriesOverride: row.caloriesOverride,
+    proteinOverride: row.proteinOverride,
+    carbsOverride: row.carbsOverride,
+    fatOverride: row.fatOverride,
+    fiberOverride: row.fiberOverride,
+    sugarOverride: row.sugarOverride,
+  };
+  const old = await issuedId("ingredients", row.id);
+  let [back] = old === null ? [] : await db.insert(ingredients).values({ ...values, id: old }).onConflictDoNothing().returning();
+  // Not put back just now: it's here already, or its number is another recipe's.
+  if (!back && old !== null) [back] = await db.select().from(ingredients).where(and(eq(ingredients.id, old), eq(ingredients.recipeId, recipeId)));
+  if (!back) [back] = await db.insert(ingredients).values(values).returning();
+
+  const now = () => db.select({ id: ingredients.id, selected: ingredients.selected }).from(ingredients).where(eq(ingredients.recipeId, recipeId));
+  const here = new Set((await now()).map((r) => r.id));
+  const was = choices.map((c) => c.filter((o) => here.has(o.id))).find((c) => c.some((o) => o.selected)) ?? [];
+  for (const on of [true, false]) {
+    const ids = was.filter((o) => o.selected === on).map((o) => o.id);
+    if (ids.length) await db.update(ingredients).set({ selected: on }).where(and(eq(ingredients.recipeId, recipeId), inArray(ingredients.id, ids)));
+  }
   await ingredientsChanged(recipeId);
-  return back;
+  const chosen: Choice = await now();
+  return { row: back, chosen };
 }

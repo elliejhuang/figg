@@ -259,8 +259,10 @@ export function canonicalName(name: string): string {
 }
 
 const NUMBER = String.raw`(?:\d+(?:[.,]\d+)?(?:\s*\/\s*\d+)?|[½⅓⅔¼¾⅛⅜⅝⅞])`;
+// Only a fraction can follow a whole number ("1 1/2", "1½"): in "1 14-oz can" the 14 is the can's size.
+const MIXED = String.raw`(?:\d+(?:\s+\d+\s*\/\s*\d+|\s*[½⅓⅔¼¾⅛⅜⅝⅞])|${NUMBER})`;
 const AMOUNT_RE = new RegExp(
-  String.raw`^\s*(${NUMBER}(?:\s+${NUMBER})?(?:\s*(?:-|–|to)\s*${NUMBER})?)\s*([a-zA-Z]+\.?)?\s*`,
+  String.raw`^\s*(${MIXED}(?:\s*(?:-|–|to)\s*${MIXED})?)\s*([a-zA-Z]+\.?)?\s*`,
 );
 
 /**

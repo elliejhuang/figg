@@ -3,6 +3,7 @@
  * Pure and framework-free, so it can be unit-tested.
  */
 import { dishKey } from "@/lib/dish-key";
+import { COPY_TITLE } from "./claude-trip";
 import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
 
@@ -103,7 +104,27 @@ export type CheckinState = {
   deleted: string[];
 };
 
-export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain"] as const;
+/** The boxes about the week itself, as they're named on the page. The history keeps these. */
+export const WEEK_WORDS = [["how", "How last week went"], ["leftovers", "Leftover ingredients"], ["notes", "Additional notes"]] as const;
+export type WeekWords = Record<(typeof WEEK_WORDS)[number][0], string>;
+/** What she wrote one week, and the day (YYYY-MM-DD) she copied it for Claude. */
+export type WeekNote = WeekWords & { day: string };
+export const weekWords = (s: CheckinState): WeekWords => ({ how: (s.text.how ?? "").trim(), leftovers: (s.text.leftovers ?? "").trim(), notes: s.notes.trim() });
+
+/** What was in one box on earlier days, newest first. Words left in it for several weeks show once, under the last of them. */
+export function pastWords(all: WeekNote[], key: keyof WeekWords, today: string): { day: string; words: string }[] {
+  const filled = all.filter((n) => n.day !== today && n[key]).map((n) => ({ day: n.day, words: n[key] }));
+  return filled.filter((n, i) => n.words !== filled[i - 1]?.words);
+}
+
+export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain", "Eat more plants", "Sleep better", "Gut health", "Try new foods"] as const;
+/** What a goal asks of the week's meals, sent to Claude with it, for the ones whose name doesn't say. */
+const GOAL_MEANS: Partial<Record<string, string>> = {
+  "Eat more plants": "more vegetables, beans, whole grains, nuts and seeds; meat is still fine",
+  "Sleep better": "lighter dinners, and no caffeine after lunch",
+  "Gut health": "plenty of fiber from different plants, and fermented foods like yogurt or kimchi",
+  "Try new foods": "one or two dishes or ingredients I haven't had lately",
+};
 export const ACTIVITY = ["Light", "Moderate", "Active", "Intense"] as const;
 /** What each level means, shown beside it and sent to Claude with it. */
 export const ACTIVITY_MEANS: Record<(typeof ACTIVITY)[number], string> = {
@@ -127,6 +148,8 @@ export const PHOTO_KEY = "recipe-box:profile-photo@1";
 export const PHOTO_SOURCE_KEY = "recipe-box:profile-photo-source@1";
 /** The plate her photo sits on, if she picked one. */
 export const PLATE_KEY = "recipe-box:profile-plate@1";
+/** The fig she coloured in to use instead of a photo. */
+export const FIG_KEY = "recipe-box:profile-fig@1";
 
 // Section ids the page used to store; anything else was a section she added herself.
 const BUILT_IN = ["last", "how", "leftovers", "this", "media"];
@@ -217,7 +240,7 @@ const savedLine = (r: SavedNumbers) => `- ${oneLine(r.title)}: ${[r.calories, r.
 
 /** Everything Claude gets: each filled field on its own line, the ratings, then the reply-format instructions. */
 export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: Date, photos: number, rest: Omit<LastWeek, "made"> = { missed: [], targets: "" }): string {
-  const out: string[] = ["My week check-in from Figg", ""];
+  const out: string[] = [COPY_TITLE, ""];
   const block = (...lines: (string | false)[]) => {
     const filled = lines.filter((l): l is string => Boolean(l));
     if (filled.length) out.push(...filled, "");
@@ -241,7 +264,9 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g):", ...mine.map(savedLine));
   const meaning = ACTIVITY_MEANS[s.activity as (typeof ACTIVITY)[number]];
   const about = [
-    field("Goals", [...s.goals, s.otherGoal.trim()].filter(Boolean).join(", ")),
+    field("Goals", [...s.goals.map((g) => (GOAL_MEANS[g] ? `${g} (${GOAL_MEANS[g]})` : g)), s.otherGoal.trim()].filter(Boolean).join(", ")),
+    // Last week's targets carry over, so without this an old calorie cut would outlive the goal it was for.
+    s.goals.length > 0 && !s.goals.includes("Lose fat") && !s.otherGoal.trim() && "I'm not trying to lose weight: don't plan a calorie deficit, even if last week's targets had one",
     field("Activity level", s.activity && `${s.activity}${meaning ? ` (${meaning.toLowerCase()})` : ""}`),
     s.weight.trim() !== "" && `Weight: ${s.weight.trim()} lb`,
     field("Food preferences", s.prefs),
