@@ -12,7 +12,7 @@ import { clsx } from "clsx";
 import { copyMessage } from "@/lib/copy-message";
 import { rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
-import { CLAUDE_URL, endTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
+import { CLAUDE_URL, COPY_TITLE, endTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
   AUTO, CYCLE, SEASONS, buildCopyText, pastWords, ratingsOf, seasonOf, weekWords,
   type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WeekWords, type WheelRecipe,
@@ -333,7 +333,7 @@ export function WeekCheckin() {
             onChange={(e) => {
               setReply(e.target.value);
               // It's here, so there's nothing left to ask for when she comes back.
-              if (e.target.value.trim()) endTrip(tripStore());
+              if (e.target.value.trim() && !e.target.value.trimStart().startsWith(COPY_TITLE)) endTrip(tripStore());
             }}
             rows={8}
             placeholder="Paste Claude's whole reply here"

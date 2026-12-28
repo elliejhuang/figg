@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { importWeekAction } from "@/lib/plan/actions";
-import { endTrip, tripStore } from "@/lib/plan/claude-trip";
+import { COPY_TITLE, endTrip, tripStore } from "@/lib/plan/claude-trip";
 import { dayTotals, parseWeek, withSavedNumbers } from "@/lib/plan/format";
 import { sheet } from "./styles";
 import { PERIOD_LABEL, type SavedNumbers } from "@/lib/plan/types";
@@ -27,6 +27,11 @@ export function WeekReview({ reply, saved, onPage, onAdded }: { reply: string; o
   const [failed, setFailed] = useState<string[]>([]);
   const [saving, startSaving] = useTransition();
   if (!parsed) return null;
+
+  // The box opens while her own message is still on the clipboard, so it's an easy one to paste by mistake.
+  if (reply.trimStart().startsWith(COPY_TITLE)) {
+    return <p className={clsx("mt-3 text-[15px] leading-6 text-warn", onPage && sheet)}>That&apos;s your message to Claude. Paste it into Claude, then paste the reply here.</p>;
+  }
 
   if (!parsed.ok) {
     return (

@@ -94,6 +94,15 @@ test("loading the page again isn't leaving", async ({ page }) => {
   await expect(card(page)).toHaveCount(0);
 });
 
+test("her own message in the paste box says where it goes, and the sheet still comes", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await page.getByRole("textbox", { name: "Claude's reply" }).fill(await page.evaluate(() => (window as any).__clip));
+  await expect(page.getByText("That's your message to Claude. Paste it into Claude, then paste the reply here.")).toBeVisible();
+  await away(page, REPLY);
+  await expect(card(page)).toBeVisible();
+});
+
 test("leaving without copying brings up nothing", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
