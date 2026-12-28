@@ -148,12 +148,9 @@ export const EMPTY_STATE: CheckinState = {
 };
 
 export const STORAGE_KEY = "recipe-box:week-checkin@1";
-export const PHOTO_KEY = "recipe-box:profile-photo@1";
-/** The uncropped photo and where its circle sits, so it can be adjusted again later. */
-export const PHOTO_SOURCE_KEY = "recipe-box:profile-photo-source@1";
-/** The plate her photo sits on, if she picked one. */
+/** The plate her fig sits on, if she picked one. */
 export const PLATE_KEY = "recipe-box:profile-plate@1";
-/** The fig she coloured in to use instead of a photo. */
+/** The fig she coloured in, and the colour behind her profile. */
 export const FIG_KEY = "recipe-box:profile-fig@1";
 
 // Section ids the page used to store; anything else was a section she added herself.

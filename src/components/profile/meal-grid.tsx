@@ -4,10 +4,11 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { clsx } from "clsx";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
-import { ProfileCard } from "@/components/profile-photo";
+import { ProfileTop, nameText, onColor } from "@/components/profile-picture";
 import { RecipeImage } from "@/components/recipe-image";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { Stars } from "@/components/week-checkin/made-card";
@@ -59,14 +60,21 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
 
   return (
     <div className="mx-auto max-w-md">
-      <Link href="/" aria-label="Back to meal plan" className="icon-btn">
-        <ChevronLeft size={20} strokeWidth={1.75} />
-      </Link>
-      <ProfileCard name={name} made={meals.length} />
+      <ProfileTop
+        back={
+          <Link href="/" aria-label="Back to meal plan" className={clsx("icon-btn", onColor)}>
+            <ChevronLeft size={20} strokeWidth={1.75} />
+          </Link>
+        }
+        edit={<Link href="/account" className={clsx("inline-flex min-h-11 items-center rounded-btn px-4 text-[15px] leading-5 font-medium text-ink focus-visible:outline-ink", onColor)}>Edit profile</Link>}
+      >
+        <h1 className={clsx(nameText, "[overflow-wrap:anywhere]")}>{name || "Your profile"}</h1>
+        {meals.length > 0 && <p className="mt-0.5 text-[15px] leading-5 text-fig tabular-nums">{meals.length} {meals.length === 1 ? "meal" : "meals"}</p>}
+      </ProfileTop>
 
       {!meals.length && <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary">Nothing here yet. Meals you make show up here.</p>}
       {months.map(({ name: of, meals: made }) => (
-        <section key={of} aria-label={of} className="mt-6">
+        <section key={of} aria-label={of} className="mt-6 first-of-type:mt-2.5">
           <h2 className="mb-2 text-[13px] leading-5 font-medium text-secondary">{of}</h2>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5">
             {made.map((m) => (

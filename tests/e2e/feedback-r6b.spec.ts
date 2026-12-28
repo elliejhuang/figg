@@ -5,7 +5,7 @@
  *   (tablist "Meal details" / "Recipe details").
  *  Recipe sheet: photo left, name, tags and calories right. A slot with choices is group "Choose one", buttons with
  *   aria-pressed; picking one replaces the other, saves, and moves the calories.
- *  Your week: [data-about] is one grey box; button "About me"; button "Change photo" is the photo itself. Inside, rows
+ *  Your week: [data-about] is one grey box; button "About me"; [data-profile-photo] is the fig beside it, which isn't a button. Inside, rows
  *   "Goals" and "Activity" open in place; group "Goals" has tiles with icons and textbox "Other goal"; radiogroup
  *   "Activity"; spinbutton "Weight"; textboxes "Food I like", "Food I avoid".
  *  Text boxes carry their label as filler text: "How last week went", "Leftover ingredients", "Additional notes".
@@ -239,20 +239,14 @@ test("R6-30 'About me' is one rounded box that drops open (white on the purple p
   }
 });
 
-test("R6-31 tapping the photo itself changes it, open or closed, and it is kept", async ({ page }) => {
+// Ellie, Dec 28: "Get rid of the option to add a photo... we'll just all have Figg things."
+test("R6-31 the picture beside About me is her fig, not something to tap", async ({ page }) => {
   await week(page);
-  const photo = page.getByRole("button", { name: "Change photo" });
-  const p = await box(photo);
-  expect(Math.min(p.width, p.height)).toBeGreaterThanOrEqual(44);
+  const p = await box(page.locator("[data-profile-photo]"));
   expect(Math.abs(p.width - p.height)).toBeLessThanOrEqual(1);
-  const chooser = page.waitForEvent("filechooser");
-  await photo.click();
-  await (await chooser).setFiles({ name: "me.svg", mimeType: "image/svg+xml", buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#c33"/></svg>`) });
-  await page.getByRole("button", { name: "Save photo" }).click();
-  await expect(photo.locator("img")).toBeVisible();
-  await expect(about(page)).toHaveAttribute("aria-expanded", "false");
-  await kept(page);
-  await expect(photo.locator("img")).toBeVisible();
+  await expect(page.locator('[data-profile-photo] [data-fig="face"]')).toBeVisible();
+  await expect(page.locator("button [data-profile-photo], button[data-profile-photo]")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change photo" })).toHaveCount(0);
 });
 
 test("R6-32 goals: icon tiles you can combine, plus a full-width Other you type in; kept and copied", async ({ page }) => {
