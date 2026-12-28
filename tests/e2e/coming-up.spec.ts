@@ -27,7 +27,7 @@ test("marking days: seven to tap, each keeps what was said, through a reload and
   await expect(days.first()).toHaveAccessibleName("Monday, December 21");
   for (const d of await days.all()) {
     const box = (await d.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(40);
+    expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
   }
 

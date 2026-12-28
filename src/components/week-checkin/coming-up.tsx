@@ -97,16 +97,21 @@ function Day({ iso, plan, open, onClick }: { iso: string; plan: DayPlan; open: b
       aria-controls="coming-day"
       aria-label={dayLabel(iso, { weekday: "long", month: "long", day: "numeric" }) + (said && `: ${said}`)}
       onClick={onClick}
-      className={clsx(
-        "mx-0.5 flex h-[84px] flex-col items-center rounded-btn pt-2.5 focus-visible:outline-2 focus-visible:outline-ink",
-        open ? "bg-fig text-white" : isMarked(plan) ? [plan.marks[0] ? LOOK[plan.marks[0]].color : "bg-card", "text-ink"] : "text-ink",
-      )}
+      className="rounded-btn px-0.5 focus-visible:outline-2 focus-visible:outline-ink"
     >
-      <span className={clsx("text-[13px] leading-5", !open && !isMarked(plan) && "text-secondary")}>{dayLabel(iso, { weekday: "short" })}</span>
-      <span className="text-[17px] leading-6 font-medium tabular-nums">{Number(iso.slice(8))}</span>
-      {/* Two fit; a third would crowd the day, and opening it shows them all. */}
-      <span aria-hidden className="mt-1 flex gap-0.5">
-        {icons.slice(0, 2).map((Icon, i) => <Icon key={i} size={14} strokeWidth={1.75} />)}
+      {/* The colour stops short of the button's edges, so neighbours stay apart and the tap doesn't shrink. */}
+      <span
+        className={clsx(
+          "flex h-[84px] flex-col items-center rounded-btn pt-2.5",
+          open ? "bg-fig text-white" : isMarked(plan) ? [plan.marks[0] ? LOOK[plan.marks[0]].color : "bg-card", "text-ink"] : "text-ink",
+        )}
+      >
+        <span className={clsx("text-[13px] leading-5", !open && !isMarked(plan) && "text-secondary")}>{dayLabel(iso, { weekday: "short" })}</span>
+        <span className="text-[17px] leading-6 font-medium tabular-nums">{Number(iso.slice(8))}</span>
+        {/* Two fit; a third would crowd the day, and opening it shows them all. */}
+        <span aria-hidden className="mt-1 flex gap-0.5">
+          {icons.slice(0, 2).map((Icon, i) => <Icon key={i} size={14} strokeWidth={1.75} />)}
+        </span>
       </span>
     </button>
   );
