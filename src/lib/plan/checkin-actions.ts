@@ -65,7 +65,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
     recipeId: r.recipeId,
     inRotation: onWheel(r.recipeId),
   }));
-  return { made, missed, targets, history, wheel, saved };
+  return { made, missed, targets, history, wheel, saved, weekOf: week.weekOf };
 }
 
 /** What she wrote in earlier weeks, newest first. */
