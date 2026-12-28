@@ -195,9 +195,12 @@ const missedLine = (m: MissedMeal) =>
   `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : "skipped"}`;
 
 
+/** The first line of what's copied for Claude, so it can be told from Claude's reply. */
+export const COPY_TITLE = "My week check-in from Figg";
+
 /** Everything Claude gets: each filled field on its own line, the ratings, then the reply-format instructions. */
 export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: Date, photos: number, rest: Omit<LastWeek, "made"> = { missed: [], targets: "" }): string {
-  const out: string[] = ["My week check-in from Figg", ""];
+  const out: string[] = [COPY_TITLE, ""];
   const block = (...lines: (string | false)[]) => {
     const filled = lines.filter((l): l is string => Boolean(l));
     if (filled.length) out.push(...filled, "");

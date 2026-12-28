@@ -1,5 +1,7 @@
 import { Offline } from "@/components/offline";
+import { ClaudeReturn } from "@/components/claude-return";
 import { CookTimer } from "@/components/cook-timer";
+import { Suspense } from "react";
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { BottomNav } from "@/components/bottom-nav";
@@ -58,6 +60,9 @@ export default async function RootLayout({
         </main>
 
         <CookTimer />
+        <Suspense>
+          <ClaudeReturn />
+        </Suspense>
         <DevStudioMount />
       </body>
     </html>

@@ -5,20 +5,19 @@
  * one Copy for Claude, then paste Claude's reply to import the new week.
  * Everything she types is kept on this device and prefilled next visit.
  */
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, Droplet, Flower2, Leaf, Moon, Snowflake, Sprout, Sun, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
-import { dayTotals, parseWeek } from "@/lib/plan/format";
 import { copyMessage } from "@/lib/copy-message";
-import { importWeekAction, rateMeal, saveToWheel } from "@/lib/plan/actions";
+import { rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { lastWeekAction } from "@/lib/plan/checkin-actions";
+import { CLAUDE_URL, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
   AUTO, CYCLE, SEASONS, buildCopyText, ratingsOf, seasonOf,
   type HistoryMeal, type LastWeek, type MadeMeal, type WheelRecipe,
 } from "@/lib/plan/checkin";
-import { PERIOD_COLOR, PERIOD_LABEL, type CookedMeal } from "@/lib/plan/types";
+import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { MadeCard } from "./made-card";
 import { wheelPeriod } from "./history";
@@ -28,6 +27,7 @@ import { useSavedCheckin } from "./use-saved-checkin";
 import { FactorRow } from "./factor-row";
 import { Attachments, type Attachment } from "./attachments";
 import { soft } from "./styles";
+import { WeekReview } from "./week-review";
 
 type Look = { Icon: LucideIcon; color: string };
 const SEASON_LOOK: Record<string, Look> = {
@@ -42,14 +42,6 @@ const CYCLE_LOOK: Record<string, Look> = {
   ovulation: { Icon: Sun, color: "bg-lilac" },
   luteal: { Icon: Moon, color: "bg-lilac" },
 };
-
-function weekday(date: string) {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-}
-
-function within(value: number, target: number | undefined, tolerance: number) {
-  return target === undefined || Math.abs(value - target) <= target * tolerance;
-}
 
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
@@ -69,7 +61,6 @@ function Box({ label, rows = 1, tall, value, onChange }: { label: string; rows?:
 const count = (n: number, what: string) => (n ? `${n} ${what}` : "");
 
 export function WeekCheckin() {
-  const router = useRouter();
   const { state, latest, patch } = useSavedCheckin();
   const [meals, setMeals] = useState<MadeMeal[] | null>(null);
   const [lastFailed, setLastFailed] = useState(false);
@@ -79,13 +70,13 @@ export function WeekCheckin() {
   const [recipe, setRecipe] = useState<WheelRecipe | null>(null);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [copied, setCopied] = useState(false);
+  /** Stays after "Copied" fades, so the way to Claude does too. */
+  const [ready, setReady] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
   /** After a copy with photos added: whether they went along. Null before that, and once the photos change. */
   const [photosWent, setPhotosWent] = useState<boolean | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [reply, setReply] = useState("");
-  const [serverErrors, setServerErrors] = useState<string[]>([]);
-  const [saving, startSaving] = useTransition();
   const started = useRef(false);
 
   useEffect(() => {
@@ -96,9 +87,6 @@ export function WeekCheckin() {
 
   const write = (key: "how" | "leftovers", value: string) => patch({ text: { ...latest.current.text, [key]: value } });
   const kept = (meals ?? []).filter((m) => !state.leftOut.includes(m.id));
-  const parsed = useMemo(() => (reply.trim() ? parseWeek(reply) : null), [reply]);
-  const days = parsed?.ok ? dayTotals(parsed.week) : [];
-  const targets = parsed?.ok ? parsed.week.targets : {};
 
   function loadLast() {
     setLastFailed(false);
@@ -127,6 +115,8 @@ export function WeekCheckin() {
     }
     setCopyFailed(false);
     setCopied(true);
+    setReady(true);
+    startTrip(tripStore(), Date.now());
     setTimeout(() => setCopied(false), 1800);
   }
 
@@ -155,15 +145,6 @@ export function WeekCheckin() {
       return photoUrl;
     },
   };
-
-  function save() {
-    setServerErrors([]);
-    startSaving(async () => {
-      const r = await importWeekAction(reply);
-      if (r.ok) router.push("/");
-      else setServerErrors(r.errors);
-    });
-  }
 
   const season = seasonOf(new Date());
   const waiting = meals === null && !lastFailed;
@@ -275,6 +256,11 @@ export function WeekCheckin() {
                   ? "Copied. Paste it into Claude."
                   : "Includes the format Claude should reply in."}
       </p>
+      {ready && (
+        <a href={CLAUDE_URL} target="_blank" rel="noopener noreferrer" className="mt-3 flex h-12 w-full items-center justify-center rounded-btn bg-fig text-[15px] font-medium text-white hover:opacity-90">
+          Open Claude
+        </a>
+      )}
       {photosWent && (
         <button type="button" onClick={() => copy(false)} className="mx-auto flex h-11 items-center rounded-btn-sm px-4 text-[15px] text-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-ink">
           Copy only the words
@@ -292,7 +278,7 @@ export function WeekCheckin() {
       </button>
 
       {pasteOpen && (
-        <div className="mt-2">
+        <div data-reply-box className="mt-2">
           <textarea
             aria-label="Claude's reply"
             value={reply}
@@ -301,55 +287,7 @@ export function WeekCheckin() {
             placeholder="Paste Claude's whole reply here"
             className={clsx(soft, "min-h-[186px] resize-y font-mono !text-[13px] leading-5")}
           />
-
-          {parsed && !parsed.ok && (
-            <ul className="mt-3 space-y-1 text-[15px] leading-6 text-warn">
-              {parsed.errors.map((e) => (
-                <li key={e}>{e}</li>
-              ))}
-            </ul>
-          )}
-
-          {parsed?.ok && (
-            <div className="mt-5">
-              <h2 className="text-[15px] leading-6 font-medium">
-                Week of {weekday(parsed.week.week_of)} · {parsed.week.meals.length} meals
-              </h2>
-              {parsed.week.notes && <p className="mt-1 text-[15px] leading-6 text-secondary">{parsed.week.notes}</p>}
-              <ul className="mt-3 divide-y divide-rule">
-                {days.map((d) => {
-                  const dayMeals = parsed.week.meals.filter((m) => m.date === d.date);
-                  const onTarget = within(d.calories, targets.calories, 0.1) && (targets.protein_g === undefined || d.protein >= targets.protein_g * 0.95);
-                  return (
-                    <li key={d.date} className="py-3">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="text-[15px] leading-6 font-medium">{weekday(d.date)}</span>
-                        <span className={clsx("text-[13px] leading-5 tabular-nums", onTarget ? "text-secondary" : "text-warn")}>
-                          {Math.round(d.calories)} kcal · {Math.round(d.protein)} g protein · {Math.round(d.fat)} g fat · {Math.round(d.fiber)} g fiber
-                        </span>
-                      </div>
-                      <p className="mt-1 text-[13px] leading-5 text-secondary">{dayMeals.map((m) => `${PERIOD_LABEL[m.period]}: ${m.title}`).join(" · ")}</p>
-                    </li>
-                  );
-                })}
-              </ul>
-              {parsed.week.groceries.length > 0 && (
-                <p className="mt-3 text-[13px] leading-5 text-secondary">
-                  {parsed.week.groceries.length} grocery {parsed.week.groceries.length === 1 ? "item goes" : "items go"} into a new list.
-                </p>
-              )}
-              {[...parsed.warnings, ...serverErrors].length > 0 && (
-                <ul className="mt-3 space-y-1 text-[13px] leading-5 text-warn">
-                  {[...parsed.warnings, ...serverErrors].map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              )}
-              <button type="button" onClick={save} disabled={saving} className="mt-5 h-14 w-full rounded-btn bg-fig text-[17px] font-semibold text-white hover:opacity-90 disabled:opacity-60">
-                {saving ? "Adding…" : "Add to plan"}
-              </button>
-            </div>
-          )}
+          <WeekReview reply={reply} />
         </div>
       )}
       {recipe && (

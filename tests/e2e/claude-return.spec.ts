@@ -1,0 +1,163 @@
+/**
+ * Copy for Claude, leave, come back, paste (Ellie, Dec 27: "make the paste into Claude flow easier, can u detect when u
+ * copy the Claude prompt and then leave the app?").
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { DS, pinClock, reseed, sandboxQuery } from "./helpers";
+
+test.beforeEach(() => reseed());
+const SHOTS = process.env.CLAUDE_SHOTS;
+const shot = (page: Page, name: string) => SHOTS && page.waitForTimeout(500).then(() => page.screenshot({ path: `${SHOTS}/${name}.png` }));
+
+const macros = { calories: 480, protein_g: 38, carbs_g: 40, fat_g: 15, fiber_g: 9 };
+const DINNERS = ["Lemon chicken orzo", "Miso salmon bowl", "Turkey chili", "Tofu peanut noodles", "Sheet-pan sausage and peppers", "Shrimp tacos", "Roast chicken and squash"];
+const LUNCHES = ["Chickpea crunch salad", "Leftover orzo", "Salmon rice bowl", "Chili baked potato", "Noodle salad", "Sausage grain bowl", "Shrimp salad"];
+const meals = DINNERS.flatMap((title, i) =>
+  (["breakfast", "lunch", "dinner"] as const).map((period) => ({
+    id: `d${i}-${period}`, date: `2026-12-${21 + i}`, period, title: period === "dinner" ? title : period === "lunch" ? LUNCHES[i] : "Yogurt with berries",
+    servings: 1, minutes: 20, ingredients: ["150 g something"], steps: ["Cook."], macros,
+  })),
+);
+const REPLY = "A cozy week.\n```json\n" + JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", targets: { calories: 1440 }, notes: "Cozy dinners, and lunches that use them up.", meals, groceries: [{ aisle: "Produce", item: "lemons", amount: "3" }] }) + "\n```";
+
+/** A clipboard that works like the phone's: what was copied last, or a refusal. */
+async function open(page: Page, path = `/plan/import?${DS}`) {
+  await pinClock(page);
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__clip = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (t: string) => void (w.__clip = t),
+        readText: async () => {
+          w.__active = navigator.userActivation.isActive;
+          if (w.__clip === null) throw new DOMException("no", "NotAllowedError");
+          return w.__clip;
+        },
+      },
+    });
+  });
+  await page.goto(path);
+}
+const copy = async (page: Page) => {
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
+  await expect(page.getByRole("link", { name: "Open Claude" })).toBeVisible();
+};
+/** Goes to another app; `clip` is what gets copied there. */
+async function away(page: Page, clip?: string | null) {
+  await page.evaluate((clip) => {
+    const see = (v: string) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => v });
+      document.dispatchEvent(new Event("visibilitychange"));
+    };
+    see("hidden");
+    if (clip !== undefined) (window as any).__clip = clip;
+    see("visible");
+  }, clip);
+}
+const card = (page: Page) => page.getByRole("region", { name: "Back from Claude" });
+const sheet = (page: Page) => page.getByRole("dialog", { name: "Next week from Claude" });
+const weeks = () => sandboxQuery("select count(*) from plan_weeks");
+
+test("copy, leave, come back: Paste, then Add to plan, and the week is in", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await expect(page.getByRole("link", { name: "Open Claude" })).toHaveAttribute("href", "https://claude.ai/new");
+  await page.getByRole("link", { name: "Open Claude" }).scrollIntoViewIfNeeded();
+  await shot(page, "1-copied");
+  await expect(card(page), "not before leaving").toHaveCount(0);
+  await away(page, REPLY);
+  await expect(card(page)).toBeVisible();
+  await shot(page, "2-back");
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  expect(await page.evaluate(() => (window as any).__active), "read inside the tap").toBe(true);
+  const add = sheet(page).getByRole("button", { name: "Add to plan" });
+  await expect(add, "in sight without scrolling, however long the week").toBeInViewport({ ratio: 1 });
+  await expect(sheet(page).getByRole("textbox")).toHaveCount(0);
+  await shot(page, "3-pasted");
+  await add.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
+  expect(weeks()).toBe("2");
+});
+
+test("leaving without copying brings up nothing", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
+  await away(page, REPLY);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("if iOS closed Figg meanwhile, Plan offers it too, above the tab bar, and shows the new week once added", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await away(page);
+  await page.goto(`/?${DS}`);
+  await expect(card(page)).toBeVisible();
+  const [c, nav] = [await card(page).boundingBox(), await page.locator("[data-tab-bar] > div > div").boundingBox()];
+  expect(c!.y + c!.height).toBeLessThan(nav!.y);
+  await shot(page, "4-on-plan");
+  await page.evaluate((r) => void ((window as any).__clip = r), REPLY);
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  await sheet(page).getByRole("button", { name: "Add to plan" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page.getByText("Lemon chicken orzo").first()).toBeVisible();
+  await page.goto(`/?view=recipes&${DS}`);
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("coming back too early says to copy the reply, and doesn't open anything", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await away(page);
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  await expect(card(page)).toContainText("Copy Claude's reply first");
+  await expect(sheet(page)).toHaveCount(0);
+  await away(page, REPLY);
+  await expect(card(page)).not.toContainText("first");
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  await expect(sheet(page)).toBeVisible();
+});
+
+test("a refused clipboard, or the wrong thing on it, leaves a box to paste into", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await away(page, null);
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  const box = sheet(page).getByRole("textbox", { name: "Claude's reply" });
+  await expect(box).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await away(page, "see you at 7");
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  await expect(sheet(page)).toContainText("Paste Claude's whole reply");
+  await shot(page, "5-wrong-thing");
+  await box.fill(REPLY);
+  await expect(sheet(page).getByRole("button", { name: "Add to plan" })).toBeInViewport({ ratio: 1 });
+});
+
+test("Not now ends it, until the next copy", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await away(page);
+  await card(page).getByRole("button", { name: "Not now" }).click();
+  await expect(card(page)).toHaveCount(0);
+  await away(page);
+  await expect(card(page)).toHaveCount(0);
+  await copy(page);
+  await away(page);
+  await expect(card(page)).toBeVisible();
+});
+
+test("pasting by hand on the page hides the card, and its Add to plan stays in sight", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await away(page);
+  await page.getByRole("button", { name: "Paste Claude's reply" }).click();
+  await expect(card(page)).toBeHidden();
+  await page.getByRole("textbox", { name: "Claude's reply" }).fill(REPLY);
+  await expect(page.getByRole("button", { name: "Add to plan" })).toBeInViewport({ ratio: 1 });
+  await shot(page, "6-by-hand");
+});
