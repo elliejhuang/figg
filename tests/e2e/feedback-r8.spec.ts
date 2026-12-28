@@ -39,7 +39,7 @@ test("R8-1 'a log of the things you made and the things you skipped': item, then
   await expect(row(page, "Rated lunch").getByRole("img", { name: "4 out of 5 stars" })).toBeVisible();
   await expect(row(page, "Unrated dinner").getByRole("button", { name: /^Rate/ })).toBeVisible();
   // "much subtler": no card behind a row.
-  expect(await bg(row(page, "Rated lunch"))).toBe(CLEAR);
+  for (const t of ["Rated lunch", "Skipped lunch"]) expect(await bg(row(page, t))).toBe(CLEAR);
   const [title, mark] = [await box(row(page, "Rated lunch").getByText("Rated lunch")), await box(row(page, "Rated lunch").getByRole("img"))];
   expect(mark.x, "the sign comes after the item").toBeGreaterThan(title.x);
   await expect(row(page, "Skipped lunch").getByText("Skipped", { exact: true })).toBeVisible();
@@ -363,10 +363,10 @@ test("R8-18 'more like a recipe card': recipes she doesn't like are cards in the
   await page.waitForTimeout(400);
   const card = page.locator("[data-history] li").first();
   await expect(card).toContainText("Chicken, farro and cucumber salad");
-  await expect(card).toContainText("Lunch");
+  await expect(card).not.toContainText("Lunch"); // no meal, date or count on a card since Dec 27 (PR 48); its colour says lunch
   await expect(card.getByRole("img", { name: "1 out of 5 stars" })).toBeVisible();
   const look = await card.evaluate((e) => { const s = getComputedStyle(e.firstElementChild!.closest("li")!.querySelector("[data-card]")!); return { bg: s.backgroundColor, r: parseFloat(s.borderTopLeftRadius), h: e.getBoundingClientRect().height }; });
-  expect(look.bg).toBe("rgb(239, 235, 192)"); // the lunch cards' colour
+  expect(look.bg).toBe("rgb(251, 218, 221)"); // the lunch cards' colour: blush since Dec 26
   expect(look.r).toBeGreaterThanOrEqual(16);
   expect(look.h).toBeGreaterThanOrEqual(72);
   expect(await card.getByText("Chicken, farro and cucumber salad").evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");

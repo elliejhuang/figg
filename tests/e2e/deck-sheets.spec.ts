@@ -5,14 +5,20 @@ test.beforeEach(() => reseed());
 
 const firstCard = (page: Page) => page.locator("article").first();
 
-test("B5: a note written without a star rating is saved", async ({ page }) => {
+test("B5: a note written without a star rating is saved (on the recipe since Dec 27, PR 48)", async ({ page }) => {
   await pinClock(page);
   await page.goto(`/?${DS}`);
+  const id = (await firstCard(page).getAttribute("data-meal-card"))!;
   await firstCard(page).getByRole("button", { name: "Made it" }).press("Enter");
-  await page.getByLabel("Note").fill("Too salty, halve the soy");
-  await page.getByRole("button", { name: "Done" }).click();
+  const sheet = page.getByRole("dialog", { name: "Cooked" });
+  await expect(sheet.getByRole("textbox")).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Any tweaks for next time?" }).click();
+  await page.getByRole("textbox", { name: "Notes" }).fill("Too salty, halve the soy");
+  await page.keyboard.press("Escape"); // closes the recipe only
+  await sheet.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect.poll(() => sandboxQuery("select coalesce(string_agg(note, '|'), '') from plan_meals where note is not null")).toBe("Too salty, halve the soy");
+  await expect.poll(() => sandboxQuery(`select r.notes from plan_meals m join recipes r on r.id = m.recipe_id where m.id = ${id}`)).toBe("Too salty, halve the soy");
+  expect(sandboxQuery(`select status || '|' || coalesce(rating::text, 'none') from plan_meals where id = ${id}`)).toBe("done|none");
 });
 
 test("B6 (guard, not reproduced): tapping two swap options in a row leaves the screen and the server agreeing", async ({ page }) => {

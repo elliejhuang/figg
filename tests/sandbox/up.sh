@@ -2,6 +2,7 @@
 # Start (or reset with --reset) the sandbox database, migrate and seed it.
 set -e
 source "$(dirname "$0")/env.sh"
+mkdir -p "$SANDBOX_DIR" # a fresh checkout has none yet
 cd "$SANDBOX_DIR/.."
 if [ "$1" = "--reset" ] && [ -d "$SANDBOX_DIR/pg" ]; then
   $PG_BIN/pg_ctl -D "$SANDBOX_DIR/pg" stop -m fast >/dev/null 2>&1 || true

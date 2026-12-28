@@ -612,11 +612,11 @@ test("R5-26 'no microphone found, type instead': one lost microphone is retried,
   await expect(page.getByText(/type instead|no microphone/i)).toHaveCount(0);
 });
 
-test("R5-27 when the microphone really is gone it stops and says to tap the orb", async ({ page }) => {
+test("R5-27 when the microphone really is gone it stops and says to tap the fig", async ({ page }) => {
   await voice(page, 99);
   await orb(page).click();
   await expect(page.getByRole("button", { name: /^Start listening/ })).toBeVisible();
-  await expect(page.getByText(/tap the orb/i)).toBeVisible();
+  await expect(page.getByText(/tap the fig/i)).toBeVisible();
   await expect(page.getByText(/\btype\b/i)).toHaveCount(0);
   const n = await starts(page);
   await page.waitForTimeout(3000);

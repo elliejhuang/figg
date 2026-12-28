@@ -10,7 +10,9 @@ import { DS, pinClock, reseed } from "./helpers";
 
 test.beforeEach(() => reseed());
 
-const LEMON = "rgb(239, 235, 192)";
+/** The icon's colours replaced lemon and sky (Ellie, Dec 26, PR 39). */
+const BLUSH = "rgb(251, 218, 221)";
+const SAGE = "rgb(221, 232, 208)";
 
 async function plan(page: Page) {
   await pinClock(page);
@@ -157,7 +159,9 @@ test("R1-5c swipe right is Made it", async ({ page }) => {
 test("R1-6 'change that to like an apple': the Groceries tab icon is an apple", async ({ page }) => {
   await plan(page);
   const tab = page.getByRole("navigation", { name: "Primary" }).getByRole("link", { name: /groceries/i });
-  await expect(tab.locator(".lucide-apple")).toHaveCount(1);
+  // Drawn by hand since Dec 26 (PR 44): FoodIcon "groceries" is the apple.
+  await expect(tab.locator("svg")).toHaveCount(1);
+  await expect(tab.locator('[data-food-icon="groceries"]')).toBeVisible();
 });
 
 /** An item's name: the dot's label, or (before this round) the row's first text. */
@@ -170,7 +174,7 @@ async function groceries(page: Page) {
   await expect(page.getByRole("checkbox").first()).toBeVisible();
 }
 
-test("R1-8a groceries: blue page with a white rounded sheet inset from the sides", async ({ page }) => {
+test("R1-8a groceries: sage page (blue until Dec 26) with a white rounded sheet inset from the sides", async ({ page }) => {
   await groceries(page);
   const sheet = await page.getByRole("checkbox").first().evaluate((el) => {
     // Nearest ancestor with an opaque white background is the sheet.
@@ -193,9 +197,7 @@ test("R1-8a groceries: blue page with a white rounded sheet inset from the sides
   expect(sheet!.left).toBeGreaterThanOrEqual(8);
   expect(sheet!.right).toBeGreaterThanOrEqual(8);
   expect(sheet!.radius).toBeGreaterThanOrEqual(16);
-  // Blue behind it: blue channel clearly above red.
-  const [r, , b] = sheet!.bg.match(/\d+/g)!.map(Number);
-  expect(b - r).toBeGreaterThanOrEqual(20);
+  expect(sheet!.bg).toBe(SAGE);
 });
 
 test("R1-8b groceries: no back arrow, no edit/delete list menu, a Clear button instead", async ({ page }) => {
@@ -269,14 +271,14 @@ test("R1-9a recipes: 'Recipes for [dinner]' with no question mark and no Recipes
   await expect(page.getByRole("heading", { name: "Recipes", exact: true })).toHaveCount(0);
 });
 
-test("R1-9b recipes: the meal dropdown and its menu are yellow with no outline", async ({ page }) => {
+test("R1-9b recipes: the meal dropdown and its menu are blush (yellow until Dec 26) with no outline", async ({ page }) => {
   await recipes(page);
   const trigger = page.getByRole("heading", { level: 1 }).getByRole("button");
   const t = await trigger.evaluate((el) => {
     const s = getComputedStyle(el);
     return { bg: s.backgroundColor, border: s.borderTopWidth, outline: s.outlineStyle, shadow: s.boxShadow };
   });
-  expect(t.bg).toBe(LEMON);
+  expect(t.bg).toBe(BLUSH);
   expect(t.border).toBe("0px");
   await trigger.click();
   const menu = page.getByRole("menu");
@@ -285,7 +287,7 @@ test("R1-9b recipes: the meal dropdown and its menu are yellow with no outline",
     const s = getComputedStyle(el);
     return { bg: s.backgroundColor, border: s.borderTopWidth };
   });
-  expect(m.bg).toBe(LEMON);
+  expect(m.bg).toBe(BLUSH);
   expect(m.border).toBe("0px");
 });
 

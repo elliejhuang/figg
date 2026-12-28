@@ -65,7 +65,7 @@ test("page titles share one style", async ({ page }) => {
 
 test("the How did it go? sheet uses the app's 20px side margin", async ({ page }) => {
   await page.goto(`/deck-preview?cooked=1&${DS}`);
-  const box = (await page.getByRole("textbox", { name: "Note" }).boundingBox())!;
+  const box = (await page.getByRole("button", { name: "Any tweaks for next time?" }).boundingBox())!;
   const sheet = (await page.getByRole("dialog").first().boundingBox())!;
   // 20px inside the sheet's 1px border.
   expect(Math.round(box.x - sheet.x)).toBe(21);
