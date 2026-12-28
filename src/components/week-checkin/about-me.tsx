@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Activity, Bike, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Bean, Bike, ChevronDown, Dumbbell, Flame, Footprints, Leaf, Moon, Mountain, Pencil, Scale, Soup, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
@@ -18,6 +18,10 @@ const GOAL_LOOK: Record<(typeof GOALS)[number], Look> = {
   "Build muscle": { Icon: Dumbbell, color: SAGE },
   "More energy": { Icon: Zap, color: LILAC },
   Maintain: { Icon: Scale, color: BLUSH },
+  "Eat more plants": { Icon: Leaf, color: SAGE },
+  "Sleep better": { Icon: Moon, color: LILAC },
+  "Gut health": { Icon: Bean, color: BLUSH },
+  "Try new foods": { Icon: Soup, color: SAGE },
 };
 const OTHER: Look = { Icon: Pencil, color: LILAC };
 const ACTIVITY_LOOK: Record<(typeof ACTIVITY)[number], Look> = {

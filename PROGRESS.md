@@ -4,7 +4,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Live version:** `main` after PR #52, deployed on Vercel.
 
 ## Now
@@ -77,6 +77,8 @@ Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on 
 Waiting for review (Dec 27): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
 
 Waiting for review (Dec 27): Plan next week is lilac, like the plate that opens it, with each section on a white card (`data-ground` in `globals.css` tints a page). About me follows the iPhone's own grouped lists: dark medium titles on one left edge, what's filled in under them, hairlines between, and "From Apple Health" under the value it's about. The Health heart uses the colours of Apple's own icon. Chosen goals are rounded rectangles, and Last week's cards leave out the meal and minutes. "Recipes for" shows the meal's icon. Words on lilac are fig or ink, since the hint grey is too faint there. Tests: `about-me-sections.spec.ts`.
+
+Waiting for review (Dec 28, Ellie: "a few more goal options that aren't weight loss focused"): Eat more plants, Sleep better, Gut health and Try new foods, on Edit profile and Plan next week. Copy for Claude says what each asks of the meals (`GOAL_MEANS` in `checkin.ts`). When goals are picked and Lose fat isn't one, it also says not to plan a calorie deficit, since last week's targets otherwise carry over; an Other goal in her own words turns that line off. Tests: `goals.test.ts`.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
