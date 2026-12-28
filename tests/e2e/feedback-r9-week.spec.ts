@@ -68,22 +68,23 @@ test("R9-w3 tapping a last-week meal opens it; rating, note and photo are saved 
   expect(sql("select rating || note from plan_meals where plan_key = 'tue-dinner'")).toBe("5Too dry");
 });
 
-test("R9-w4 Recipes I've made: one card per dish, from any week, with its latest rating", async ({ page }) => {
+test("R9-w4 Recipe history: one card per dish, from any week, with its latest rating", async ({ page }) => {
   sql("update plan_meals set status = 'done' where period = 'snack' and plan_key in ('mon-snack', 'tue-snack')");
   sql("update plan_meals set status = 'done', rating = 1 where plan_key = 'mon-lunch'");
   sql("update plan_meals set status = 'done', rating = 5 where plan_key = 'mon-dinner'");
   sql("insert into plan_weeks (week_of, targets, raw) values ('2026-12-21', '{}', '')"); // all of it is an earlier week now
   await week(page);
   await about(page);
-  await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
+  await page.getByRole("button", { name: /^Recipe history/ }).click();
   const list = page.locator("[data-history] li");
   // The three dishes she made, then the three seeded recipes that are only on the wheel.
   await expect(list).toHaveCount(6);
   await expect(list.filter({ hasText: "Cottage cheese and pear" })).toHaveCount(1);
   // Round 16 (Ellie, Dec 27): liked and didn't like are just the stars now, not pages of their own.
-  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "New"]);
+  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "Recipes I’ve made"]);
   const lunch = list.filter({ hasText: "Chicken, farro and cucumber salad" });
-  await lunch.getByRole("button", { name: /^Change rating/ }).click();
+  await lunch.getByRole("button", { name: /^Open/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Change rating/ }).click();
   await page.getByRole("radio", { name: "4 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
@@ -140,9 +141,9 @@ const onWheel = () => sql("select count(*) from list_recipes l join lists on lis
 test("R9-w7 a dish rated 4 or 5 gets a second page to add it to the wheel; it isn't asked again once it's there", async ({ page }) => {
   sql("update plan_meals set status = 'done' where plan_key = 'tue-dinner'");
   await week(page);
-  const edit = page.getByRole("button", { name: /^(Rate|Change rating): Chicken and broccoli/ });
+  const open = page.getByRole("button", { name: "Open Chicken and broccoli" });
   const sheet = page.getByRole("dialog");
-  const rate = async (stars: string) => { await edit.click(); await page.getByRole("radio", { name: stars }).click(); await page.getByRole("button", { name: "Done" }).click(); };
+  const rate = async (stars: string) => { await open.click(); await sheet.getByRole("button", { name: /^(Rate|Change rating):/ }).click(); await page.getByRole("radio", { name: stars }).click(); await page.getByRole("button", { name: "Done" }).click(); };
   await rate("2 stars");
   await expect(sheet).toHaveCount(0);
   expect(onWheel()).toBe("0");

@@ -109,7 +109,7 @@ test("R7-c14 a rated meal she leaves out stays out of the copy: after a reload a
   await expect(made(page)).toHaveCount(0);
   expect(await copied(page)).not.toContain("Badly rated bowl");
   await page.getByRole("button", { name: "About me", exact: true }).click();
-  await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
+  await page.getByRole("button", { name: /^Recipe history/ }).click();
   // Round 9: the panel is her whole history now, so it keeps what she only left out of the copy.
   await expect(page.locator("[data-history]")).toContainText("Badly rated bowl");
   await page.getByRole("button", { name: "Put back" }).click();

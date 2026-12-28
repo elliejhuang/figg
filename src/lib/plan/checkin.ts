@@ -7,7 +7,7 @@ import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod } from "./types";
 
 /** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
-type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; /** First added in the last month. */ isNew?: boolean };
+type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; };
 /** A recipe on the wheel, as the Recipes page has it. */
 export type WheelRecipe = { recipeId: number; title: string; periods: string[]; lastMade: string | null; photoUrl: string | null } & Look;
 export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
@@ -53,10 +53,6 @@ export function recipeList(history: HistoryMeal[], wheel: WheelRecipe[]): { made
   const others = [...twins].filter(([key]) => !had.has(key)).map(([, r]) => r);
   return { made, others: others.sort((a, b) => (b.lastMade ?? "").localeCompare(a.lastMade ?? "") || a.title.localeCompare(b.title)) };
 }
-export const TASTES = ["All", "New"] as const;
-export type Taste = (typeof TASTES)[number];
-export const byTaste = (all: Dish[], taste: Taste) => (taste === "All" ? all : all.filter((d) => d.isNew));
-
 export type RecipeList = { made: Dish[]; others: WheelRecipe[]; /** How many she deleted. */ hidden: number };
 const mealsOf = (history: HistoryMeal[], key: string) => history.filter((h) => dishKey(h.title) === key).map((h) => h.id);
 /**
@@ -136,6 +132,8 @@ export const STORAGE_KEY = "recipe-box:week-checkin@1";
 export const PHOTO_KEY = "recipe-box:profile-photo@1";
 /** The uncropped photo and where its circle sits, so it can be adjusted again later. */
 export const PHOTO_SOURCE_KEY = "recipe-box:profile-photo-source@1";
+/** The plate her photo sits on, if she picked one. */
+export const PLATE_KEY = "recipe-box:profile-plate@1";
 
 // Section ids the page used to store; anything else was a section she added herself.
 const BUILT_IN = ["last", "how", "leftovers", "this", "media"];

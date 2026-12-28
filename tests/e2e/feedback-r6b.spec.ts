@@ -214,13 +214,13 @@ const goalsRow = (page: Page) => page.getByRole("button", { name: /^Goals/ });
 const goals = (page: Page) => page.getByRole("group", { name: "Goals" });
 const openGoals = async (page: Page) => { await about(page).click(); await goalsRow(page).click(); await expect(goals(page)).toBeVisible(); await page.waitForTimeout(450); };
 
-test("R6-30 'About me' is one grey rounded box that drops open, closed by default", async ({ page }) => {
+test("R6-30 'About me' is one rounded box that drops open (white on the purple page since Dec 27), closed by default", async ({ page }) => {
   await week(page);
   const b = page.locator("[data-about]");
   await expect(about(page)).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("Profile", { exact: true })).toHaveCount(0);
   const look = await b.evaluate((e) => { const s = getComputedStyle(e); return { bg: s.backgroundColor, r: parseFloat(s.borderTopLeftRadius) }; });
-  expect(look.bg).toBe("rgb(245, 245, 247)");
+  expect(look.bg).toBe("rgb(255, 255, 255)");
   expect(look.r).toBeGreaterThanOrEqual(16);
   const closed = await box(b);
   expect(closed.height).toBeLessThanOrEqual(84);
@@ -235,7 +235,7 @@ test("R6-30 'About me' is one grey rounded box that drops open, closed by defaul
   for (const l of [goalsRow(page), page.getByRole("button", { name: /^Activity/ }), page.getByRole("spinbutton", { name: "Weight" }), page.getByRole("textbox", { name: "Food I like" }), page.getByRole("textbox", { name: "Food I avoid" })]) {
     await expect(l).toBeVisible();
     const r = await box(l);
-    expect(r.y + r.height, "inside the grey box").toBeLessThanOrEqual(open.y + open.height + 1);
+    expect(r.y + r.height, "inside the box").toBeLessThanOrEqual(open.y + open.height + 1);
   }
 });
 

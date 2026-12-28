@@ -68,8 +68,9 @@ test("the first person signs in to everything they had, and a friend starts with
   await page.evaluate(() => localStorage.setItem("recipe-box:voice-log@1", '["ana"]'));
 
   await page.goto("/profile");
-  await page.getByRole("link", { name: "Account" }).click();
-  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Ana" })).toBeVisible();
+  await page.getByRole("link", { name: "Edit profile" }).click();
+  await expect(page.getByRole("heading", { name: "Edit profile" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete account" })).toHaveCount(0);
   await page.getByLabel("Their email").fill("ben@example.com");
   await page.getByRole("button", { name: "Invite", exact: true }).click();
@@ -116,9 +117,9 @@ test("the photo and About me on the account page are the ones Plan next week use
   sql("update people set code_sent_at = null");
   await page.goto("/account");
   await signIn(page, "ana@example.com");
-  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Edit profile" })).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Recipes I’ve made" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Recipe history/ })).toHaveCount(0);
   await page.getByLabel("Name").fill("Ana Maria");
   await page.getByLabel("Name").press("Enter");
   await expect(page.getByText("Name saved")).toBeVisible();
@@ -130,8 +131,9 @@ test("the photo and About me on the account page are the ones Plan next week use
   await expect(page.getByRole("button", { name: "Lose fat" })).toBeHidden();
   await page.getByLabel("Food I avoid").fill("cilantro");
   // Straight out by a link, before the pause that saves.
-  await page.getByRole("link", { name: "Back to your meals" }).click();
+  await page.getByRole("link", { name: "Back to your profile" }).click();
   await expect(page).toHaveURL(/\/profile$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ana Maria");
 
   await page.goto("/plan/import");
   await page.getByRole("button", { name: "About me" }).click();

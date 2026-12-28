@@ -8,7 +8,7 @@ import { db } from "@/db";
 import { people, photos, recipes, sessions } from "@/db/schema";
 import { createAdminClient, PHOTO_BUCKET, photosEnabled } from "@/lib/supabase";
 import { codeIsRight, emailCode, forgetEmail } from "./codes";
-import { accountsOn, FIRST_PERSON, signedIn } from "./me";
+import { accountsOn, FIRST_PERSON, meOrNull, signedIn } from "./me";
 import { cleanCode, cleanEmail, cleanName, CODE_EVERY_MS, CODE_TRIES, TRIES_RESET_MS } from "./rules";
 import { hashToken, newToken, SESSION_COOKIE, SESSION_DAYS } from "./token";
 
@@ -69,13 +69,15 @@ export async function signIn(rawEmail: string, rawCode: string): Promise<Result 
   return { named: !!person.name };
 }
 
+/** The one thing here that works without accounts too: the profile has a name either way. */
 export async function saveName(raw: string): Promise<Result> {
-  const person = await signedIn();
-  if (!person) return { error: "Sign in first." };
+  const id = await meOrNull();
+  if (id === null) return { error: "Sign in first." };
   const name = cleanName(raw);
   if (!name) return { error: "Type a name." };
-  await db.update(people).set({ name }).where(eq(people.id, person.id));
+  await db.update(people).set({ name }).where(eq(people.id, id));
   revalidatePath("/account");
+  revalidatePath("/profile");
   return {};
 }
 

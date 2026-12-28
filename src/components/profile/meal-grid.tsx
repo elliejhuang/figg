@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Settings2 } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
-import { ProfilePhoto } from "@/components/profile-photo";
+import { ProfileCard } from "@/components/profile-photo";
 import { RecipeImage } from "@/components/recipe-image";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { Stars } from "@/components/week-checkin/made-card";
@@ -44,45 +44,30 @@ function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
  * Ellie, Dec 27: "a history of all the meals you've made. Like even if you've like remade a meal, like showing that again
  * and then just showing that in like a grid on your profile".
  */
-export function MealGrid({ meals, account = false, actions }: { meals: MadeTime[]; account?: boolean; actions: CookedActions }) {
+export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: string; actions: CookedActions }) {
   const router = useRouter();
   const [open, setOpen] = useState<MadeTime | null>(null);
   const [rating, setRating] = useState<MadeTime | null>(null);
   const [count, setCount] = useState(PAGE);
-  const [error, setError] = useState("");
 
   const months: { name: string; meals: MadeTime[] }[] = [];
   for (const m of meals.slice(0, count)) {
-    const name = month(m.date);
-    if (months.at(-1)?.name === name) months.at(-1)!.meals.push(m);
-    else months.push({ name, meals: [m] });
+    const of = month(m.date);
+    if (months.at(-1)?.name === of) months.at(-1)!.meals.push(m);
+    else months.push({ name: of, meals: [m] });
   }
 
   return (
     <div className="mx-auto max-w-md">
-      <div className="flex justify-between">
-        <Link href="/" aria-label="Back to meal plan" className="icon-btn">
-          <ChevronLeft size={20} strokeWidth={1.75} />
-        </Link>
-        {account && (
-          <Link href="/account" aria-label="Account" className="icon-btn">
-            <Settings2 size={20} strokeWidth={1.75} />
-          </Link>
-        )}
-      </div>
-      <header className="mt-4 flex items-center gap-4">
-        <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={setError} />
-        <div className="min-w-0">
-          <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">Your meals</h1>
-          {meals.length > 0 && <p className="text-[15px] leading-5 text-secondary">{meals.length} made</p>}
-        </div>
-      </header>
-      {error && <p role="alert" className="mt-3 text-[13px] leading-5 text-warn">{error}</p>}
+      <Link href="/" aria-label="Back to meal plan" className="icon-btn">
+        <ChevronLeft size={20} strokeWidth={1.75} />
+      </Link>
+      <ProfileCard name={name} made={meals.length} />
 
       {!meals.length && <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary">Nothing here yet. Meals you make show up here.</p>}
-      {months.map(({ name, meals: made }) => (
-        <section key={name} aria-label={name} className="mt-6">
-          <h2 className="mb-2 text-[13px] leading-5 font-medium text-secondary">{name}</h2>
+      {months.map(({ name: of, meals: made }) => (
+        <section key={of} aria-label={of} className="mt-6">
+          <h2 className="mb-2 text-[13px] leading-5 font-medium text-secondary">{of}</h2>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5">
             {made.map((m) => (
               <Tile key={m.mealId} meal={m} onOpen={() => setOpen(m)} />

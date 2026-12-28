@@ -2,7 +2,6 @@
 
 import { clsx } from "clsx";
 import { FigPhoto } from "../fig";
-import { FoodIcon } from "../food-icons";
 import { Plate } from "../plate";
 import { RecipeImage } from "../recipe-image";
 import { plateFor } from "@/lib/plates";
@@ -24,19 +23,15 @@ export function Stars({ rating, small }: { rating: number; small?: boolean }) {
 }
 
 /**
- * What a recipe's card says: its photo on its plate, or the fig until there is one, then the name, its facts and the stars in one
+ * What a recipe's card says: its photo on its plate, or the fig until there is one, then the name, her note and the stars in one
  * column, so every card lines up (Ellie, Dec 27: "the ones that don't have an image, we should put the fill in fig image").
  */
-export function MealBody({ meal, facts = [], rate = true, onRate }: {
+export function MealBody({ meal, rate = true }: {
   meal: Pick<MadeMeal, "title" | "period" | "photoUrl" | "imageUrl" | "recipeId" | "plate" | "crop"> & Partial<Pick<MadeMeal, "note" | "rating">>;
-  facts?: (string | false | null)[];
   /** False for a recipe with no meal to rate. */
   rate?: boolean;
-  /** Makes the stars, or "Rate", a button of their own on a card that opens something else. */
-  onRate?(): void;
 }) {
   const src = meal.photoUrl ?? meal.imageUrl;
-  const stars = meal.rating ? <Stars rating={meal.rating} /> : rate && <span className="text-[13px] leading-5 font-medium text-fig">Rate</span>;
   return (
     <>
       <span aria-hidden className="pointer-events-none relative isolate size-16 shrink-0 overflow-hidden rounded-full">
@@ -44,38 +39,19 @@ export function MealBody({ meal, facts = [], rate = true, onRate }: {
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
-        {facts.length > 0 && <span className="flex items-start gap-1.5 text-[13px] leading-5 text-fig">
-          <FoodIcon name={meal.period} size={20} className="-ml-0.5 shrink-0" />
-          {/* With no room for them all, the line breaks between two facts, never inside one. */}
-          <span>
-            {facts.filter(Boolean).map((f, i, all) => (
-              <span key={i}>
-                {i > 0 && " "}
-                <span className="whitespace-nowrap">{f}{i < all.length - 1 && " ·"}</span>
-              </span>
-            ))}
-          </span>
-        </span>}
         {/* Her own note, since it goes to Claude with the rating. */}
         {meal.note && <span className="line-clamp-2 text-[13px] leading-5 text-fig">“{meal.note}”</span>}
-        {stars && (onRate ? (
-          // Above the button that covers the card. The margins give it a full tap target without making the card taller.
-          <button type="button" aria-label={`${meal.rating ? "Change rating" : "Rate"}: ${meal.title}`} onClick={onRate} className="relative z-10 -mt-2.5 -mb-3 -ml-2 flex h-11 min-w-11 items-center rounded-btn px-2 focus-visible:-outline-offset-4 focus-visible:outline-ink">
-            {stars}
-          </button>
-        ) : (
-          <span className="mt-1 flex">{stars}</span>
-        ))}
+        {meal.rating ? <span className="mt-1 flex"><Stars rating={meal.rating} /></span> : rate && <span className="mt-0.5 block text-[13px] leading-5 font-medium text-fig">Rate</span>}
       </span>
     </>
   );
 }
 
 /**
- * One made meal as a compact card in the front page's colours. Tap it for the recipe, or its stars to change them. Swipe it
+ * One made meal as a compact card in the front page's colours. Tap it for the recipe, which has the rating in it. Swipe it
  * left, like an iOS list row, to leave it out.
  */
-export function MadeCard({ meal, onOpen, onRate, onRemove }: { meal: MadeMeal; onOpen(): void; onRate(): void; onRemove(): void }) {
+export function MadeCard({ meal, onOpen, onRemove }: { meal: MadeMeal; onOpen(): void; onRemove(): void }) {
   return (
     <SwipeCard
       label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`}
@@ -85,7 +61,8 @@ export function MadeCard({ meal, onOpen, onRate, onRemove }: { meal: MadeMeal; o
       className="py-3 pr-5 pl-4"
       onOpen={onOpen}
     >
-      <MealBody meal={meal} onRate={onRate} facts={[PERIOD_LABEL[meal.period], meal.minutes ? `${meal.minutes} min` : null]} />
+      {/* Ellie, Dec 27: not which meal it was or how long it took, "we just need the item". */}
+      <MealBody meal={meal} />
     </SwipeCard>
   );
 }

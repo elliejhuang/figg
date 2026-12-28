@@ -8,6 +8,7 @@ import { Fold } from "./fold";
 import { History } from "./history";
 import { ProfilePhoto } from "../profile-photo";
 import { HealthRow, SyncedRow, UseHealth, useHealth } from "./health-row";
+import { fieldTitle } from "./styles";
 
 const BLUSH = "bg-blush", SAGE = "bg-sage", LILAC = "bg-lilac";
 
@@ -31,14 +32,14 @@ const ACTIVITY_LOOK: Record<(typeof ACTIVITY)[number], Look> = {
  * choice screen from her inspiration folder: full-width rounded choices, 50pt tall and 15pt apart, 23pt from the edges.
  */
 const field = "flex w-full items-center gap-4 rounded-xl py-3.5 text-left text-ink";
-const name = "block text-[15px] leading-5 text-secondary";
+const name = `block ${fieldTitle}`;
 const tile = "flex min-h-14 w-full items-center gap-3.5 rounded-[18px] px-5 text-left text-[16px] leading-6 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ink";
-const value = "block w-full border-0 bg-transparent p-0 text-[17px] leading-7 text-ink placeholder:text-secondary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink rounded-sm";
+const value = "block w-full border-0 bg-transparent p-0 text-[15px] leading-6 text-ink placeholder:text-secondary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink rounded-sm";
 
-/** A chosen goal or activity, on its folded field. */
+/** A chosen goal or activity, on its folded field: a rounded rectangle, like the tile it was picked from (Ellie, Dec 27: "less pill-like"). */
 function Tag({ look: { Icon, color }, children }: { look: Look; children: string }) {
   return (
-    <span data-goal-tag className={clsx("inline-flex min-w-0 items-center gap-1.5 rounded-full py-1.5 pr-3 pl-2.5 text-[14px] leading-5 font-medium", color)}>
+    <span data-goal-tag className={clsx("inline-flex min-w-0 items-center gap-1.5 rounded-btn-sm py-1.5 pr-3 pl-2.5 text-[14px] leading-5 font-medium", color)}>
       <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
       <span className="truncate">{children}</span>
     </span>
@@ -91,7 +92,7 @@ function TagLine({ tags }: { tags: { text: string; look: Look }[] }) {
 
 /** Nothing chosen, said out loud rather than left blank. */
 function None({ children }: { children: string }) {
-  return <span data-none className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[15px] leading-5 whitespace-nowrap text-secondary">{children}</span>;
+  return <span data-none className="text-[15px] leading-6 text-secondary">{children}</span>;
 }
 
 /** A choice on the account page, where every one is in view: smaller than a Tile, so they fit side by side. */
@@ -106,7 +107,7 @@ function Chip({ look: { Icon, color }, on, children, ...rest }: { look: Look; on
 }
 
 /** A field that opens its choices underneath. Folded, what's chosen sits under its name. */
-function PickRow({ id, label, chosen, children, startOpen = false }: { id: string; label: string; chosen: React.ReactNode; children: React.ReactNode; startOpen?: boolean }) {
+function PickRow({ id, label, chosen, count, children, startOpen = false }: { id: string; label: string; chosen?: React.ReactNode; /** How many are inside, beside the arrow. */ count?: number; children: React.ReactNode; startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
   return (
     <div>
@@ -114,9 +115,12 @@ function PickRow({ id, label, chosen, children, startOpen = false }: { id: strin
         {/* The arrow stays level with the name; what's chosen has the whole row under them. */}
         <span className="flex items-center justify-between gap-4">
           <span className={name}>{label}</span>{" "}
-          <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
+          <span className="flex shrink-0 items-center gap-2">
+            {count !== undefined && <span data-count className="text-[15px] leading-5 text-secondary tabular-nums">{count}</span>}
+            <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
+          </span>
         </span>
-        {!open && <span className="mt-2 block">{chosen}</span>}
+        {!open && chosen && <span className="mt-2 block">{chosen}</span>}
       </button>
       <Fold id={id} open={open}>
         <div className="pt-1 pb-5">{children}</div>
@@ -129,7 +133,7 @@ const Dot = ({ on }: { on: boolean }) => <span aria-hidden className={clsx("size
 
 function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look; on: boolean; label: string; about?: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button type="button" {...rest} className={clsx(tile, on ? [color, "font-medium"] : "bg-white hover:bg-white/60")}>
+    <button type="button" {...rest} className={clsx(tile, on ? [color, "font-medium"] : "bg-card hover:bg-pill")}>
       <Icon aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
       <span className={clsx("min-w-0 flex-1", about && "py-3")}>
         <span className="block">{label}</span>
@@ -141,7 +145,7 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
 }
 
 /**
- * Feedback r6: "About me", one grey rounded box that drops open. Tap the photo to change it. Goals, activity, weight and
+ * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Tap the photo to change it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
 export function AboutMe({ state, patch, bare = false, made: recipes }: {
@@ -149,7 +153,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
   patch(p: Partial<CheckinState>): void;
   /** Only the fields, straight on the page for Account, under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
   bare?: boolean;
-  /** "Recipes I've made", which only Plan next week shows. */
+  /** "Recipe history", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
@@ -191,7 +195,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
           {other && !moreGoals && <Chip look={OTHER} on onClick={() => setMoreGoals(true)}>{other}</Chip>}
         </div>
       ) : (
-        !moreGoals && <span className="mt-1 block text-[17px] leading-7 text-secondary">None yet</span>
+        !moreGoals && <span className="mt-1 block text-[15px] leading-6 text-secondary">None yet</span>
       )}
       <Fold id="more-goals" open={moreGoals}>
         <div className="flex flex-wrap gap-2 pt-2">
@@ -231,7 +235,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
             />
           );
         })}
-        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-white")}>
+        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-card")}>
           <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
           <input
             aria-label="Other goal"
@@ -271,7 +275,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
   );
 
   const fields = (
-    <div className={bare ? "divide-y divide-rule *:rounded-none!" : "pb-3"}>
+    <div className={clsx("divide-y divide-rule *:rounded-none!", !bare && "pb-2")}>
       {goalsField}
 
       <HealthRow health={health} />
@@ -307,7 +311,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
                   style={state.weight !== "" ? { width: `${state.weight.length + 0.5}ch` } : undefined}
                   className={clsx(value, "[appearance:textfield] tabular-nums [&::-webkit-inner-spin-button]:appearance-none")}
                 />
-                {state.weight !== "" && <span aria-hidden className="text-[17px] leading-7 text-secondary">lb</span>}
+                {state.weight !== "" && <span aria-hidden className="text-[15px] leading-6 text-secondary">lb</span>}
               </span>
             </span>
           </label>
@@ -322,7 +326,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
           </span>
         </label>
       ))}
-      {recipes && list && <PickRow id="history-panel" label="Recipes I’ve made" chosen={<None>{total ? `${total} ${total === 1 ? "recipe" : "recipes"}` : "None yet"}</None>}>
+      {recipes && list && <PickRow id="history-panel" label="Recipe history" count={total}>
         <History list={list} onEdit={recipes.onEdit} onOpen={recipes.onOpen} onDelete={(title) => patch(deleteRecipe(state, recipes.history, title))} onPutBack={() => patch(putBackRecipes(state, recipes.history))} />
       </PickRow>}
     </div>
@@ -330,8 +334,8 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
 
   if (bare) return <div data-about>{fields}</div>;
   return (
-    <div data-about className="mt-4 rounded-[24px] bg-card px-6">
-      <div className="-ml-2 flex min-h-20 items-center gap-4">
+    <div data-about className="mt-4 rounded-[24px] bg-white px-5">
+      <div className="flex min-h-20 items-center gap-4">
         {/* Only while the box is open: a small hint that the photo can be tapped. */}
         <ProfilePhoto className="size-12" hint={open} onError={setError} />
         <button

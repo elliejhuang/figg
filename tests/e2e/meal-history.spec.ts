@@ -96,9 +96,9 @@ test("the profile shows every time a meal was made, each with its own photo", as
   sql(`insert into photos (recipe_id, storage_path, url, is_cover, plan_meal_id) select recipe_id, 'x', case plan_key when 'again' then '/vercel.svg' else '/next.svg' end, plan_key <> 'again', id from plan_meals where plan_key in ('mon-snack', 'again')`);
   sql("update plan_meals set status = 'skipped' where plan_key = 'mon-lunch'");
   await page.goto(`/?${DS}`);
-  await page.getByRole("link", { name: "Your meals" }).click();
-  await expect(page.getByRole("heading", { name: "Your meals" })).toBeVisible();
-  await expect(page.getByText("3 made")).toBeVisible();
+  await page.getByRole("link", { name: "Your profile" }).click();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await expect(page.getByText("3 meals", { exact: true })).toBeVisible();
   await expect(tiles(page)).toHaveText([/Cottage cheese and pear\s*Dec 16/, /Chicken and broccoli\s*Dec 15/, /Cottage cheese and pear\s*Dec 14/]);
   await expect(tiles(page).nth(0).locator("img")).toHaveAttribute("src", "/vercel.svg");
   await expect(tiles(page).nth(2).locator("img")).toHaveAttribute("src", "/next.svg");
@@ -146,11 +146,11 @@ const recipesMade = async (page: Page) => {
   await page.goto(`/plan/import?${DS}`);
   await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
   await page.getByRole("button", { name: "About me", exact: true }).click();
-  await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
+  await page.getByRole("button", { name: /^Recipe history/ }).click();
   return page.locator("[data-history] [data-card]");
 };
 
-test("Recipes I've made lines up: every picture on a plate, the fig where there's none, and no meal, date or count", async ({ page }) => {
+test("Recipe history lines up: every picture on a plate, the fig where there's none, and no meal, date or count", async ({ page }) => {
   made("mon-snack", ", rating = 4");
   made("tue-dinner");
   made("mon-lunch", ", rating = 5");
@@ -167,17 +167,16 @@ test("Recipes I've made lines up: every picture on a plate, the fig where there'
   await expect(cards.filter({ hasText: /Snack|Lunch|Dinner|Dec \d|times/ })).toHaveCount(0);
 });
 
-test("Recipes I've made has the whole wheel after what was made, each dish once, and New has only what's new and made", async ({ page }) => {
+test("Recipe history has the whole wheel after what was made, each dish once, and Recipes I've made has only those", async ({ page }) => {
   made("mon-snack", ", rating = 4");
   made("mon-lunch", ", rating = 5");
-  // An old recipe, made lately; and a dish that is on the wheel under another copy.
-  sql("update recipes set created_at = now() - interval '60 days' where title = 'Cottage cheese and pear'");
+  // A dish that is on the wheel under another copy.
   sql("update recipes set title = 'Chicken, Farro & Cucumber Salad' where title = 'Spicy peanut noodles'");
   const cards = await recipesMade(page);
   await expect(cards).toHaveText([/^Cottage cheese and pear/, /^Chicken, farro and cucumber salad/, /^Banana oat pancakes/, /^Lemon herb roast chicken/]);
   await expect(cards.nth(3)).not.toContainText("Rate");
-  await page.getByRole("button", { name: "New", exact: true }).click();
-  await expect(cards).toHaveText([/^Chicken, farro/]);
+  await page.getByRole("button", { name: "Recipes I’ve made", exact: true }).click();
+  await expect(cards).toHaveText([/^Cottage cheese and pear/, /^Chicken, farro/]);
   await page.getByRole("button", { name: "All", exact: true }).click();
   // One with no meal to rate opens as a recipe, and a change made there shows in the list.
   await cards.nth(2).getByRole("button").click();
@@ -201,7 +200,7 @@ const swipe = async (page: Page, card: Locator, dx: number) => {
   await page.waitForTimeout(350);
 };
 
-test("Recipes I've made: swipe left edits the rating; swipe right deletes, which Claude no longer hears but the wheel keeps", async ({ page }) => {
+test("Recipe history: swipe left edits the rating; swipe right deletes, which Claude no longer hears but the wheel keeps", async ({ page }) => {
   made("mon-snack", ", rating = 1");
   made("mon-lunch", ", rating = 5");
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void ((window as unknown as { copied: string }).copied = String(t)) } }));
@@ -270,7 +269,7 @@ test("a new recipe's photo sits on a plate before it's saved, and stays on that 
   await expect.poll(() => page.locator("svg").evaluateAll((all, saved) => all.some((s) => s.innerHTML === saved), rim)).toBe(true);
 });
 
-test("last week and Recipes I've made: a tap opens the recipe, the stars change the rating, and a swipe's end does neither", async ({ page }) => {
+test("last week and Recipe history: a tap opens the recipe, and the rating is in it", async ({ page }) => {
   made("mon-snack", ", rating = 4");
   await page.goto(`/plan/import?${DS}`);
   const card = page.getByRole("article", { name: /Cottage cheese and pear/ });
@@ -280,22 +279,11 @@ test("last week and Recipes I've made: a tap opens the recipe, the stars change 
   await page.keyboard.press("Escape");
   await expect(recipe).toHaveCount(0);
 
-  const stars = card.getByRole("button", { name: "Change rating: Cottage cheese and pear" });
-  const b = (await stars.boundingBox())!;
-  expect(b.height).toBeGreaterThanOrEqual(44);
-  await stars.click();
+  await card.getByRole("button", { name: "Open Cottage cheese and pear" }).click();
+  await recipe.getByRole("button", { name: /^Change rating/ }).click();
   await page.getByRole("radio", { name: "2 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(card.getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
-
-  // Slid open from the stars, then tapped there again: it only slides back.
-  await page.mouse.move(b.x + 40, b.y + 20);
-  await page.mouse.down();
-  await page.mouse.move(b.x - 90, b.y + 20, { steps: 8 });
-  await page.mouse.up();
-  await page.waitForTimeout(350);
-  await expect(card.getByRole("button", { name: "Remove" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.reload();
   const cards = await recipesMade(page);
