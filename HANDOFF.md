@@ -12,7 +12,7 @@ For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) h
 
 ## Next
 1. Set up sign-in emails, then switch accounts on. Ellie paused this on Dec 27, so wait for a go-ahead. The steps are in PROGRESS.md, and each needs Ellie's yes.
-2. Friends and profiles, with sharing a recipe. Then the feed, then hearts and comments.
+2. Friends and profiles, with sharing a recipe and private photo storage. About me and the profile photo live only on the phone today, so they don't follow someone to a new one. Then the feed, then hearts and comments.
 3. Update the older tests listed below.
 
 ## Waiting on Ellie
@@ -21,7 +21,7 @@ For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) h
 - PR #11, a Claude connector that saves and reads the week plan: open and never reviewed.
 
 ## Not tested
-- A real sign-in email. The tests use a fixed code.
+- A real sign-in email (the tests use a fixed code), accounts in the iPhone app, and saving in the live app since `0015` ran.
 - On a real iPhone: the animations, the new Plan buttons, and adding a photo while rating. The app was installed on Dec 27; with a free Apple ID it needs `ios/install.sh` again every 7 days. Changes outside `ios/` reach it without a reinstall.
 
 ## Older tests that need updating
