@@ -1,3 +1,4 @@
+/* eslint-disable */
 import fs from 'node:fs'; import {spawn} from 'node:child_process'; import {createRequire} from 'node:module'
 const {createCanvas,loadImage}=createRequire('/opt/node-tools/node_modules/')('/opt/node-tools/node_modules/@napi-rs/canvas')
 const W=1440,H=1800,FPS=60,SW=1206,SH=2622,TOTAL=20.9
