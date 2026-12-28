@@ -96,9 +96,9 @@ test("the profile shows every time a meal was made, each with its own photo", as
   sql(`insert into photos (recipe_id, storage_path, url, is_cover, plan_meal_id) select recipe_id, 'x', case plan_key when 'again' then '/vercel.svg' else '/next.svg' end, plan_key <> 'again', id from plan_meals where plan_key in ('mon-snack', 'again')`);
   sql("update plan_meals set status = 'skipped' where plan_key = 'mon-lunch'");
   await page.goto(`/?${DS}`);
-  await page.getByRole("link", { name: "Your meals" }).click();
-  await expect(page.getByRole("heading", { name: "Your meals" })).toBeVisible();
-  await expect(page.getByText("3 made")).toBeVisible();
+  await page.getByRole("link", { name: "Your profile" }).click();
+  await expect(page.getByRole("heading", { name: "Your profile" })).toBeVisible();
+  await expect(page.getByText("3 meals", { exact: true })).toBeVisible();
   await expect(tiles(page)).toHaveText([/Cottage cheese and pear\s*Dec 16/, /Chicken and broccoli\s*Dec 15/, /Cottage cheese and pear\s*Dec 14/]);
   await expect(tiles(page).nth(0).locator("img")).toHaveAttribute("src", "/vercel.svg");
   await expect(tiles(page).nth(2).locator("img")).toHaveAttribute("src", "/next.svg");

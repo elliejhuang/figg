@@ -77,7 +77,7 @@ export function ProfilePhoto({ className, hint, onError }: { className: string; 
         onClick={() => (photo ? setAdjusting(savedSource(photo)) : input.current?.click())}
         className={clsx("relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink", className)}
       >
-        <span data-profile-photo className="flex size-full items-center justify-center overflow-hidden rounded-full bg-white text-secondary">
+        <span data-profile-photo className="flex size-full items-center justify-center overflow-hidden rounded-full bg-lilac text-fig">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
             <img src={photo} alt="" className="size-full object-cover" />
@@ -104,17 +104,40 @@ const readSaved = () => {
   }
 };
 
-/** The way to her profile: her photo, or a plain person until she adds one. */
-export function ProfileLink() {
+const face = "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-fig/25 bg-lilac text-fig";
+
+/** Her photo to look at, or a plain person until she adds one. */
+function Face({ icon }: { icon: number }) {
   const photo = useSyncExternalStore(none, readSaved, () => "");
+  return photo ? (
+    // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
+    <img src={photo} alt="" className="size-full object-cover" />
+  ) : (
+    <User aria-hidden size={icon} strokeWidth={1.75} />
+  );
+}
+
+/** The way to her profile. */
+export function ProfileLink() {
   return (
-    <Link href="/profile" aria-label="Your meals" className="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-fig/25 bg-lilac text-fig focus-visible:outline-ink">
-      {photo ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
-        <img src={photo} alt="" className="size-full object-cover" />
-      ) : (
-        <User aria-hidden size={20} strokeWidth={1.75} />
-      )}
+    <Link href="/profile" aria-label="Your profile" className={clsx(face, "size-11 focus-visible:outline-ink")}>
+      <Face icon={20} />
     </Link>
+  );
+}
+
+/** The top of her profile: who she is and how much she has made. Editing any of it is on its own page. */
+export function ProfileCard({ name, made }: { name: string; made: number }) {
+  return (
+    <header data-profile-card className="mt-4 rounded-[24px] bg-card p-5">
+      <div className="flex items-center gap-4">
+        <span className={clsx(face, "size-[72px]")}><Face icon={28} /></span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em] [overflow-wrap:anywhere]">{name || "Your profile"}</h1>
+          {made > 0 && <p className="text-[15px] leading-5 text-secondary tabular-nums">{made} {made === 1 ? "meal" : "meals"}</p>}
+        </div>
+      </div>
+      <Link href="/account" className="btn mt-5 w-full">Edit profile</Link>
+    </header>
   );
 }
