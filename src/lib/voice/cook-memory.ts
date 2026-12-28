@@ -30,12 +30,12 @@ export function saveCook(mealId: number, m: Omit<CookMemory, "at">) {
 
 export type FinishedTimer = { mealId: number; title: string };
 
-/** A timer that ran out in the last half hour and hasn't been dismissed. */
-export function finishedTimer(): FinishedTimer | null {
+/** A timer that ran out in the last half hour and hasn't been dismissed, leaving out one meal if it shows its own. */
+export function finishedTimer(except?: number): FinishedTimer | null {
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const id = localStorage.key(i)?.match(/^recipe-box:cook@1:(\d+)$/)?.[1];
-      if (id === undefined) continue;
+      if (id === undefined || Number(id) === except) continue;
       const m = loadCook(Number(id));
       if (m?.timerEnd && stillRings(m.timerEnd)) return { mealId: Number(id), title: m.title ?? "" };
     }
@@ -48,6 +48,12 @@ export function finishedTimer(): FinishedTimer | null {
 export function endTimer(mealId: number) {
   const m = loadCook(mealId);
   if (m) saveCook(mealId, { ...m, timerEnd: null });
+}
+
+/** The meal has been made: a timer that has gone off has done its job. One still running may be for something else in the oven. */
+export function clearFinishedTimer(mealId: number) {
+  const end = loadCook(mealId)?.timerEnd;
+  if (end && Date.now() >= end) endTimer(mealId);
 }
 
 export function forgetCook(mealId: number) {

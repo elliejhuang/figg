@@ -21,9 +21,9 @@ import { flyPhoto, landPhoto } from "@/lib/motion/photo-flight";
 import { createFlick } from "@/lib/flick";
 import { plateFor } from "@/lib/plates";
 import { parseIngredientLine } from "@/lib/parse-ingredient";
-import { afterTap, choiceSlots, nextPick } from "@/lib/slots";
+import { afterTap, choiceSlots, nextPick, type Choice } from "@/lib/slots";
 import type { Ingredient } from "@/db/schema";
-import { TOAST_MS } from "@/lib/toast";
+import { TOAST_MS, TRY_AGAIN_MS } from "@/lib/toast";
 import { useFocusTrap } from "./deck/use-focus-trap";
 import { Stars } from "./week-checkin/made-card";
 
@@ -37,6 +37,18 @@ const ENTER_MS = 420;
 /** What the sheet can show before the rest arrives. The wheel knows all of it; Plan's log only the first three. */
 export type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
   Partial<Pick<RecipeWithCover, "coverPhotoUrl" | "mealPeriods" | "photoFocusX" | "photoFocusY" | "photoZoom" | "plate">>;
+
+/** Something taken off the recipe, with what it takes to put it back. */
+type Removed = { step: { index: number; text: string } } | { row: Ingredient; /** What was chosen among its swaps, before this and anything removed with it, earliest first. */ was: Choice[]; gone: Promise<boolean> };
+/** `again`: these are what Undo couldn't put back, so the button tries them once more. */
+type SheetToast = { text: string; removed?: Removed[]; again?: boolean };
+
+const labelOf = (r: Removed) => ("step" in r ? "a step" : (r.row.name ?? r.row.raw));
+const removedText = (removed: Removed[]) => {
+  if (removed.length === 1) return `Removed ${labelOf(removed[0])}`;
+  const steps = removed.filter((r) => "step" in r).length;
+  return `Removed ${removed.length} ${steps === 0 ? "ingredients" : steps === removed.length ? "steps" : "things"}`;
+};
 
 /**
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
@@ -62,7 +74,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
   const [dragY, setDragY] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [tab, setTab] = useState<DetailTab>(tweaking ? "steps" : "ingredients");
-  const [toast, setToast] = useState<{ text: string; undo?: () => void; step?: { index: number; text: string } } | null>(null);
+  const [toast, setToast] = useState<SheetToast | null>(null);
   // Shown at once and saved behind. The loaded recipe keeps its saved count, which a fixed calorie total is split by.
   const [count, setCount] = useState<number | null>(null);
   const [editing, setEditing] = useState<"photo" | "meals" | "calories" | "delete" | null>(null);
@@ -144,10 +156,12 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast((c) => (c === toast ? null : c)), TOAST_MS);
+    const t = setTimeout(() => setToast((c) => (c === toast ? null : c)), toast.again ? TRY_AGAIN_MS : TOAST_MS);
     return () => clearTimeout(t);
   }, [toast]);
 
+  /** Saves of the steps still on their way: what the last one that worked saved, and who to tell if the rest don't. */
+  const stepSaves = useRef({ last: 0, waiting: 0, saved: null as string | null, lost: [] as (() => void)[] });
   const reload = async () => {
     const d = await loadRecipeForSheet(id);
     if (d) setData(d);
@@ -155,9 +169,21 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
   const patch = (change: (r: Loaded2["recipe"]) => Partial<Loaded2["recipe"]>) =>
     setData((d) => (d && d !== "missing" ? { ...d, recipe: { ...d.recipe, ...change(d.recipe) } } : d));
   const rowsNow = (change: (rows: Ingredient[]) => Ingredient[]) => patch((r) => ({ ingredients: change(r.ingredients) }));
+  /** Everything removed while the message is up shares its one Undo. */
+  const showRemoved = (one: Removed) =>
+    setToast((t) => {
+      const removed = [...(t?.removed ?? []), one];
+      return { text: removedText(removed), removed };
+    });
+  /** Says a change wasn't saved. What was removed before it keeps its Undo; `one` is the removal that failed, if it was one. */
+  const notSaved = (one?: Removed) =>
+    setToast((t) => {
+      const removed = (t?.removed ?? []).filter((r) => r !== one);
+      return removed.length ? { text: `Didn’t save. ${removedText(removed)}`, removed } : { text: "Couldn’t save that. Try again." };
+    });
   const failed = (undo?: () => void) => () => {
     undo?.();
-    setToast({ text: "Couldn’t save that. Try again." });
+    notSaved();
   };
 
   /** One choice replaces the other: shown at once, saved behind the scenes, put back if that fails. */
@@ -194,30 +220,41 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
       const pick = (rows: Ingredient[], selected: boolean) => rows.map((r) => (r.id === next?.id ? { ...r, selected } : r));
       rowsNow((rows) => pick(rows.filter((r) => r.id !== row.id), true));
       const back = () => rowsNow((rows) => inPlace([...pick(rows, false), row]));
-      const gone = removeIngredient(row.id, id).then(() => true, () => (failed(back)(), false));
-      setToast({
-        text: `Removed ${row.name ?? row.raw}`,
-        undo: () => {
-          setToast(null);
-          // It comes back as a new row; the old one is gone for good.
-          void gone.then(async (ok) => {
-            if (!ok) return;
-            const r = await restoreIngredient(id, row);
-            // With both chosen, this turns the stand-in off again.
-            if (next) await chooseOption(next.id, id);
-            rowsNow((rows) => inPlace([...pick(rows, false), r]));
-          }).catch(failed());
-        },
-      });
+      const one: Removed = {
+        row,
+        was: choiceSlots(loaded?.recipe.ingredients ?? []).flatMap((s) => (s.options.some((o) => o.id === row.id) ? [s.options.map(({ id, selected }) => ({ id, selected }))] : [])),
+        gone: removeIngredient(row.id, id).then(() => true, () => {
+          back();
+          notSaved(one);
+          return false;
+        }),
+      };
+      showRemoved(one);
     },
   };
 
-  const saveSteps = (change: (steps: string[]) => string[]) => {
+  const saveSteps = (change: (steps: string[]) => string[], onPutBack: () => void = notSaved) => {
     const before = full?.method ?? null;
     const method = change(linesOf(before)).join("\n");
     patch(() => ({ method }));
-    // Put back only if nothing has been changed since.
-    updateRecipeField(id, "method", method).catch(failed(() => patch((r) => ({ method: r.method === method ? before : r.method }))));
+    const saves = stepSaves.current;
+    if (!saves.waiting++) saves.saved = before;
+    const mine = ++saves.last;
+    updateRecipeField(id, "method", method)
+      .then(
+        () => {
+          saves.saved = method;
+          saves.lost = [];
+        },
+        () => {
+          saves.lost.push(onPutBack);
+          // Changed again since: that save carries this change too. If it fails as well, both are told.
+          if (saves.last !== mine) return;
+          patch(() => ({ method: saves.saved }));
+          saves.lost.splice(0).forEach((tell) => tell());
+        },
+      )
+      .finally(() => void saves.waiting--);
   };
   const stepEdits: StepEdits = {
     change: (index, text) => saveSteps((s) => s.map((x, i) => (i === index ? text : x))),
@@ -229,18 +266,44 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
     },
     remove: (index) => {
       const text = linesOf(full?.method ?? null)[index];
-      saveSteps((s) => s.filter((_, i) => i !== index));
-      setToast({ text: "Removed a step", step: { index, text } });
+      const one: Removed = { step: { index, text } };
+      saveSteps((s) => s.filter((_, i) => i !== index), () => notSaved(one));
+      showRemoved(one);
     },
   };
-  // Feedback r8b: Undo puts back that one step, not the whole method, so what was rewritten since stays.
-  const step = toast?.step;
-  const undoToast = step
-    ? () => {
-        setToast(null);
-        saveSteps((s) => s.toSpliced(step.index, 0, step.text));
+  // Last one out, first one back, so every place still means what it did when the thing was removed.
+  // Feedback r8b: only what was removed comes back, not the whole method, so what was rewritten since stays.
+  const undoRemoved = () => {
+    const taken = toast?.removed;
+    if (!taken) return;
+    const last = taken.toReversed();
+    setToast(null);
+    const steps = last.flatMap((r) => ("step" in r ? [r.step] : []));
+    const stillOut = (out: Removed[]) =>
+      setToast((t) => {
+        const removed = [...out, ...(t?.removed ?? [])];
+        // Something else was removed meanwhile: it keeps its Undo, which now covers these too.
+        if (t?.removed && !t.again) return { text: `Didn’t save. ${removedText(removed)}`, removed };
+        return { text: removed.length === 1 ? `Couldn’t put back ${labelOf(removed[0])}` : `Couldn’t put back ${removed.length}`, removed, again: true };
+      });
+    if (steps.length) saveSteps((s) => steps.reduce((all, { index, text }) => all.toSpliced(index, 0, text), s), () => stillOut(taken.filter((r) => "step" in r)));
+    void (async () => {
+      const out: Removed[] = [];
+      for (const r of last) {
+        if ("step" in r || !(await r.gone)) continue;
+        // One that won't come back doesn't keep the others out, and can be tried again.
+        const was = taken.flatMap((x) => ("row" in x && x.was.some((c) => c.some((o) => o.id === r.row.id)) ? x.was : []));
+        const back = await restoreIngredient(id, r.row, was).catch(() => null);
+        if (!back) {
+          out.unshift({ ...r, was });
+          continue;
+        }
+        const chosen = new Map(back.chosen.map((o) => [o.id, o.selected]));
+        rowsNow((rows) => inPlace([...rows.filter((x) => x.id !== back.row.id), back.row].map((x) => ({ ...x, selected: chosen.get(x.id) ?? x.selected }))));
       }
-    : toast?.undo;
+      if (out.length) stillOut(out);
+    })();
+  };
 
   const changeMeals = (next: string[]) => {
     patch(() => ({ mealPeriods: next }));
@@ -461,10 +524,10 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-center px-5">
           {toast && (
             <div className="wheel-fade pointer-events-auto flex min-h-[52px] max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white">
-              <span className={clsx("truncate text-[15px] leading-5", !undoToast && "pr-4")}>{toast.text}</span>
-              {undoToast && (
-                <button type="button" onClick={undoToast} className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white">
-                  Undo
+              <span className={clsx("truncate text-[15px] leading-5", !toast.removed && "pr-4")}>{toast.text}</span>
+              {toast.removed && (
+                <button type="button" onClick={undoRemoved} className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white">
+                  {toast.again ? "Try again" : "Undo"}
                 </button>
               )}
             </div>

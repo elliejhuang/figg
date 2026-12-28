@@ -80,9 +80,13 @@ Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cookin
 
 Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
 
-Waiting for review (Dec 28, Ellie: "make the paste into Claude flow easier, can u detect when u copy the Claude prompt and then leave the app?"): after Copy for Claude there's an Open Claude button, and coming back brings up a small "Got Claude's reply?" card. Paste opens the week in a sheet with Add to plan always in sight. The card is on Plan too, in case iOS closed Figg meanwhile. Code: `claude-return.tsx` (on every page, so it only watches), `claude-return-card.tsx` (loaded when it's needed; loading it everywhere slowed the first tap on Plan), `lib/plan/claude-trip.ts`. Tests: `claude-return.spec.ts` (not locked). Not tried on an iPhone: the paste, and whether Open Claude opens the Claude app. PR #57 includes PRs #55 and #56, tested together on Dec 28, so merging it brings in all three.
+Waiting for review (Dec 28, Ellie: "make the paste into Claude flow easier", then "a paste box should open underneath" and "a purple bottom sheet that says like paste here"): Copy for Claude opens the paste box under itself, with an Open Claude button. Coming back brings up a purple sheet with one big Paste here button, on Plan too, in case iOS closed Figg meanwhile. A good reply opens the week with Add to plan always in sight; if the clipboard can't be read, the sheet has a box to paste into. Closing the sheet puts it away until she leaves again, and it stops after 3 hours. Loading the page again doesn't count as leaving. Code: `claude-return.tsx` (on every page, so it only watches), `claude-return-sheet.tsx` (loaded when it's needed; loading it everywhere slowed the first tap on Plan), `lib/plan/claude-trip.ts`. Tests: `claude-return.spec.ts` (not locked). Not tried on an iPhone: the paste, and whether Open Claude opens the Claude app.
 
-Waiting for review (Dec 27): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
+PR #57 is the one to merge (Ellie, Dec 28: "Put all of these PRs into one PR at the end", then "Put those in too"): it holds PRs #55, #59, #60 and #61.
+
+Live (PR #54): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
+
+Waiting for review (Dec 28): "cancel the timer" stops one that has gone off, here or for another meal; marking the meal made from Plan clears its alert but leaves a running one; another meal's alert shows under the recipe's name while cooking (`cook-timer.tsx`); an open cooking screen lets go after half an hour too. Tests: `timer-leftovers.spec.ts`. Things removed while the message is up share one Undo, on a recipe, groceries and skipped meals; swaps on Plan still undo one at a time. Tests: `undo-all.spec.ts`. A failed save costs nothing else its Undo, and what won't come back can be tried again. Rows go back under their old number (`lib/issued-id.ts`), so putting one back twice can't make two. With a timer running here and another meal's alert up, "cancel the timer" stops the alert. Known gaps: closing a recipe while Undo is working hides a failure, and Undo also puts back which swap was chosen, over one picked in the seconds after the removal. The "bug 6" timer test can fail now and then: it writes the timer before the page has started, and in development React's second start-up run saves over it (it does on `main` too). Tests: `undo-failures.spec.ts`.
 
 Waiting for review (Dec 27): Plan next week is lilac, like the plate that opens it, with each section on a white card (`data-ground` in `globals.css` tints a page). About me follows the iPhone's own grouped lists: dark medium titles on one left edge, what's filled in under them, hairlines between, and "From Apple Health" under the value it's about. The Health heart uses the colours of Apple's own icon. Chosen goals are rounded rectangles, and Last week's cards leave out the meal and minutes. "Recipes for" shows the meal's icon. Words on lilac are fig or ink, since the hint grey is too faint there. Tests: `about-me-sections.spec.ts`.
 
@@ -100,9 +104,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 
 ### Known small issues
 
-- Undo only covers the last thing removed.
 - An ingredient choice's name can only be changed in the full editor.
-- "1 14-oz can" is read as amount "1 14".
 - Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
@@ -125,7 +127,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 **Product**
 - Claude writes the week and the app is where you act on it. It is a planner, not a calorie tracker: no daily totals, no rings, just numbers.
 - Copy for Claude puts the words first, then each photo as its own clipboard item, so the app pasted into needn't pick one. Browsers that can't do that get the words alone. "Copy only the words" shows after a copy with photos.
-- Figg can't paste Claude's reply by itself: iOS lets a page read the clipboard only during a tap, then asks with its own Paste bubble. So it's Paste, iOS's Paste, Add to plan. The message isn't put in the link to Claude, because it holds personal details and can't carry photos. Not now, or a day passing, ends the wait.
+- Figg can't paste Claude's reply by itself: iOS lets a page read the clipboard only during a tap, then asks with its own Paste bubble. So it's Paste here, iOS's Paste, Add to plan. The message isn't put in the link to Claude, because it holds personal details and can't carry photos. Adding the week, or 3 hours passing, ends the wait.
 - Plan next week is one editable page with a single Copy for Claude. Low ratings fill "Recipes I don't like" and go to Claude.
 - Lunch and dinner are separate labels over one shared set of recipes.
 
