@@ -99,7 +99,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 1. Pick up from [HANDOFF.md](HANDOFF.md): what is waiting on Ellie. The iPhone app was built on the Mac and installed on Dec 27.
 2. Cook a meal with voice on a real iPhone, Silent mode off. Speech has never been tested on a phone.
 3. Use it for one full week: plan, cook, rate, Copy for Claude, import the next plan.
-4. Decide on the Claude connector (read the week, save a plan), on `claude-connector`; it replaces PR #11, which was built on an older app. Up to date with `main` on Dec 28. It stays off until a key is set (README, "Connecting Claude"), and hasn't been tried from Claude itself. With `ACCOUNTS=on` it refuses everyone: one key can't say whose week it is, so it needs a key per person first.
+4. Decide whether to turn on the Claude connector (read the week, save a plan), in PR #57; it replaces PR #11, which was built on an older app. Up to date with `main` on Dec 28. It stays off until a key is set (README, "Connecting Claude"), and hasn't been tried from Claude itself. With `ACCOUNTS=on` it refuses everyone: one key can't say whose week it is, so it needs a key per person first.
 5. Decide whether Plan next week should sync between Safari and the iPhone app. Today it's saved on each device.
 
 ### Known small issues

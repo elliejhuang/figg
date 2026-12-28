@@ -340,9 +340,9 @@ test("R8-16 About me is roomy like the reference: label above value, 72px a fiel
   await page.getByRole("button", { name: /^Goals/ }).click();
   await page.waitForTimeout(400);
   const tiles = await Promise.all((await page.getByRole("group", { name: "Goals" }).getByRole("button").all()).map(box));
-  expect(tiles).toHaveLength(4);
+  expect(tiles, "four more goals since Dec 28").toHaveLength(8);
   for (const t of tiles) { expect(t.height).toBeGreaterThanOrEqual(52); expect(t.width).toBeGreaterThanOrEqual(a.width - 56); }
-  for (let i = 1; i < 4; i++) expect(tiles[i].y - tiles[i - 1].y - tiles[i - 1].height).toBeGreaterThanOrEqual(12);
+  for (let i = 1; i < tiles.length; i++) expect(tiles[i].y - tiles[i - 1].y - tiles[i - 1].height).toBeGreaterThanOrEqual(12);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
