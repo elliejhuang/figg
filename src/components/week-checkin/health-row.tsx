@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Heart } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { clsx } from "clsx";
 import type { CheckinState } from "@/lib/plan/checkin";
 import { HEALTH_KEY, NO_LINK, applyHealth, healthReader, isSynced, reviveLink, type HealthLink, type Synced } from "@/lib/plan/health";
 import { Fold } from "./fold";
+import { fieldTitle } from "./styles";
 
 const PROBLEM: Record<string, string> = {
   empty: "Nothing found. In the Health app, tap your picture, then Apps, and allow Figg.",
@@ -99,8 +100,8 @@ export function HealthRow({ health: { shown, on, status, toggle } }: { health: R
       className="flex w-full items-center gap-4 rounded-xl py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink"
     >
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-[15px] leading-5 text-secondary"><HealthHeart />Apple Health</span>
-        <span id="health-status" role="status" className={clsx("block text-[15px] leading-6", status && "mt-1")}>{status}</span>
+        <span className={clsx(fieldTitle, "flex items-center gap-1.5")}>Apple Health<HealthHeart /></span>
+        <span id="health-status" role="status" className="mt-0.5 block text-[13px] leading-5 text-secondary">{status || "Fills in your activity and weight"}</span>
       </span>
       <span aria-hidden className={clsx("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 motion-reduce:transition-none", on ? "bg-fig" : "bg-ink/15")}>
         <span className={clsx("size-6 rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none", on && "translate-x-5")} />
@@ -109,7 +110,20 @@ export function HealthRow({ health: { shown, on, status, toggle } }: { health: R
   );
 }
 
-const HealthHeart = () => <Heart aria-hidden size={14} strokeWidth={0} className="shrink-0 fill-[#ff2d55]" />;
+/** The Health app's own heart: these colours are read off its icon, red at the top and pink at the point. */
+function HealthHeart() {
+  const id = useId();
+  return (
+    <svg aria-hidden data-health-heart width={14} height={14} viewBox="0 0 24 24" className="shrink-0">
+      <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stopColor="#ff314d" />
+        <stop offset="0.45" stopColor="#ff4470" />
+        <stop offset="1" stopColor="#ff75b2" />
+      </linearGradient>
+      <path fill={`url(#${id})`} d="M12 21.6C5.400 17.200 1.500 13.100 1.500 8.400 1.500 5 4.100 2.600 7.200 2.600c2 0 3.800 1 4.800 2.700 1-1.700 2.800-2.700 4.800-2.700 3.100 0 5.700 2.400 5.700 5.800 0 4.700-3.900 8.800-10.500 13.200Z" />
+    </svg>
+  );
+}
 
 /** A value Health keeps up to date (Ellie, Dec 27: "an extra step so it shows that that's kind of locked"). Tap it, then choose to fill it in yourself. */
 export function SyncedRow({ id, label, onOwn, children }: { id: string; label: string; onOwn(): void; children: React.ReactNode }) {
@@ -118,13 +132,12 @@ export function SyncedRow({ id, label, onOwn, children }: { id: string; label: s
     <div data-synced={id}>
       <button type="button" aria-expanded={open} aria-controls={`${id}-synced`} onClick={() => setOpen((o) => !o)} className="block w-full rounded-xl py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
         <span className="flex items-center justify-between gap-4">
-          <span className="text-[15px] leading-5 text-secondary">{label}</span>{" "}
-          <span className="inline-flex shrink-0 items-center gap-1.5 text-[13px] leading-5 text-secondary">
-            <HealthHeart />
-            From Apple Health
-          </span>
+          <span className={fieldTitle}>{label}</span>{" "}
+          <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
         </span>
-        <span className="mt-1 block text-[17px] leading-7">{children}</span>
+        <span className="mt-1 block text-[15px] leading-6">{children}</span>{" "}
+        {/* Under the value it's about, on the same edge as everything else (Ellie, Dec 27: it "looks like it's on a different line from activity"). */}
+        <span className="mt-1 flex items-center gap-1.5 text-[13px] leading-5 text-secondary"><HealthHeart />From Apple Health</span>
       </button>
       <Fold id={`${id}-synced`} open={open}>
         <button type="button" onClick={onOwn} className="btn mb-4 w-full">Fill it in myself</button>

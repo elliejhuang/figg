@@ -388,6 +388,33 @@ t("signing in: only invited people, with the right code, a few tries, and one co
   await assert.rejects(() => queries.listRecipes(), /NEXT_REDIRECT/, "a signed-out cookie is dead");
 });
 
+t("a name is the caller's own, and without accounts it's the first person's and nothing else opens up", async () => {
+  const { myName } = await import("@/lib/auth/me");
+  as("ben");
+  assert.deepEqual(await auth.saveName("  Ben   Two "), {});
+  assert.equal(await myName(), "Ben Two");
+  as("ana");
+  assert.equal(await myName(), "Ana");
+  as(null);
+  assert.ok((await auth.saveName("Nobody")).error);
+  await assert.rejects(() => myName(), /NEXT_REDIRECT/);
+
+  const before = await rows("select id, email from people order by id");
+  process.env.ACCOUNTS = "";
+  try {
+    assert.equal(await myName(), "Ana");
+    assert.ok((await auth.saveName("   ")).error);
+    assert.deepEqual(await auth.saveName("Ana Lopez"), {});
+    assert.ok((await auth.invite("dan@example.com")).error);
+    assert.ok((await auth.deleteAccount()).error);
+    await auth.takeBackInvite(2);
+  } finally {
+    process.env.ACCOUNTS = "on";
+  }
+  assert.deepEqual(await rows("select id, email from people order by id"), before);
+  assert.deepEqual((await rows("select name from people order by id")).map((r) => r.name), ["Ana Lopez", "Ben Two"]);
+});
+
 t("inviting: only someone allowed to, and only their own unanswered invites come back", async () => {
   as("ben");
   assert.ok((await auth.invite("cat@example.com")).error);

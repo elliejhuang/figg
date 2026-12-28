@@ -7,22 +7,15 @@ import { PLAN_PERIODS, type PlanPeriod } from "./types";
 import { mealOf } from "@/lib/auth/me";
 import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel } from "./server";
 import { listRecipes } from "@/lib/queries";
-import { dishKey } from "@/lib/dish-key";
 import type { LastWeek } from "./checkin";
 
 const periodOf = (p: string) => ((PLAN_PERIODS as readonly string[]).includes(p) ? (p as PlanPeriod) : "dinner");
 
-const NEW_DAYS = 30;
-
-/** Every recipe's picture and plate, which dishes are new, and the ones on the wheel. */
+/** Every recipe's picture and plate, and the ones on the wheel. */
 async function recipeBook() {
   const [all, saved] = await Promise.all([listRecipes(), getRotationRecipeIds()]);
-  // Older plans left one dish with several recipes, so a dish is as old as its first one.
-  const added = new Map<string, number>();
-  for (const r of all) added.set(dishKey(r.title), Math.min(added.get(dishKey(r.title)) ?? Infinity, r.createdAt.getTime()));
-  const since = Date.now() - NEW_DAYS * 86_400_000;
   const looks = new Map(
-    all.map((r) => [r.id, { photoUrl: r.coverPhotoUrl, imageUrl: r.imageUrl, plate: r.plate, crop: { x: r.photoFocusX, y: r.photoFocusY, zoom: r.photoZoom }, isNew: added.get(dishKey(r.title))! >= since }]),
+    all.map((r) => [r.id, { photoUrl: r.coverPhotoUrl, imageUrl: r.imageUrl, plate: r.plate, crop: { x: r.photoFocusX, y: r.photoFocusY, zoom: r.photoZoom } }]),
   );
   const wheel = all.filter((r) => isOnWheel(r, saved)).map((r) => ({ recipeId: r.id, title: r.title, periods: r.mealPeriods, lastMade: r.lastCookedAt?.toISOString().slice(0, 10) ?? null, ...looks.get(r.id)! }));
   return { look: (id: number) => looks.get(id) ?? { photoUrl: null }, wheel };

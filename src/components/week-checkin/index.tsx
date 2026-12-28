@@ -51,10 +51,12 @@ function within(value: number, target: number | undefined, tolerance: number) {
   return target === undefined || Math.abs(value - target) <= target * tolerance;
 }
 
+/** A heading on the purple, level with the words on the white card under it, as on the iPhone's own grouped lists. */
+const sheet = "rounded-[24px] bg-white p-5";
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-6">
-      <h2 id={id} className="mb-2 text-[17px] leading-6 font-medium">{title}</h2>
+      <h2 id={id} className="mx-5 mb-2 text-[17px] leading-6 font-medium">{title}</h2>
       {children}
     </section>
   );
@@ -172,7 +174,7 @@ export function WeekCheckin() {
   const shownSeason = state.season === AUTO ? season : state.season;
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div data-ground="lilac" className="mx-auto max-w-xl">
       <Link href="/" aria-label="Back to meal plan" className="icon-btn">
         <ChevronLeft size={20} strokeWidth={1.75} />
       </Link>
@@ -182,29 +184,29 @@ export function WeekCheckin() {
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (
-          <p className="flex items-center justify-between text-[15px] leading-6 text-secondary">
+          <p className={clsx(sheet, "flex items-center justify-between text-[15px] leading-6 text-secondary")}>
             Couldn&apos;t load last week.
             <button type="button" onClick={loadLast} className="min-h-11 rounded-btn px-3 font-medium text-ink">Try again</button>
           </p>
         ) : meals === null ? (
-          <p aria-hidden className="invisible text-[15px] leading-6">&nbsp;</p>
+          <p aria-hidden className={clsx(sheet, "invisible text-[15px] leading-6")}>&nbsp;</p>
         ) : kept.length ? (
           <>
             {/* Feedback r10: one short line, above the meals. */}
-            <p className="-mt-1 mb-3 truncate text-[13px] leading-5 text-secondary">Tap to edit, swipe left to leave out{missed && ` · ${missed}`}</p>
-            <div className="space-y-2">
+            <p className="mx-5 -mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Tap to edit, swipe left to leave out{missed && ` · ${missed}`}</p>
+            <div className="space-y-2 rounded-[24px] bg-white p-3">
               {kept.map((m) => (
                 <MadeCard key={m.id} meal={m} onOpen={() => edit(m)} onRemove={() => patch({ leftOut: [...latest.current.leftOut, m.id] })} />
               ))}
             </div>
           </>
         ) : (
-          <p className="text-[15px] leading-6 text-secondary">{meals.length ? "Everything is left out." : "No meals marked made yet."}{missed && ` ${missed}.`}</p>
+          <p className={clsx(sheet, "text-[15px] leading-6 text-secondary")}>{meals.length ? "Everything is left out." : "No meals marked made yet."}{missed && ` ${missed}.`}</p>
         )}
         {/* Left-out meals stay left out, so there has to be a way back. */}
         {meals && kept.length < meals.length && (
-          <button type="button" onClick={() => patch({ leftOut: latest.current.leftOut.filter((id) => !meals.some((m) => m.id === id)) })} className="-ml-3 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-ink">
-            Put back <span className="font-normal text-secondary">{meals.length - kept.length}</span>
+          <button type="button" onClick={() => patch({ leftOut: latest.current.leftOut.filter((id) => !meals.some((m) => m.id === id)) })} className="ml-2 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-ink">
+            Put back <span className="font-normal text-fig">{meals.length - kept.length}</span>
           </button>
         )}
       </Section>
@@ -215,7 +217,7 @@ export function WeekCheckin() {
       </div>
 
       <Section id="sec-factors" title="Other factors">
-        <div>
+        <div className="rounded-[24px] bg-white px-5 py-2">
           <FactorRow
             label="Season"
             include="Include season"
@@ -239,13 +241,15 @@ export function WeekCheckin() {
       </Section>
 
       <Section id="sec-media" title="Additional media">
-        <Attachments
-          photos={photos}
-          onChange={(next) => {
-            setPhotosWent(null);
-            setPhotos(next);
-          }}
-        />
+        <div className={sheet}>
+          <Attachments
+            photos={photos}
+            onChange={(next) => {
+              setPhotosWent(null);
+              setPhotos(next);
+            }}
+          />
+        </div>
       </Section>
 
       <div className="mt-6">
@@ -262,7 +266,7 @@ export function WeekCheckin() {
       >
         <span aria-hidden>{copied ? "Copied" : "Copy for Claude"}</span>
       </button>
-      <p className="mt-2 text-center text-[13px] leading-5 text-secondary" aria-live="polite">
+      <p className="mt-2 text-center text-[13px] leading-5 text-fig" aria-live="polite">
         {waiting
           ? "Loading last week"
           : copyFailed
@@ -276,7 +280,7 @@ export function WeekCheckin() {
                   : "Includes the format Claude should reply in."}
       </p>
       {photosWent && (
-        <button type="button" onClick={() => copy(false)} className="mx-auto flex h-11 items-center rounded-btn-sm px-4 text-[15px] text-secondary hover:text-ink focus-visible:outline-2 focus-visible:outline-ink">
+        <button type="button" onClick={() => copy(false)} className="mx-auto flex h-11 items-center rounded-btn-sm px-4 text-[15px] text-fig hover:text-ink focus-visible:outline-2 focus-visible:outline-ink">
           Copy only the words
         </button>
       )}
@@ -285,7 +289,7 @@ export function WeekCheckin() {
         type="button"
         aria-expanded={pasteOpen}
         onClick={() => setPasteOpen((o) => !o)}
-        className="mt-2 flex h-12 w-full items-center justify-between rounded-xl text-[15px] text-secondary hover:text-ink"
+        className="mt-2 flex h-12 w-full items-center justify-between rounded-xl px-5 text-[15px] text-fig hover:text-ink"
       >
         {"Paste Claude's reply"}
         {pasteOpen ? <ChevronDown aria-hidden size={20} strokeWidth={1.75} /> : <ChevronRight aria-hidden size={20} strokeWidth={1.75} />}
@@ -303,7 +307,7 @@ export function WeekCheckin() {
           />
 
           {parsed && !parsed.ok && (
-            <ul className="mt-3 space-y-1 text-[15px] leading-6 text-warn">
+            <ul className={clsx(sheet, "mt-3 space-y-1 text-[15px] leading-6 text-warn")}>
               {parsed.errors.map((e) => (
                 <li key={e}>{e}</li>
               ))}
@@ -311,7 +315,7 @@ export function WeekCheckin() {
           )}
 
           {parsed?.ok && (
-            <div className="mt-5">
+            <div className={clsx(sheet, "mt-3")}>
               <h2 className="text-[15px] leading-6 font-medium">
                 Week of {weekday(parsed.week.week_of)} · {parsed.week.meals.length} meals
               </h2>
