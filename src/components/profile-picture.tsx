@@ -158,9 +158,9 @@ function Face({ peeking }: { peeking?: boolean }) {
   return plate ? <Plate name={plate}>{fig}</Plate> : fig;
 }
 
-const face = "relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-fig/25 bg-lilac text-fig";
+const face = "relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-lilac text-fig";
 
-/** Her fig, small, to look at. */
+/** Her fig, small, to look at. No outline: that's for things to tap. */
 export function ProfilePicture({ className }: { className: string }) {
   return <span aria-hidden data-profile-photo className={clsx(face, className)}><Face /></span>;
 }
@@ -168,7 +168,7 @@ export function ProfilePicture({ className }: { className: string }) {
 /** The way to her profile. */
 export function ProfileLink() {
   return (
-    <Link href="/profile" aria-label="Your profile" className={clsx(face, "size-11 focus-visible:outline-ink")}>
+    <Link href="/profile" aria-label="Your profile" className={clsx(face, "size-11 border border-fig/25 focus-visible:outline-ink")}>
       <Face />
     </Link>
   );
