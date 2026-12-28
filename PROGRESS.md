@@ -89,7 +89,8 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 - Undo only covers the last thing removed.
 - An ingredient choice's name can only be changed in the full editor.
 - "1 14-oz can" is read as amount "1 14".
-- Some browser tests are timing-sensitive: `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
+- A timer that has gone off in voice mode is forgotten if the page reloads before Dismiss is tapped. It is saved as finished as soon as it rings.
+- Some browser tests are timing-sensitive: `r6d` bug 6 (it saves a timer before the page has started up), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
 
@@ -178,6 +179,6 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - For each change: write a failing test, lock it, build, then have a separate agent check it. Don't edit a locked test to make it pass.
 - Before merging: `npx tsc --noEmit`, `npx eslint src tests`, `npm test`, `npm run build`, then the browser tests.
 - When a merged design change breaks a locked test, update that test and its lock in the next pull request, checked by someone who didn't write it. Left alone, 18 piled up by Dec 27.
-- The database unit tests for recipes are skipped unless `SANDBOX_DB=recipes_d` is set before `npm run sandbox` and `source tests/sandbox/env.sh`.
+- `npm test` alone skips 19 database tests. They need their own database: set `SANDBOX_DB=recipes_d` (recipes) or `SANDBOX_DB=recipes_two` (accounts) before `npm run sandbox` and `source tests/sandbox/env.sh`.
 - `groceries.spec.ts` S1 always fails on a production build, because the route it uses is development-only.
 - Keep `.claude/`, `results.json` and `src/app/recipes/.claude/` out of commits.
