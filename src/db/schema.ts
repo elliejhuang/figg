@@ -338,6 +338,49 @@ export const planMeals = pgTable(
   (t) => [index("plan_meals_week_idx").on(t.weekId, t.date, t.position)],
 );
 
+/* Friends. Nothing reads or writes these unless accounts are on and someone is signed in (lib/friends). */
+
+/** Whose meals fill someone's feed. One tap, no approval (Ellie, Dec 27). */
+export const follows = pgTable(
+  "follows",
+  {
+    followerId: integer("follower_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    followedId: integer("followed_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.followerId, t.followedId] }), index("follows_followed_idx").on(t.followedId)],
+);
+
+export const mealLikes = pgTable(
+  "meal_likes",
+  {
+    mealId: integer("meal_id").notNull().references(() => planMeals.id, { onDelete: "cascade" }),
+    personId: integer("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.mealId, t.personId] }), index("meal_likes_person_idx").on(t.personId)],
+);
+
+export const mealComments = pgTable(
+  "meal_comments",
+  {
+    id: serial("id").primaryKey(),
+    mealId: integer("meal_id").notNull().references(() => planMeals.id, { onDelete: "cascade" }),
+    personId: integer("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (t) => [index("meal_comments_meal_idx").on(t.mealId, t.id), index("meal_comments_person_idx").on(t.personId)],
+);
+
+/** The photo and plate others see. The photo is small and kept here, not in public storage, so only signed-in people can load it. */
+export const faces = pgTable("faces", {
+  personId: integer("person_id").primaryKey().references(() => people.id, { onDelete: "cascade" }),
+  photo: text("photo"), // base64
+  plate: text("plate"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 export const recipesRelations = relations(recipes, ({ many }) => ({
   ingredients: many(ingredients),
   photos: many(photos),

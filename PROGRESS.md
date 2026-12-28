@@ -4,12 +4,21 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Live version:** `main` after PR #52, deployed on Vercel.
 
 ## Now
 
 Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
+
+In progress (Dec 28, branch `friends`): friends. The data and privacy side is done and nothing shows it yet; the design is waiting for Ellie's pick from three mockups.
+
+- What Ellie decided (Dec 27): everyone on Figg can see everyone's recipes; following is one tap with no approval; a profile shows the meals someone made and their stars. Notes, goals, weight, activity, food and emails always stay private.
+- `src/lib/friends/server.ts` reads and `actions.ts` saves. Everything starts from `viewer()`, so with accounts off or nobody signed in no friends table is touched. Every column is named, never a whole row, because meals and recipes carry private notes: keep it that way.
+- `0018_friends.sql` adds only new tables, so the app works before and after it runs. Run it before switching accounts on.
+- Profile photos others see are small and kept in the `faces` table, served by `/api/faces/<id>` to signed-in people, not from public storage. Recipe photos still have public, unguessable addresses.
+- Saving someone's recipe makes your own copy, with its own photo file, without the notes. `forked_from_id` says which recipe it came from.
+- Tests: `tests/unit/friends-db.test.ts`, on the same `recipes_two` database as `accounts-db.test.ts`, one after the other.
 
 - `ACCOUNTS=on` switches it on. Without it nothing changes: everything belongs to person 1 and nobody signs in.
 - Email, then a code sent to it, no password (Ellie). Supabase makes and emails the code; who's invited and staying signed in are our own tables (`people`, `sessions`). Code: `src/lib/auth/`, `/sign-in`, `/account`.

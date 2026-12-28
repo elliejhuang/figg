@@ -120,6 +120,13 @@
       "when": 1790200000000,
       "tag": "0016_accounts_finish",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1790400000000,
+      "tag": "0018_friends",
+      "breakpoints": true
     }
   ]
 }
