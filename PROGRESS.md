@@ -24,12 +24,18 @@ Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do i
 - Not tried yet: a real emailed code. The tests use a fixed one.
 - Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
 
+Waiting to merge (Ellie, Dec 27, 11:43 PM: "clicking on the recipe should pull up the recipe first not ur rating"; and "we should keep a history of those jic"):
+
+- A made meal opens its recipe first, in Your meals, Last week and "Recipes I've made", as it already did in Plan's History. The recipe shows "Made Dec 14" with that time's stars; tapping that opens the rating sheet. On the cards, the stars (or "Rate") are a button too. A recipe opened from a made meal can't be deleted there, because every time it was made would go with it.
+- The three boxes on Plan next week are kept each time they're copied for Claude, one entry per day (`week_notes`), with "Past notes" under Additional notes to look back. What was on the phone before this goes in first. The boxes still keep their words from week to week.
+- Needs `drizzle/0017_week_notes.sql` on the live database, with Ellie's yes, before merging. It only adds an empty table. Without it the page still works, but no notes are kept. `0016` stays unrun, so apply `0017` by itself.
+
 Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"). `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
 
 - The rating sheet (her second round, same evening): a round photo button, and purple stars. It has no note box (Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note"): "Any tweaks for next time?" opens the full recipe on its steps, and so does adding the meal to the wheel. Notes written there before are kept. A comment for friends can go on this sheet once there are accounts.
 - Notes live under the steps, never at the top (Ellie): the recipe's own (`recipes.notes`), then the newest note from a time it was made, by dish name. Same on the open Plan card.
 - The servings stepper says "This recipe makes".
-- `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
+- `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its recipe.
 - A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
 - "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.

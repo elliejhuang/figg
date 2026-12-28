@@ -54,7 +54,9 @@ test("R9-w3 tapping a last-week meal opens it; rating, note and photo are saved 
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.waitForTimeout(300);
   await page.mouse.click(b.x + 60, b.y + 30);
-  await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("R0lGODlhAQABAAAAACwAAAAAAQABAAA=", "base64") });
+  // Ellie, Dec 27: "clicking on the recipe should pull up the recipe first not ur rating".
+  await page.getByRole("dialog", { name: "Chicken and broccoli" }).getByRole("button", { name: /^Change rating/ }).click();
+  await page.getByRole("dialog", { name: "Cooked" }).locator("input[type=file]").setInputFiles({ name: "a.gif", mimeType: "image/gif", buffer: Buffer.from("R0lGODlhAQABAAAAACwAAAAAAQABAAA=", "base64") });
   await expect(page.getByRole("button", { name: "Change photo" }).last()).toBeVisible();
   await page.getByRole("radio", { name: "5 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
@@ -81,7 +83,7 @@ test("R9-w4 Recipes I've made: one card per dish, from any week, with its latest
   // Round 16 (Ellie, Dec 27): liked and didn't like are just the stars now, not pages of their own.
   await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "New"]);
   const lunch = list.filter({ hasText: "Chicken, farro and cucumber salad" });
-  await lunch.getByRole("button", { name: /^Edit/ }).click();
+  await lunch.getByRole("button", { name: /^Change rating/ }).click();
   await page.getByRole("radio", { name: "4 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
@@ -138,7 +140,7 @@ const onWheel = () => sql("select count(*) from list_recipes l join lists on lis
 test("R9-w7 a dish rated 4 or 5 gets a second page to add it to the wheel; it isn't asked again once it's there", async ({ page }) => {
   sql("update plan_meals set status = 'done' where plan_key = 'tue-dinner'");
   await week(page);
-  const edit = page.getByRole("button", { name: "Edit Chicken and broccoli" });
+  const edit = page.getByRole("button", { name: /^(Rate|Change rating): Chicken and broccoli/ });
   const sheet = page.getByRole("dialog");
   const rate = async (stars: string) => { await edit.click(); await page.getByRole("radio", { name: stars }).click(); await page.getByRole("button", { name: "Done" }).click(); };
   await rate("2 stars");

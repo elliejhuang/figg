@@ -121,17 +121,19 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
       <div
         data-card
         className={clsx("relative flex min-h-[76px] items-center gap-3 motion-reduce:!transition-none", round, className)}
+        // The click that ends a swipe, and a tap on a card that's slid open, reach none of the card's buttons.
+        onClickCapture={(e) => {
+          if (!swiped.current && x === 0) return;
+          e.stopPropagation();
+          if (!swiped.current) setX(0);
+        }}
         style={{ backgroundColor: color, transform: `translate3d(${x}px,0,0)`, transition: dragging ? "none" : "transform 260ms cubic-bezier(0.23,1,0.32,1)" }}
       >
         {children}
         <button
           type="button"
           aria-label={openLabel}
-          onClick={() => {
-            if (swiped.current) return;
-            if (x !== 0) setX(0);
-            else onOpen();
-          }}
+          onClick={onOpen}
           className={clsx("absolute inset-0 focus-visible:outline-2 focus-visible:outline-ink", round, clip ? "focus-visible:-outline-offset-2" : "focus-visible:outline-offset-2")}
         />
       </div>

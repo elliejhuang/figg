@@ -107,6 +107,13 @@ export type CheckinState = {
   deleted: string[];
 };
 
+/** The boxes about the week itself, as they're named on the page. The history keeps these. */
+export const WEEK_WORDS = [["how", "How last week went"], ["leftovers", "Leftover ingredients"], ["notes", "Additional notes"]] as const;
+export type WeekWords = Record<(typeof WEEK_WORDS)[number][0], string>;
+/** What she wrote one week, and the day (YYYY-MM-DD) she copied it for Claude. */
+export type WeekNote = WeekWords & { day: string };
+export const weekWords = (s: CheckinState): WeekWords => ({ how: (s.text.how ?? "").trim(), leftovers: (s.text.leftovers ?? "").trim(), notes: s.notes.trim() });
+
 export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain"] as const;
 export const ACTIVITY = ["Light", "Moderate", "Active", "Intense"] as const;
 /** What each level means, shown beside it and sent to Claude with it. */

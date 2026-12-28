@@ -22,7 +22,8 @@ export const wheelPeriod = (r: WheelRecipe): PlanPeriod => (r.periods.includes("
 export function History({ list: { made, others, hidden }, onEdit, onOpen, onDelete, onPutBack }: {
   list: RecipeList;
   onEdit(m: MadeMeal): void;
-  onOpen(r: WheelRecipe): void;
+  /** A dish that was made, or a recipe that is only on the wheel. */
+  onOpen(r: MadeMeal | WheelRecipe): void;
   onDelete(title: string): void;
   onPutBack(): void;
 }) {
@@ -52,8 +53,8 @@ export function History({ list: { made, others, hidden }, onEdit, onOpen, onDele
           <ul className="flex flex-col gap-3">
             {dishes.map((d: Dish) => (
               <li key={d.id}>
-                <SwipeCard clip label={d.title} openLabel={`Edit ${d.title}`} color={PERIOD_COLOR[d.period]} start={remove(d.title)} end={{ label: "Edit", onPress: () => onEdit(d) }} className={card} onOpen={() => onEdit(d)}>
-                  <MealBody meal={d} />
+                <SwipeCard clip label={d.title} openLabel={`Open ${d.title}`} color={PERIOD_COLOR[d.period]} start={remove(d.title)} end={{ label: "Edit", onPress: () => onEdit(d) }} className={card} onOpen={() => onOpen(d)}>
+                  <MealBody meal={d} onRate={() => onEdit(d)} />
                 </SwipeCard>
               </li>
             ))}

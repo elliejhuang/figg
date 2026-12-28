@@ -150,7 +150,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
   /** Only the fields, straight on the page for Account, under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
   bare?: boolean;
   /** "Recipes I've made", which only Plan next week shows. */
-  made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: WheelRecipe): void };
+  made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
