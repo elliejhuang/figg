@@ -121,8 +121,9 @@ export function SheetIngredients({ rows, servings, onServings, edits }: { rows: 
   return (
     <>
       <ul>
-        {slots.map(({ options }) =>
-          options.length > 1 ? <Choice key={options[0].id} options={options} edits={edits} /> : <Line key={options[0].id} row={options[0]} edits={edits} />,
+        {slots.map(({ name, options }) =>
+          // By its name, so removing the first option doesn't close the ones being edited.
+          options.length > 1 ? <Choice key={`choice ${name}`} options={options} edits={edits} /> : <Line key={options[0].id} row={options[0]} edits={edits} />,
         )}
       </ul>
       {/* Ellie, Dec 26: at the left edge, under the amounts, with an example, so it's clear the amount goes in here too. */}

@@ -515,6 +515,8 @@ export function CookScreen({
             <X {...ICON} />
           </Link>
         </header>
+        {/* Room for another meal's "Time's up", so it covers none of the words. */}
+        <div aria-hidden className="hidden h-[88px] shrink-0 [:root:has([data-timer-alert])_&]:block" />
 
         {/* Only the middle swipes: Talk, Ingredients, Steps. */}
         <div

@@ -87,6 +87,9 @@ test("another meal's alert shows while cooking, clear of the buttons, and goes w
     const [a, b] = await Promise.all([banner(page).boundingBox(), page.getByRole(name === "Close voice mode" ? "link" : "button", { name }).boundingBox()]);
     expect(a!.y >= b!.y + b!.height || a!.y + a!.height <= b!.y, `alert covers ${name}`).toBe(true);
   }
+  const words = (await page.getByText(/^Ask anything/).boundingBox())!;
+  const a = (await banner(page).boundingBox())!;
+  expect(a.y + a.height, "alert covers the words").toBeLessThanOrEqual(words.y);
   await banner(page).getByRole("button", { name: "Dismiss timer" }).click();
   await expect(banner(page)).toHaveCount(0);
   await expect.poll(() => savedEnd(page, 990)).toBeNull();

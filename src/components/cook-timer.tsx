@@ -43,7 +43,7 @@ function Watcher({ own }: { own?: number }) {
     setDone(null);
   };
   return (
-    <div role="alert" className={clsx(
+    <div role="alert" data-timer-alert className={clsx(
         "fixed inset-x-4 z-[70] mx-auto flex max-w-md items-center gap-1 rounded-[20px] bg-blush py-2 pr-1 pl-4 text-ink",
         // Voice mode has its buttons at the bottom, so there it goes under the recipe's name.
         own === undefined ? "bottom-[calc(108px+env(safe-area-inset-bottom))]" : "top-[calc(80px+env(safe-area-inset-top))]",

@@ -37,6 +37,9 @@ const ENTER_MS = 420;
 type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
   Partial<Pick<RecipeWithCover, "coverPhotoUrl" | "mealPeriods" | "photoFocusX" | "photoFocusY" | "photoZoom" | "plate">>;
 
+/** Something taken off the recipe, with what it takes to put it back. */
+type Removed = { step: { index: number; text: string } } | { row: Ingredient; standIn?: number; gone: Promise<boolean> };
+
 /**
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
@@ -56,7 +59,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
   const [dragY, setDragY] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [tab, setTab] = useState<DetailTab>(tweaking ? "steps" : "ingredients");
-  const [toast, setToast] = useState<{ text: string; undo?: () => void; step?: { index: number; text: string } } | null>(null);
+  const [toast, setToast] = useState<{ text: string; removed?: Removed[] } | null>(null);
   // Shown at once and saved behind. The loaded recipe keeps its saved count, which a fixed calorie total is split by.
   const [count, setCount] = useState<number | null>(null);
   const [editing, setEditing] = useState<"photo" | "meals" | "calories" | "delete" | null>(null);
@@ -147,6 +150,15 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
   const patch = (change: (r: Loaded2["recipe"]) => Partial<Loaded2["recipe"]>) =>
     setData((d) => (d && d !== "missing" ? { ...d, recipe: { ...d.recipe, ...change(d.recipe) } } : d));
   const rowsNow = (change: (rows: Ingredient[]) => Ingredient[]) => patch((r) => ({ ingredients: change(r.ingredients) }));
+  /** Everything removed while the message is up shares its one Undo. */
+  const showRemoved = (one: Removed) =>
+    setToast((t) => {
+      const removed = [...(t?.removed ?? []), one];
+      const steps = removed.filter((r) => "step" in r).length;
+      const what = steps === 0 ? "ingredients" : steps === removed.length ? "steps" : "things";
+      const text = removed.length > 1 ? `Removed ${removed.length} ${what}` : "step" in one ? "Removed a step" : `Removed ${one.row.name ?? one.row.raw}`;
+      return { text, removed };
+    });
   const failed = (undo?: () => void) => () => {
     undo?.();
     setToast({ text: "Couldn’t save that. Try again." });
@@ -187,20 +199,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
       rowsNow((rows) => pick(rows.filter((r) => r.id !== row.id), true));
       const back = () => rowsNow((rows) => inPlace([...pick(rows, false), row]));
       const gone = removeIngredient(row.id, id).then(() => true, () => (failed(back)(), false));
-      setToast({
-        text: `Removed ${row.name ?? row.raw}`,
-        undo: () => {
-          setToast(null);
-          // It comes back as a new row; the old one is gone for good.
-          void gone.then(async (ok) => {
-            if (!ok) return;
-            const r = await restoreIngredient(id, row);
-            // With both chosen, this turns the stand-in off again.
-            if (next) await chooseOption(next.id, id);
-            rowsNow((rows) => inPlace([...pick(rows, false), r]));
-          }).catch(failed());
-        },
-      });
+      showRemoved({ row, standIn: next?.id, gone });
     },
   };
 
@@ -222,17 +221,30 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
     remove: (index) => {
       const text = linesOf(full?.method ?? null)[index];
       saveSteps((s) => s.filter((_, i) => i !== index));
-      setToast({ text: "Removed a step", step: { index, text } });
+      showRemoved({ step: { index, text } });
     },
   };
-  // Feedback r8b: Undo puts back that one step, not the whole method, so what was rewritten since stays.
-  const step = toast?.step;
-  const undoToast = step
-    ? () => {
-        setToast(null);
-        saveSteps((s) => s.toSpliced(step.index, 0, step.text));
+  // Last one out, first one back, so every place still means what it did when the thing was removed.
+  // Feedback r8b: only what was removed comes back, not the whole method, so what was rewritten since stays.
+  const undoRemoved = toast?.removed && (() => {
+    const last = toast.removed!.toReversed();
+    setToast(null);
+    const steps = last.flatMap((r) => ("step" in r ? [r.step] : []));
+    if (steps.length) saveSteps((s) => steps.reduce((all, { index, text }) => all.toSpliced(index, 0, text), s));
+    void (async () => {
+      // Each comes back as a new row; the old one is gone for good. A stand-in may be one of them.
+      const now = new Map<number, number>();
+      for (const r of last) {
+        if ("step" in r || !(await r.gone)) continue;
+        const row = await restoreIngredient(id, r.row);
+        now.set(r.row.id, row.id);
+        const standIn = r.standIn && (now.get(r.standIn) ?? r.standIn);
+        // With both chosen, this turns the stand-in off again.
+        if (standIn) await chooseOption(standIn, id);
+        rowsNow((rows) => inPlace([...rows.map((x) => (x.id === standIn ? { ...x, selected: false } : x)), row]));
       }
-    : toast?.undo;
+    })().catch(failed());
+  });
 
   const changeMeals = (next: string[]) => {
     patch(() => ({ mealPeriods: next }));
@@ -436,9 +448,9 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-center px-5">
           {toast && (
             <div className="wheel-fade pointer-events-auto flex min-h-[52px] max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white">
-              <span className={clsx("truncate text-[15px] leading-5", !undoToast && "pr-4")}>{toast.text}</span>
-              {undoToast && (
-                <button type="button" onClick={undoToast} className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white">
+              <span className={clsx("truncate text-[15px] leading-5", !undoRemoved && "pr-4")}>{toast.text}</span>
+              {undoRemoved && (
+                <button type="button" onClick={undoRemoved} className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white">
                   Undo
                 </button>
               )}
