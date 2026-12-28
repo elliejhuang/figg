@@ -109,11 +109,16 @@ for (const name of ["W".repeat(40), "Maximiliana Featherstonehaugh de la Cruz"])
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
     }
     await page.goto(`/profile?${DS}`);
-    // How far the name's own words stop short of the card's edge.
-    const room = await card(page).evaluate((el) => {
-      const words = document.createRange();
-      words.selectNodeContents(el.querySelector("h1")!);
-      return el.getBoundingClientRect().right - words.getBoundingClientRect().right;
-    });
-    expect(room).toBeGreaterThanOrEqual(19.5);
+    // How far the name's own words stop short of the card's edge. The page can swap the card for a
+    // fresh copy while it settles, and a card that's been taken away measures 0 wide, so ask again.
+    await expect
+      .poll(() =>
+        card(page).evaluate((el) => {
+          const words = document.createRange();
+          words.selectNodeContents(el.querySelector("h1")!);
+          const box = words.getBoundingClientRect();
+          return el.isConnected && box.width ? el.getBoundingClientRect().right - box.right : -1;
+        }),
+      )
+      .toBeGreaterThanOrEqual(19.5);
   });

@@ -34,7 +34,7 @@ Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the m
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
 - Recipe history in About me (was "Recipes I've made") (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". The toggle's other half, Recipes I've made, is only what she made; it replaced New, which was close to Last week (Ellie, Dec 27). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, note and stars in one column, beside the photo on its plate, or the fig without a photo.
 - New recipe page (Ellie, Dec 27: "it should be in a circle with the borders"): Add photo is an empty plate and Import recipe is a button in the top right corner. The page deals the plate (`dealPlate`), and saving keeps it, so the photo stays on the plate it was seen on.
-- Tests: `meal-history.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
+- Tests: `meal-history.spec.ts`, `profile-card.spec.ts`, `profile-name.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
 
