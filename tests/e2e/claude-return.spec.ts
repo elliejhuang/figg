@@ -3,7 +3,7 @@
  * copy the Claude prompt and then leave the app?"). Dec 28: a paste box opens under the button once it's copied, and coming
  * back brings up "a purple bottom sheet that says like paste here".
  */
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DS, pinClock, reseed, sandboxQuery } from "./helpers";
 
 test.beforeEach(() => reseed());
@@ -72,7 +72,7 @@ test("copy, leave, come back: Paste, then Add to plan, and the week is in", asyn
   await expect(card(page)).toBeVisible();
   await expect(card(page)).toHaveCSS("background-color", "rgb(93, 59, 102)");
   await shot(page, "2-back");
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
   expect(await page.evaluate(() => (window as any).__active), "read inside the tap").toBe(true);
   const add = sheet(page).getByRole("button", { name: "Add to plan" });
   await expect(add, "in sight without scrolling, however long the week").toBeInViewport({ ratio: 1 });
@@ -118,7 +118,7 @@ test("if iOS closed Figg meanwhile, Plan offers it too, and shows the new week o
   await expect(card(page)).toBeVisible();
   await shot(page, "4-on-plan");
   await page.evaluate((r) => void ((window as any).__clip = r), REPLY);
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
   await sheet(page).getByRole("button", { name: "Add to plan" }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByText("Lemon chicken orzo").first()).toBeVisible();
@@ -130,12 +130,12 @@ test("coming back too early says to copy the reply, and doesn't open anything", 
   await open(page);
   await copy(page);
   await away(page);
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
   await expect(card(page)).toContainText("Copy Claude's reply first");
   await expect(sheet(page)).toHaveCount(0);
   await away(page, REPLY);
   await expect(card(page)).not.toContainText("first");
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
   await expect(sheet(page)).toBeVisible();
 });
 
@@ -143,20 +143,54 @@ test("the wrong thing on the clipboard says so, and a refused clipboard leaves a
   await open(page);
   await copy(page);
   await away(page, "see you at 7");
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
   await expect(card(page)).toContainText("Copy Claude's whole reply");
   await expect(sheet(page)).toHaveCount(0);
   await away(page, null);
-  await card(page).getByRole("button", { name: "Paste here" }).click();
-  const box = sheet(page).getByRole("textbox", { name: "Claude's reply" });
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
+  const box = card(page).getByRole("textbox", { name: "Claude's reply" });
   await expect(box).toHaveValue("");
+  await expect(box).toBeFocused();
   await shot(page, "5-box");
-  await page.keyboard.press("Escape");
-  await expect(sheet(page)).toHaveCount(0);
-  await away(page);
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await box.fill("see you at 7");
+  await expect(card(page)).toContainText("Copy Claude's whole reply");
   await box.fill(REPLY);
   await expect(sheet(page).getByRole("button", { name: "Add to plan" })).toBeInViewport({ ratio: 1 });
+});
+
+test("the box on the purple sheet looks the same as the one on the page", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  const look = (l: Locator) => l.evaluate((e) => {
+    const s = getComputedStyle(e);
+    const words = e instanceof HTMLTextAreaElement ? e.placeholder : e.textContent;
+    const ink = e instanceof HTMLTextAreaElement ? getComputedStyle(e, "::placeholder").color : s.color;
+    return { words, ink, w: e.getBoundingClientRect().width, h: e.getBoundingClientRect().height, bg: s.backgroundColor, r: s.borderRadius, font: s.fontFamily, size: s.fontSize, line: s.lineHeight, weight: s.fontWeight, pad: s.padding };
+  });
+  const white = await look(page.getByRole("textbox", { name: "Claude's reply" }));
+  await away(page, null);
+  const button = card(page).getByRole("button", { name: "Paste Claude's whole reply here" });
+  expect(await look(button)).toEqual(white);
+  await button.click();
+  expect(await look(card(page).getByRole("textbox"))).toEqual(white);
+});
+
+test("the box has no toggle, and is still there after the page loads again", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /paste/i })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Claude's reply" })).toHaveCount(0);
+  await copy(page);
+  await expect(page.getByRole("button", { name: /paste/i })).toHaveCount(0);
+  await page.reload();
+  const box = page.getByRole("textbox", { name: "Claude's reply" });
+  await expect(box).toBeVisible();
+  await box.fill(REPLY);
+  await page.getByRole("button", { name: "Add to plan" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto(`/plan/import?${DS}`);
+  await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
+  await expect(box, "the week is in").toHaveCount(0);
 });
 
 test("day totals in the sheet use Figg's own numbers for a saved recipe", async ({ page }) => {
@@ -165,7 +199,7 @@ test("day totals in the sheet use Figg's own numbers for a saved recipe", async 
   await open(page);
   await copy(page);
   await away(page, "```json\n" + JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", meals: [{ ...meals[2], title }], groceries: [] }) + "\n```");
-  await card(page).getByRole("button", { name: "Paste here" }).click();
+  await card(page).getByRole("button", { name: "Paste Claude's whole reply here" }).click();
   await expect(sheet(page)).toContainText("777 kcal");
 });
 

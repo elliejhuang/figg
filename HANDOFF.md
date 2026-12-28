@@ -5,7 +5,7 @@ For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) h
 **`main` is the live app**, with accounts switched off. Merging to it updates the live app, so ask Ellie first. **Everything newer is in one pull request, [#57](https://github.com/elliejhuang/figg/pull/57)**, on `claude/project-thread-1w7sza`. It isn't merged.
 
 ## What's in #57
-- **Pasting from Claude:** Copy for Claude opens a paste box and shows Open Claude. Coming back brings up a purple Paste here sheet, then the week with Add to plan.
+- **Pasting from Claude:** Copy for Claude brings up Open Claude and a paste box. Coming back brings up a purple sheet with the same box, then the week with Add to plan.
 - **Recipes and past notes (#55):** a made meal opens its recipe before its rating. Each box on Plan next week keeps its own past notes.
 - **Goals (#61):** four that aren't about losing weight, and a color for each.
 - **Timer, Undo and can sizes (#60):** an alert that has gone off can be cancelled, and one Undo brings back everything just removed.
@@ -27,7 +27,7 @@ Nothing has to be run before merging: the one database update (`0017`) is alread
 - "All the recipes should be public": does that mean friends only? We think so, but it isn't confirmed. Ask before step 5.
 
 ## Built but not tried on a real iPhone
-- Paste here (iOS should add its own Paste bubble) and whether Open Claude opens the Claude app. The tests use a pretend clipboard.
+- Tapping the box on the purple sheet (iOS should add its own Paste bubble) and whether Open Claude opens the Claude app. The tests use a pretend clipboard.
 - The timer and Undo changes, the animations, the Plan buttons, and adding a photo while rating.
 - Also untried anywhere: the connector from Claude itself, a real sign-in email, and accounts in the iPhone app.
 

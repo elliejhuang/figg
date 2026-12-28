@@ -26,7 +26,7 @@
  *    Luteal, Not tracking. Visible without expanding About you, right under it, before the Media header.
  *  - Media: a button "Add photos".
  *  - button "Copy for Claude" (the only Copy button; it calls navigator.clipboard.writeText once with ONE string).
- *  - button "Paste Claude's reply" (below Copy for Claude) reveals textbox "Claude's reply" and a button "Import week".
+ *  - copying shows, below Copy for Claude, textbox "Claude's reply" (no toggle since Dec 28) and a button "Import week".
  *  - button "Edit sections" opens edit mode (inline or sheet) with, per section, a checkbox "Show <name>" (e.g.
  *    "Show Leftovers"), buttons "Move <name> up" / "Move <name> down", plus a button "Add section" which opens
  *    textbox "Section name", radios "Free text" and "Choices", textbox "Choices" (comma separated) and a
@@ -152,7 +152,9 @@ test("R2-1 'Your week': the page title, sections in order, one Copy button and P
   const copy = page.getByRole("button", { name: "Copy for Claude" });
   await expect(copy).toHaveCount(1);
   expect(await y(copy)).toBeGreaterThan(ys[5]);
-  const paste = page.getByRole("button", { name: "Paste Claude's reply" });
+  const paste = page.getByRole("textbox", { name: "Claude's reply" });
+  await expect(paste, "only once it's copied").toHaveCount(0);
+  await copy.click();
   await expect(paste).toBeVisible();
   expect(await y(paste)).toBeGreaterThan(await y(copy));
 });
@@ -400,7 +402,6 @@ test("R2-15 Text contrast: every piece of text on the page is at least 4.5:1", a
     ["Cycle phase", page.getByText("Luteal", { exact: true }).locator("visible=true").first()],
     ["Add photos", page.getByRole("button", { name: /Add photos/ })],
     ["Copy for Claude", page.getByRole("button", { name: "Copy for Claude" })],
-    ["Paste reply", page.getByRole("button", { name: "Paste Claude's reply" })],
     ...MADE.map((m): [string, Locator] => [m.label, page.getByRole("article", { name: m.label })]),
   ];
   for (const [name, loc] of targets) {
@@ -439,7 +440,7 @@ test("R2-16 The paste flow still works: paste a reply with the JSON block, press
   };
   const reply = "Here is your week.\n```json\n" + JSON.stringify(week, null, 2) + "\n```\nPaste this whole reply into Recipe Box → Import week.";
   await open(page);
-  await page.getByRole("button", { name: "Paste Claude's reply" }).click();
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
   await page.getByRole("textbox", { name: /Claude's reply/ }).fill(reply);
   await page.getByRole("button", { name: "Add to plan" }).click();
   await expect.poll(() => sandboxQuery("select count(*) from plan_meals where title like 'R2 paprika lentil stew%'"), { timeout: 15_000 }).toBe("2");

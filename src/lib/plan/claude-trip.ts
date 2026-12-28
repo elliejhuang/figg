@@ -7,8 +7,10 @@ export const TRIP_KEY = "recipe-box:claude-trip@1";
 export const CLAUDE_URL = "https://claude.ai/new";
 /** The first line of what's copied for Claude, so it can be told from Claude's reply. */
 export const COPY_TITLE = "My week check-in from Figg";
-/** After this it's an old errand, and opening Figg shouldn't bring up a sheet about it. The box on Plan next week still works. */
+/** After this it's an old errand, and opening Figg shouldn't bring up a sheet about it. */
 const LASTS_MS = 3 * 60 * 60 * 1000;
+/** The box on Plan next week stays for a day: copying again to get it back would wipe Claude's reply off the clipboard. */
+const BOX_LASTS_MS = 24 * 60 * 60 * 1000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 /** This phone's storage. Just asking for it throws where it's blocked, and then there's simply no trip. */
@@ -19,12 +21,12 @@ export function tripStore(): Store {
     return { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   }
 }
-type Trip = { copiedAt: number; left: boolean };
+type Trip = { copiedAt: number; left: boolean; pasted?: boolean };
 
-function read(store: Store, now: number): Trip | null {
+function read(store: Store, now: number, lasts = LASTS_MS): Trip | null {
   try {
     const t = JSON.parse(store.getItem(TRIP_KEY) ?? "null") as Trip | null;
-    return typeof t?.copiedAt === "number" && now - t.copiedAt < LASTS_MS ? { copiedAt: t.copiedAt, left: t.left === true } : null;
+    return typeof t?.copiedAt === "number" && now - t.copiedAt < lasts ? { copiedAt: t.copiedAt, left: t.left === true, pasted: t.pasted === true } : null;
   } catch {
     return null;
   }
@@ -50,9 +52,22 @@ export function stayOnTrip(store: Store, now: number) {
   if (trip) write(store, { ...trip, left: false });
 }
 
-/** Whether she has copied, left, and hasn't pasted a reply or closed the sheet since. */
-export const backFromTrip = (store: Store, now: number) => read(store, now)?.left === true;
+/** A reply is in the box on the page, so the sheet needn't ask. The box itself stays until the week is added. */
+export function pastedOnTrip(store: Store, now: number) {
+  const trip = read(store, now);
+  if (trip) write(store, { ...trip, pasted: true });
+}
 
+/** Whether she has copied, left, and hasn't pasted a reply or closed the sheet since. */
+export function backFromTrip(store: Store, now: number) {
+  const trip = read(store, now);
+  return !!trip?.left && !trip.pasted;
+}
+
+/** Whether a reply may still be on its way, so Plan next week shows the box for it. */
+export const awaitsReply = (store: Store, now: number) => read(store, now, BOX_LASTS_MS) !== null;
+
+/** The week is in. */
 export function endTrip(store: Store) {
   try {
     store.removeItem(TRIP_KEY);

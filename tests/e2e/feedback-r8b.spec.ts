@@ -101,7 +101,7 @@ const reply = (groceries: unknown[]) => ({ format: "recipe-box/week@1", week_of:
   meals: [{ id: "mon-dinner", date: "2026-12-21", period: "dinner", title: "Lentil stew", servings: 1, minutes: 25, ingredients: ["150 g red lentils"], steps: ["Simmer."], macros: { calories: 500, protein_g: 30, carbs_g: 60, fat_g: 9, fiber_g: 15 }, alternates: [] }], groceries });
 async function importReply(page: Page, groceries: unknown[]) {
   await page.goto(`/plan/import?${DS}`);
-  await page.getByRole("button", { name: /Paste Claude's reply/ }).click();
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
   await page.getByRole("textbox", { name: "Claude's reply" }).fill("```json\n" + JSON.stringify(reply(groceries)) + "\n```");
   await page.getByRole("button", { name: "Add to plan" }).click();
   await expect.poll(() => sql("select count(*) from plan_weeks")).toBe("2");

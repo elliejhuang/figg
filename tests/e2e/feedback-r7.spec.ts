@@ -205,7 +205,7 @@ test("R7-11 pasting Claude's reply fills the grocery list; a reply without one s
   const reply = (groceries: unknown[]) => "```json\n" + JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", targets: {}, groceries,
     meals: [{ id: "mon-dinner", date: "2026-12-21", period: "dinner", title: "Lentil stew", servings: 1, minutes: 25, ingredients: ["150 g red lentils"], steps: ["Simmer."], macros: { calories: 600, protein_g: 40, fat_g: 15, fiber_g: 12 } }] }) + "\n```";
   await week(page);
-  await page.getByRole("button", { name: "Paste Claude's reply" }).click();
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
   const field = page.getByRole("textbox", { name: "Claude's reply" });
   await field.fill(reply([]));
   await expect(page.getByText(/no grocery list/i)).toBeVisible();

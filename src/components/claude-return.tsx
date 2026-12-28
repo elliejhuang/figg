@@ -2,7 +2,7 @@
 
 /**
  * Back from Claude (Ellie, Dec 27: "can u detect when u copy the Claude prompt and then leave the app?"). Once she has
- * copied for Claude, left and come back, a purple sheet says Paste here (Ellie, Dec 28), on Plan next week or on Plan, where
+ * copied for Claude, left and come back, a purple sheet has the box to paste into (Ellie, Dec 28), on Plan next week or on Plan, where
  * the iPhone app starts if iOS closed it meanwhile. One tap reads the clipboard and the week opens with Add to plan in sight.
  *
  * This part is on every page, so it only watches. The sheet, and all it needs to read a week, load once there's a reason to:

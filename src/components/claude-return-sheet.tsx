@@ -1,20 +1,22 @@
 "use client";
 
-/** The purple "Paste here" sheet, and the week it turns into. When it shows is decided in claude-return.tsx. */
+/** The purple sheet with the paste box, and the week it turns into. When it shows is decided in claude-return.tsx. */
 import { useEffect, useRef, useState } from "react";
-import { ClipboardPaste, X } from "lucide-react";
+import { X } from "lucide-react";
 import { clsx } from "clsx";
 import { COPY_TITLE, endTrip, stayOnTrip, tripStore } from "@/lib/plan/claude-trip";
 import { lastWeekAction } from "@/lib/plan/checkin-actions";
 import type { SavedNumbers } from "@/lib/plan/types";
 import { useFocusTrap } from "./deck/use-focus-trap";
-import { soft } from "./week-checkin/styles";
+import { REPLY_HINT, replyBox } from "./week-checkin/styles";
 import { WeekReview } from "./week-checkin/week-review";
 
 export function ClaudeReturnSheet({ onDone }: { onDone(): void }) {
   const [hint, setHint] = useState<string | null>(null);
-  /** What was pasted, once something was. "" is an empty box to paste into by hand, for when the clipboard couldn't be read. */
+  /** Claude's reply, once it's here. */
   const [reply, setReply] = useState<string | null>(null);
+  /** The clipboard couldn't be read, so the box takes a paste by hand. What's in it, or null before that. */
+  const [byHand, setByHand] = useState<string | null>(null);
   /** Figg's own numbers for the pasted week's totals, fetched while the sheet waits so they're there when it opens. */
   const [saved, setSaved] = useState<SavedNumbers[] | null>(null);
 
@@ -37,11 +39,15 @@ export function ClaudeReturnSheet({ onDone }: { onDone(): void }) {
       // Nothing may come before this: Safari allows it only inside the tap itself.
       text = await navigator.clipboard.readText();
     } catch {
-      // Refused, or the bubble was tapped away. The box that shows next still takes a paste by hand.
+      // Refused, or the bubble was tapped away.
     }
+    if (!text.trim()) return setByHand("");
+    take(text);
+  }
+  function take(text: string) {
     // Her own message is still there when she came back without copying the reply.
     if (text.startsWith(COPY_TITLE)) return setHint("Copy Claude's reply first");
-    if (text.trim() && !text.includes('"meals"')) return setHint("Copy Claude's whole reply");
+    if (!text.includes('"meals"')) return setHint("Copy Claude's whole reply");
     setHint(null);
     setReply(text);
   }
@@ -54,35 +60,38 @@ export function ClaudeReturnSheet({ onDone }: { onDone(): void }) {
     onDone();
   };
 
-  if (reply !== null) return <ReplySheet reply={reply} saved={saved} onChange={setReply} onClose={close} onAdded={added} />;
+  if (reply !== null) return <ReplySheet reply={reply} saved={saved} onClose={close} onAdded={added} />;
   return (
     <Sheet key="paste" purple label="Paste Claude's reply" title="Got Claude's reply?" onClose={close}>
       <div className="px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-        <button type="button" onClick={() => void paste()} className="flex h-36 w-full flex-col items-center justify-center gap-2 rounded-[24px] bg-lilac text-[17px] leading-6 font-semibold text-fig hover:brightness-95 focus-visible:outline-white">
-          <ClipboardPaste aria-hidden size={28} strokeWidth={1.75} />
-          Paste here
-        </button>
-        <p role="status" className="mt-3 text-center text-[13px] leading-5 text-white/90">{hint ?? "Copy it in Claude, then tap to paste"}</p>
+        {byHand === null ? (
+          // Looks like the box on Plan next week, but it's a button: one tap pastes, without the keyboard coming up.
+          <button type="button" onClick={() => void paste()} className={clsx(replyBox, "flex items-start text-left !text-secondary focus-visible:outline-white")}>
+            {REPLY_HINT}
+          </button>
+        ) : (
+          <textarea
+            autoFocus
+            aria-label="Claude's reply"
+            value={byHand}
+            onChange={(e) => {
+              setByHand(e.target.value);
+              if (e.target.value.trim()) take(e.target.value);
+            }}
+            placeholder={REPLY_HINT}
+            className={clsx(replyBox, "focus:outline-white")}
+          />
+        )}
+        <p role="status" className="mt-3 text-center text-[13px] leading-5 text-white/90">{hint ?? (byHand === null ? "Copy it in Claude, then tap the box" : "Hold the box, then tap Paste")}</p>
       </div>
     </Sheet>
   );
 }
 
-function ReplySheet({ reply, saved, onChange, onClose, onAdded }: { reply: string; saved: SavedNumbers[] | null; onChange(v: string): void; onClose(): void; onAdded(): void }) {
-  /** The box shows only when nothing could be read, and then stays. */
-  const [box] = useState(() => reply.trim() === "");
+function ReplySheet({ reply, saved, onClose, onAdded }: { reply: string; saved: SavedNumbers[] | null; onClose(): void; onAdded(): void }) {
   return (
     <Sheet label="Next week from Claude" title="Next week" onClose={onClose}>
       <div className="min-h-0 overflow-y-auto overscroll-contain px-5">
-        {box && (
-          <textarea
-            aria-label="Claude's reply"
-            value={reply}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder="Paste Claude's whole reply here"
-            className={clsx(soft, "!bg-card mt-3 max-h-40 min-h-28")}
-          />
-        )}
         <WeekReview reply={reply} saved={saved} onAdded={onAdded} />
         {/* The review's own button brings its room below; without one the sheet needs some. */}
         <div className="h-6 [div:has(.sticky)+&]:hidden" />

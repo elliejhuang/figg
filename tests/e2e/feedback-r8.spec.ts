@@ -163,7 +163,7 @@ test("R8-8 'so that part doesn't get wiped': next week's import replaces Claude'
     meals: [{ id: "mon-dinner", date: "2026-12-21", period: "dinner", title: "Lentil stew", servings: 1, minutes: 25, ingredients: ["150 g red lentils"], steps: ["Simmer."], macros: { calories: 500, protein_g: 30, carbs_g: 60, fat_g: 9, fiber_g: 15 }, alternates: [] }],
     groceries: [{ aisle: "Pantry", item: "red lentils", amount: "150 g" }] };
   await page.goto(`/plan/import?${DS}`);
-  await page.getByRole("button", { name: /Paste Claude's reply/ }).click();
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
   await page.getByRole("textbox", { name: "Claude's reply" }).fill("```json\n" + JSON.stringify(reply) + "\n```");
   await page.getByRole("button", { name: "Add to plan" }).click();
   await page.waitForURL((u) => u.pathname === "/");

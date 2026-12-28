@@ -21,7 +21,7 @@ async function paste(page: Page, meals: unknown[]) {
   await page.goto(`/plan/import?${DS}`);
   const box = page.getByRole("textbox", { name: "Claude's reply" });
   await expect(async () => {
-    if (!(await box.isVisible())) await page.getByRole("button", { name: /paste/i }).first().click();
+    if (!(await box.isVisible())) await page.getByRole("button", { name: "Copy for Claude" }).click({ timeout: 2000 });
     await expect(box).toBeVisible({ timeout: 500 });
   }).toPass();
   await box.fill(reply);

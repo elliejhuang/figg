@@ -5,14 +5,14 @@
  * one Copy for Claude, then paste Claude's reply to import the new week.
  * Everything she types is kept on this device and prefilled next visit.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronLeft, ChevronRight, Droplet, Flower2, Leaf, Moon, Snowflake, Sprout, Sun, type LucideIcon } from "lucide-react";
+import { ChevronLeft, Droplet, Flower2, Leaf, Moon, Snowflake, Sprout, Sun, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { copyMessage } from "@/lib/copy-message";
 import { rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
-import { CLAUDE_URL, COPY_TITLE, endTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
+import { CLAUDE_URL, COPY_TITLE, awaitsReply, pastedOnTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
   AUTO, CYCLE, SEASONS, buildCopyText, pastWords, ratingsOf, seasonOf, weekWords,
   type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WeekWords, type WheelRecipe,
@@ -27,7 +27,7 @@ import { PastNotes } from "./past-notes";
 import { useSavedCheckin } from "./use-saved-checkin";
 import { FactorRow } from "./factor-row";
 import { Attachments, type Attachment } from "./attachments";
-import { sheet, soft } from "./styles";
+import { REPLY_HINT, sheet, soft, replyBox } from "./styles";
 import { WeekReview } from "./week-review";
 
 type Look = { Icon: LucideIcon; color: string };
@@ -70,6 +70,9 @@ function Box({ label, value, onChange, onPast }: { label: string; value: string;
   );
 }
 
+/** What the phone remembers about the last copy is read as the page opens; copying here is state of its own. */
+const noChanges = () => () => {};
+
 /** Today where she is, YYYY-MM-DD. */
 const today = () => new Date().toLocaleDateString("en-CA");
 
@@ -87,12 +90,12 @@ export function WeekCheckin() {
   const [past, setPast] = useState<WeekNote[]>([]);
   const [pastOpen, setPastOpen] = useState<keyof WeekWords | null>(null);
   const [copied, setCopied] = useState(false);
-  /** Stays after "Copied" fades, so the way to Claude does too. */
-  const [ready, setReady] = useState(false);
+  const [justCopied, setJustCopied] = useState(false);
+  /** Copied, now or within the day: shows the way to Claude, and the box for the reply. */
+  const ready = useSyncExternalStore(noChanges, () => awaitsReply(tripStore(), Date.now()), () => false) || justCopied;
   const [copyFailed, setCopyFailed] = useState(false);
   /** After a copy with photos added: whether they went along. Null before that, and once the photos change. */
   const [photosWent, setPhotosWent] = useState<boolean | null>(null);
-  const [pasteOpen, setPasteOpen] = useState(false);
   const [reply, setReply] = useState("");
   const started = useRef(false);
   /** Counts the changes made here, so a slower reload can tell it is out of date. */
@@ -147,10 +150,9 @@ export function WeekCheckin() {
     // Kept behind the scenes: the copy itself has worked either way.
     keepWeekNotes(weekWords(latest.current), today()).then(pastWeekNotes).then(setPast, () => {});
     setCopied(true);
-    setReady(true);
+    // Ellie, Dec 28: the paste box has no toggle, "it should just appear after u hit copy".
+    setJustCopied(true);
     startTrip(tripStore(), Date.now());
-    // Ellie, Dec 28: once it's copied, "a paste box should open underneath it".
-    setPasteOpen(true);
     setTimeout(() => setCopied(false), 1800);
   }
 
@@ -315,29 +317,19 @@ export function WeekCheckin() {
         </button>
       )}
 
-      <button
-        type="button"
-        aria-expanded={pasteOpen}
-        onClick={() => setPasteOpen((o) => !o)}
-        className="mt-2 flex h-12 w-full items-center justify-between rounded-xl px-5 text-[15px] text-fig hover:text-ink"
-      >
-        {"Paste Claude's reply"}
-        {pasteOpen ? <ChevronDown aria-hidden size={20} strokeWidth={1.75} /> : <ChevronRight aria-hidden size={20} strokeWidth={1.75} />}
-      </button>
-
-      {pasteOpen && (
-        <div className="mt-2">
+      {ready && (
+        <div className="mt-3">
           <textarea
             aria-label="Claude's reply"
             value={reply}
             onChange={(e) => {
               setReply(e.target.value);
               // It's here, so there's nothing left to ask for when she comes back.
-              if (e.target.value.trim() && !e.target.value.trimStart().startsWith(COPY_TITLE)) endTrip(tripStore());
+              if (e.target.value.trim() && !e.target.value.trimStart().startsWith(COPY_TITLE)) pastedOnTrip(tripStore(), Date.now());
             }}
             rows={8}
-            placeholder="Paste Claude's whole reply here"
-            className={clsx(soft, "max-h-[186px] min-h-[186px] font-mono !text-[13px] leading-5")}
+            placeholder={REPLY_HINT}
+            className={replyBox}
           />
           <WeekReview onPage reply={reply} saved={rest.saved ?? []} />
         </div>
