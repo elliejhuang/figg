@@ -4,6 +4,8 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { BottomNav } from "@/components/bottom-nav";
 import { DevStudioMount } from "@/components/dev-studio/mount";
+import { accountsOn, meOrNull } from "@/lib/auth/me";
+import { swapDevice } from "@/lib/auth/device";
 import "./globals.css";
 
 // Apple devices use their own SF Pro (see globals.css); Inter is the closest
@@ -35,14 +37,19 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const person = accountsOn() ? await meOrNull() : null;
   return (
     <html lang="en" className={inter.variable}>
       <body className="min-h-dvh">
+        {person !== null && (
+          // First in the page, so what's kept on this phone is this person's before anything reads it.
+          <script dangerouslySetInnerHTML={{ __html: `try{if((${swapDevice})(${JSON.stringify(String(person))},localStorage)&&self.caches)caches.delete("pages-1")}catch{}` }} />
+        )}
         <BottomNav />
 
         <main className="mx-auto max-w-5xl px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-(--page-bottom) sm:pt-8">

@@ -10,14 +10,59 @@ import {
   primaryKey,
   date,
   jsonb,
+  uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
+
+/**
+ * Everyone who can use this Figg. A row is an invite until `joinedAt` is set, and nobody can sign in without one.
+ * Everything a person makes hangs off recipes, lists, groceries, plans and learned ingredients, which carry `ownerId`.
+ */
+export const people = pgTable("people", {
+  id: serial("id").primaryKey(),
+  // Lowercase. Null only on the first person until accounts are switched on.
+  email: text("email").unique(),
+  name: text("name"),
+  canInvite: boolean("can_invite").default(false).notNull(),
+  invitedById: integer("invited_by_id").references((): AnyPgColumn => people.id, { onDelete: "set null" }),
+  invitedAt: timestamp("invited_at").defaultNow().notNull(),
+  joinedAt: timestamp("joined_at"),
+  // Limits on sign-in codes: when the last one went out, and wrong tries since.
+  codeSentAt: timestamp("code_sent_at"),
+  codeTries: integer("code_tries").default(0).notNull(),
+});
+
+/** One signed-in device. Only a hash of its cookie is kept, so a copy of this table can't sign anyone in. */
+export const sessions = pgTable(
+  "sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    personId: integer("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+    expiresAt: timestamp("expires_at").notNull(),
+  },
+  (t) => [index("sessions_person_idx").on(t.personId)],
+);
+
+/** How often each person has used Claude inside Figg this month, since one key pays for everyone. */
+export const aiUse = pgTable(
+  "ai_use",
+  {
+    personId: integer("person_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    month: text("month").notNull(), // "2026-12"
+    kind: text("kind").notNull(), // "read" | "ask"
+    count: integer("count").default(0).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.personId, t.month, t.kind] })],
+);
 
 export const recipes = pgTable(
   "recipes",
   {
     id: serial("id").primaryKey(),
+    // Whose it is. No default here on purpose: forgetting it should fail the type check, not land in someone else's Figg.
+    ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     description: text("description"),
     imageUrl: text("image_url"),
@@ -68,7 +113,7 @@ export const recipes = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
-  (t) => [index("recipes_title_idx").on(t.title)],
+  (t) => [index("recipes_title_idx").on(t.title), index("recipes_owner_idx").on(t.ownerId)],
 );
 
 export const ingredients = pgTable(
@@ -117,8 +162,9 @@ export const ingredients = pgTable(
  */
 export const learnedIngredients = pgTable("learned_ingredients", {
   id: serial("id").primaryKey(),
+  ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
   // Normalized (trimmed, lowercased) ingredient name — the reuse key.
-  name: text("name").notNull().unique(),
+  name: text("name").notNull(),
   unitFamily: text("unit_family").notNull(), // "weight" | "volume" | "count"
   // Only meaningful for "count": counts don't convert across units, so reuse
   // requires the exact unit the lesson was taught in.
@@ -130,7 +176,7 @@ export const learnedIngredients = pgTable("learned_ingredients", {
   fiberPerBase: real("fiber_per_base"),
   sugarPerBase: real("sugar_per_base"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (t) => [uniqueIndex("learned_ingredients_owner_name_idx").on(t.ownerId, t.name)]);
 
 export const photos = pgTable(
   "photos",
@@ -164,6 +210,7 @@ export const photos = pgTable(
  */
 export const lists = pgTable("lists", {
   id: serial("id").primaryKey(),
+  ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   isDefault: boolean("is_default").default(false).notNull(),
   position: integer("position").notNull().default(0),
@@ -192,6 +239,7 @@ export const listMembers = pgTable(
  */
 export const groceryLists = pgTable("grocery_lists", {
   id: serial("id").primaryKey(),
+  ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
   isAuto: boolean("is_auto").default(false).notNull(),
   position: integer("position").notNull().default(0),
@@ -236,6 +284,7 @@ export const cooks = pgTable(
 /** One imported weekly plan from Claude (format recipe-box/week@1). */
 export const planWeeks = pgTable("plan_weeks", {
   id: serial("id").primaryKey(),
+  ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
   weekOf: date("week_of", { mode: "string" }).notNull(),
   targets: jsonb("targets").$type<{ calories?: number; protein_g?: number; fat_g?: number; fiber_g?: number }>()
     .default({})
@@ -338,3 +387,4 @@ export type GroceryList = typeof groceryLists.$inferSelect;
 export type GroceryItem = typeof groceryItems.$inferSelect;
 export type PlanWeekRow = typeof planWeeks.$inferSelect;
 export type PlanMealRow = typeof planMeals.$inferSelect;
+export type Person = typeof people.$inferSelect;

@@ -5,6 +5,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { groceryItems, ingredients, planMeals, planWeeks, recipes } from "@/db/schema";
+import { me, mealOf } from "@/lib/auth/me";
 import { getWeekListId } from "@/lib/plan/server";
 import type { PlanPeriod } from "@/lib/plan/types";
 import { groupSlots } from "@/lib/slots";
@@ -19,7 +20,7 @@ export const stepsOf = (method: string | null) =>
 
 export async function getCookData(mealId: number): Promise<CookData | null> {
   if (!Number.isInteger(mealId) || process.env.OFFLINE_DB === "1") return null;
-  const [meal] = await db.select().from(planMeals).where(eq(planMeals.id, mealId));
+  const [meal] = await db.select().from(planMeals).where(and(eq(planMeals.id, mealId), mealOf(await me())));
   if (!meal) return null;
 
   const [[recipe], rows, [week], sameDay] = await Promise.all([
