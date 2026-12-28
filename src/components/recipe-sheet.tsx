@@ -21,9 +21,9 @@ import { flyPhoto, landPhoto } from "@/lib/motion/photo-flight";
 import { createFlick } from "@/lib/flick";
 import { plateFor } from "@/lib/plates";
 import { parseIngredientLine } from "@/lib/parse-ingredient";
-import { afterTap, choiceSlots, nextPick } from "@/lib/slots";
+import { afterTap, choiceSlots, nextPick, type Choice } from "@/lib/slots";
 import type { Ingredient } from "@/db/schema";
-import { TOAST_MS } from "@/lib/toast";
+import { TOAST_MS, TRY_AGAIN_MS } from "@/lib/toast";
 import { useFocusTrap } from "./deck/use-focus-trap";
 
 type Loaded = Awaited<ReturnType<typeof loadRecipeForSheet>>;
@@ -38,7 +38,7 @@ type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
   Partial<Pick<RecipeWithCover, "coverPhotoUrl" | "mealPeriods" | "photoFocusX" | "photoFocusY" | "photoZoom" | "plate">>;
 
 /** Something taken off the recipe, with what it takes to put it back. */
-type Removed = { step: { index: number; text: string } } | { row: Ingredient; standIn?: number; gone: Promise<boolean> };
+type Removed = { step: { index: number; text: string } } | { row: Ingredient; /** What was chosen among its swaps, before this and anything removed with it, earliest first. */ was: Choice[]; gone: Promise<boolean> };
 /** `again`: these are what Undo couldn't put back, so the button tries them once more. */
 type SheetToast = { text: string; removed?: Removed[]; again?: boolean };
 
@@ -148,12 +148,12 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast((c) => (c === toast ? null : c)), TOAST_MS);
+    const t = setTimeout(() => setToast((c) => (c === toast ? null : c)), toast.again ? TRY_AGAIN_MS : TOAST_MS);
     return () => clearTimeout(t);
   }, [toast]);
 
-  /** The steps as last saved from here, to tell whether a failed save has been changed since. */
-  const latestSteps = useRef<string | null>(null);
+  /** Saves of the steps still on their way: what the last one that worked saved, and who to tell if the rest don't. */
+  const stepSaves = useRef({ last: 0, waiting: 0, saved: null as string | null, lost: [] as (() => void)[] });
   const reload = async () => {
     const d = await loadRecipeForSheet(id);
     if (d) setData(d);
@@ -214,7 +214,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
       const back = () => rowsNow((rows) => inPlace([...pick(rows, false), row]));
       const one: Removed = {
         row,
-        standIn: next?.id,
+        was: choiceSlots(loaded?.recipe.ingredients ?? []).flatMap((s) => (s.options.some((o) => o.id === row.id) ? [s.options.map(({ id, selected }) => ({ id, selected }))] : [])),
         gone: removeIngredient(row.id, id).then(() => true, () => {
           back();
           notSaved(one);
@@ -229,14 +229,24 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
     const before = full?.method ?? null;
     const method = change(linesOf(before)).join("\n");
     patch(() => ({ method }));
-    latestSteps.current = method;
-    updateRecipeField(id, "method", method).catch(() => {
-      // Changed again since: that save carries this change too, and says so itself if it fails.
-      if (latestSteps.current !== method) return;
-      latestSteps.current = before;
-      patch(() => ({ method: before }));
-      onPutBack();
-    });
+    const saves = stepSaves.current;
+    if (!saves.waiting++) saves.saved = before;
+    const mine = ++saves.last;
+    updateRecipeField(id, "method", method)
+      .then(
+        () => {
+          saves.saved = method;
+          saves.lost = [];
+        },
+        () => {
+          saves.lost.push(onPutBack);
+          // Changed again since: that save carries this change too. If it fails as well, both are told.
+          if (saves.last !== mine) return;
+          patch(() => ({ method: saves.saved }));
+          saves.lost.splice(0).forEach((tell) => tell());
+        },
+      )
+      .finally(() => void saves.waiting--);
   };
   const stepEdits: StepEdits = {
     change: (index, text) => saveSteps((s) => s.map((x, i) => (i === index ? text : x))),
@@ -263,30 +273,27 @@ export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
     const steps = last.flatMap((r) => ("step" in r ? [r.step] : []));
     const stillOut = (out: Removed[]) =>
       setToast((t) => {
-        const removed = [...(t?.again ? t.removed! : []), ...out];
+        const removed = [...out, ...(t?.removed ?? [])];
+        // Something else was removed meanwhile: it keeps its Undo, which now covers these too.
+        if (t?.removed && !t.again) return { text: `Didn’t save. ${removedText(removed)}`, removed };
         return { text: removed.length === 1 ? `Couldn’t put back ${labelOf(removed[0])}` : `Couldn’t put back ${removed.length}`, removed, again: true };
       });
     if (steps.length) saveSteps((s) => steps.reduce((all, { index, text }) => all.toSpliced(index, 0, text), s), () => stillOut(taken.filter((r) => "step" in r)));
     void (async () => {
       const out: Removed[] = [];
-      // Each comes back as a new row; the old one is gone for good. A stand-in may be one of them.
-      const now = new Map<number, number>();
       for (const r of last) {
         if ("step" in r || !(await r.gone)) continue;
         // One that won't come back doesn't keep the others out, and can be tried again.
-        const row = await restoreIngredient(id, r.row).catch(() => null);
-        if (!row) {
-          out.unshift(r);
+        const was = taken.flatMap((x) => ("row" in x && x.was.some((c) => c.some((o) => o.id === r.row.id)) ? x.was : []));
+        const back = await restoreIngredient(id, r.row, was).catch(() => null);
+        if (!back) {
+          out.unshift({ ...r, was });
           continue;
         }
-        now.set(r.row.id, row.id);
-        const standIn = r.standIn && (now.get(r.standIn) ?? r.standIn);
-        // With both chosen, this turns the stand-in off again.
-        const off = !!standIn && (await chooseOption(standIn, id).then(() => true, () => (notSaved(), false)));
-        rowsNow((rows) => inPlace([...rows.map((x) => (off && x.id === standIn ? { ...x, selected: false } : x)), row]));
+        const chosen = new Map(back.chosen.map((o) => [o.id, o.selected]));
+        rowsNow((rows) => inPlace([...rows.filter((x) => x.id !== back.row.id), back.row].map((x) => ({ ...x, selected: chosen.get(x.id) ?? x.selected }))));
       }
-      // A stand-in that did come back has a new number by now.
-      if (out.length) stillOut(out.map((r) => ("step" in r || !r.standIn ? r : { ...r, standIn: now.get(r.standIn) ?? r.standIn })));
+      if (out.length) stillOut(out);
     })();
   };
 

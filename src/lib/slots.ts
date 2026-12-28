@@ -31,6 +31,9 @@ export function groupSlots<T extends Row>(rows: T[]): { name: string; options: T
 }
 
 /** As groupSlots, but the same food listed twice with no slot of its own ("olive oil" for the pan and the dressing) isn't a choice. */
+/** Which of an ingredient's swaps were chosen at one moment. */
+export type Choice = { id: number; selected: boolean }[];
+
 export function choiceSlots<T extends Row>(rows: T[]): { name: string; options: T[] }[] {
   return groupSlots(rows).flatMap((s) => (s.options.length > 1 && s.options.every((o) => !o.slot?.trim()) ? s.options.map((o) => ({ name: s.name, options: [o] })) : [s]));
 }

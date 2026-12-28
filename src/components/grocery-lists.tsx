@@ -17,7 +17,7 @@ import {
 import { restoreGroceryItem, type RestoredItem } from "@/lib/grocery-actions";
 import { humanListName } from "@/components/deck/format";
 import type { GroceryListWithItems } from "@/lib/queries";
-import { TOAST_MS } from "@/lib/toast";
+import { TOAST_MS, TRY_AGAIN_MS } from "@/lib/toast";
 import { formatMeasure } from "@/lib/units";
 
 type Item = GroceryListWithItems["items"][number];
@@ -190,7 +190,7 @@ function SingleList({
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast((c) => (c?.id === toast.id ? null : c)), TOAST_MS);
+    const t = setTimeout(() => setToast((c) => (c?.id === toast.id ? null : c)), toast.again ? TRY_AGAIN_MS : TOAST_MS);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -221,6 +221,7 @@ function SingleList({
   };
 
   const asRestored = (item: Item): RestoredItem => ({
+    id: item.id,
     name: item.name,
     quantity: item.quantity,
     unit: item.unit,
@@ -262,7 +263,6 @@ function SingleList({
     if (!back) return;
     setToast(null);
     unhide(back.map((b) => b.id));
-    // Back in the database as new rows; the old ones are gone for good.
     void (async () => {
       const out: TakenOff[] = [];
       for (const b of back) {
@@ -273,7 +273,13 @@ function SingleList({
       }
       if (!out.length) return;
       setGone((g) => new Set([...g, ...out.map((b) => b.id)]));
-      setToast({ id: ++toastSeq.current, text: out.length === 1 ? `Couldn’t put back ${out[0].row.name}` : `Couldn’t put back ${out.length}`, removed: out, again: true });
+      const id = ++toastSeq.current;
+      setToast((t) => {
+        const removed = [...out, ...(t?.removed ?? [])];
+        // Something else was removed meanwhile: it keeps its Undo, which now covers these too.
+        if (t?.removed && !t.again) return { id, text: `Didn’t save. ${removedText(removed)}`, removed };
+        return { id, text: removed.length === 1 ? `Couldn’t put back ${removed[0].row.name}` : `Couldn’t put back ${removed.length}`, removed, again: true };
+      });
     })();
   };
 

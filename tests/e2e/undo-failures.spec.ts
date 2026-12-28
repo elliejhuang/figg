@@ -193,6 +193,143 @@ test("Plan: a skip that fails leaves the one before it its Undo", async ({ page 
   await expect.poll(skipped).toBe("0");
 });
 
+/** Lets the saves through, holding or failing each as `plan` says, counted from now. "lost": it's saved, but the answer never arrives. */
+async function saves(page: Page, plan: Record<number, { wait?: number; end?: "fail" | "lost" }>) {
+  let n = 0;
+  await page.unrouteAll();
+  await page.route("**/*", async (r) => {
+    if (r.request().method() !== "POST" || !r.request().headers()["next-action"]) return r.fallback();
+    const { wait = 0, end } = plan[++n] ?? {};
+    if (wait) await new Promise((done) => setTimeout(done, wait));
+    if (end === "lost") await r.fetch();
+    return end ? r.fulfill({ status: 500, body: "no" }) : r.fallback();
+  });
+}
+
+test("something removed while a failing Undo is still working isn't lost with it", async ({ page }) => {
+  const d = await sheet(page);
+  const before = rows();
+  const count = await names(d).count();
+  await clear(names(d).nth(1));
+  await expect.poll(() => rows().split(";").length).toBe(before.split(";").length - 1);
+  await saves(page, { 1: { wait: 1500, end: "fail" } });
+  await undo(d).click();
+  await clear(names(d).nth(2));
+  await expect(d.getByRole("status")).toContainText("Didn’t save. Removed 2 ingredients");
+  await undo(d).click();
+  await expect(names(d)).toHaveCount(count);
+  await expect.poll(rows).toBe(before);
+});
+
+test("groceries: something removed while a failing Undo is still working isn't lost with it", async ({ page }) => {
+  const boxes = await list(page);
+  const [count, before] = [await boxes.count(), groceries()];
+  const swipe = async () => {
+    const b = (await page.locator("li").filter({ has: boxes }).first().boundingBox())!;
+    const [x, y] = [b.x + b.width - 40, b.y + b.height / 2];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 140, y, { steps: 8 });
+    await page.mouse.up();
+  };
+  await swipe();
+  await expect.poll(() => sql("select count(*) from grocery_items")).toBe(String(count - 1));
+  await saves(page, { 1: { wait: 1500, end: "fail" } });
+  await undo(page).click();
+  await swipe();
+  await expect(page.getByText("Didn’t save. Removed 2 items")).toBeVisible();
+  await undo(page).click();
+  await expect(boxes).toHaveCount(count);
+  await expect.poll(groceries).toBe(before);
+});
+
+test("put back, but the answer got lost: trying again doesn't make two", async ({ page }) => {
+  const d = await sheet(page);
+  const before = rows();
+  const count = await names(d).count();
+  await clear(names(d).nth(1));
+  await expect.poll(() => rows().split(";").length).toBe(before.split(";").length - 1);
+  await saves(page, { 1: { end: "lost" } });
+  await undo(d).click();
+  await again(d).click();
+  await expect(names(d)).toHaveCount(count);
+  await expect(again(d)).toHaveCount(0);
+  await page.waitForTimeout(800);
+  expect(rows()).toBe(before);
+});
+
+test("groceries: put back, but the answer got lost: trying again doesn't make two", async ({ page }) => {
+  const boxes = await list(page);
+  const [count, before] = [await boxes.count(), groceries()];
+  await page.getByRole("button", { name: "Clear" }).click();
+  await expect.poll(() => sql("select count(*) from grocery_items")).toBe("0");
+  await saves(page, { 1: { end: "lost" }, 3: { end: "lost" } });
+  await undo(page).click();
+  await again(page).click();
+  await expect(boxes).toHaveCount(count);
+  await expect(again(page)).toHaveCount(0);
+  await page.waitForTimeout(800);
+  expect(groceries()).toBe(before);
+});
+
+test("Undo tapped before a removal has failed: it's there once", async ({ page }) => {
+  const d = await sheet(page);
+  const before = rows();
+  const count = await names(d).count();
+  await saves(page, { 1: { wait: 1200, end: "fail" } });
+  await clear(names(d).nth(1));
+  await undo(d).click();
+  await expect(names(d)).toHaveCount(count);
+  await page.waitForTimeout(800);
+  await expect(names(d)).toHaveCount(count);
+  expect(rows()).toBe(before);
+});
+
+test("steps: an Undo and the edit after it both fail: the screen shows what's saved, and the step can still come back", async ({ page }) => {
+  const d = await sheet(page);
+  await d.getByRole("tab", { name: "Steps" }).click();
+  const before = method();
+  await clear(step(d).nth(1));
+  await expect.poll(() => method().split("|").length).toBe(3);
+  await saves(page, { 1: { wait: 1200, end: "fail" }, 2: { end: "fail" } });
+  await undo(d).click();
+  await expect(step(d)).toHaveCount(4);
+  await step(d).nth(0).fill("Heat the oven to 230C.");
+  await step(d).nth(0).blur();
+  await expect(step(d)).toHaveCount(3);
+  await expect(d.getByRole("status")).toContainText("a step");
+  await d.getByRole("status").getByRole("button").click();
+  await expect.poll(method).toBe(before);
+  await expect(step(d)).toHaveCount(4);
+});
+
+for (const [what, plan] of [["and one put-back failed first", { 1: { end: "fail" } }], ["and another swap was picked meanwhile", null]] as const)
+  test(`two swaps removed ${what}: Undo leaves only the first choice chosen`, async ({ page }) => {
+    sql(`update ingredients set slot = 'bird' where recipe_id = ${id()} and position = 0`);
+    for (const [at, raw] of [[90, "600 g butternut squash"], [91, "500 g firm tofu"]] as const)
+      sql(`insert into ingredients (recipe_id, position, raw, name, slot, selected) select ${id()}, ${at}, '${raw}', '${raw.replace(/^\d+ g /, "")}', 'bird', false`);
+    const birds = () => sql(`select string_agg(raw || case when selected then ' (on)' else '' end, ';' order by position) from ingredients where recipe_id = ${id()} and slot = 'bird'`);
+    const d = await sheet(page);
+    const before = birds();
+    await d.getByRole("button", { name: /chicken/ }).first().click();
+    await d.getByRole("button", { name: "Edit swaps" }).click();
+    const drop = d.getByRole("list", { name: "Edit options" }).getByRole("button", { name: /^Remove/ });
+    await drop.first().click();
+    await expect.poll(() => birds().split(";").length).toBe(2);
+    if (plan) {
+      await drop.first().click();
+      await expect.poll(() => birds().split(";").length).toBe(1);
+      await saves(page, plan);
+      await undo(d).click();
+      await again(d).click();
+    } else {
+      // The same as tapping tofu, which the squash had stood in for.
+      sql(`update ingredients set selected = (raw like '%tofu') where recipe_id = ${id()} and slot = 'bird'`);
+      await undo(d).click();
+    }
+    await expect.poll(birds).toBe(before);
+  });
+
 /* The timer. */
 const keyOf = (meal: number) => `recipe-box:cook@1:${meal}`;
 const savedEnd = (page: Page, meal: number) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "{}").timerEnd ?? null, keyOf(meal));
