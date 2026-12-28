@@ -36,7 +36,9 @@ test("marking days: seven to tap, each keeps what was said, through a reload and
   await expect(days.nth(1)).toHaveAccessibleName("Tuesday, December 22: Super busy");
   await days.nth(3).click();
   await page.getByRole("button", { name: "Coffee out", exact: true }).click();
-  await page.getByRole("textbox", { name: "Anything else on Thursday" }).fill("Back by 3");
+  await expect(page.getByRole("textbox", { name: "Notes for Thursday" }), "nothing more is asked").toHaveCount(0);
+  await page.getByRole("button", { name: "Other", exact: true }).click();
+  await page.getByRole("textbox", { name: "Notes for Thursday" }).fill("Back by 3");
   await days.nth(3).click();
   await expect(page.getByRole("button", { name: "Coffee out", exact: true })).toBeHidden();
   await page.waitForTimeout(400);
@@ -57,7 +59,7 @@ test("marking days: seven to tap, each keeps what was said, through a reload and
 
 test("Claude is asked to look at the calendar only when that's switched on", async ({ page }) => {
   await open(page);
-  const calendar = page.getByRole("switch", { name: "Let Claude check my calendar" });
+  const calendar = page.getByRole("switch", { name: "Sync your calendar" });
   await expect(calendar).toHaveAttribute("aria-checked", "false");
   await calendar.click();
   expect(await copied(page)).toContain("look at my calendar for that week with your calendar connector. Only read it");

@@ -94,9 +94,9 @@ Live (PR #57, Dec 28, Ellie: "a few more goal options that aren't weight loss fo
 
 Waiting for Ellie to look (PR #63): "Anything coming up?" on Plan next week (Ellie, Dec 28: "a calendar view of the next week", with a way to say "I'm getting coffee this day, or this is going to be a really busy day").
 
-- Seven days to tap. A day takes Super busy, Coffee out, Lunch out, Dinner out and a few words of her own. Copy for Claude sends each by date with what it asks of the meals. Saved on the phone by date, so one week's marks never show up in the next. Code: `lib/plan/coming-up.ts`, `week-checkin/coming-up.tsx`.
+- Seven days to tap. A day takes Super busy, Coffee, Breakfast, Lunch or Dinner out with one tap and nothing more asked. Other opens a note for that day. Copy for Claude sends each by date with what it asks of the meals. Saved on the phone by date, so one week's marks never show up in the next. Code: `lib/plan/coming-up.ts`, `week-checkin/coming-up.tsx`.
 - The week shown is the coming Monday's (today, on a Monday), or the one after a plan that already covers it.
-- "Let Claude check my calendar" is off until she switches it on. It only adds a line to the copy asking Claude to read the calendar connected in Claude; Figg never sees it, and event names stay out of the plan. Ellie picked this on Dec 28 over the iPhone app reading the phone's calendars (free, needs a reinstall) and Figg signing in to Google. Not tried with a real calendar yet.
+- "Sync your calendar" (Ellie's name for it, Dec 28) is off until she switches it on. It only adds a line to the copy asking Claude to read the calendar connected in Claude; Figg never sees it, and event names stay out of the plan. Ellie picked this on Dec 28 over the iPhone app reading the phone's calendars (free, needs a reinstall) and Figg signing in to Google. Not tried with a real calendar yet.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 

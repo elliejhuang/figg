@@ -9,6 +9,7 @@
 export const DAY_MARKS = {
   busy: { label: "Super busy", means: "really busy, so only super quick meals (10 minutes or less) or leftovers" },
   coffee: { label: "Coffee out", means: "getting coffee out, so leave room for a drink and a small treat" },
+  breakfast: { label: "Breakfast out", means: "eating breakfast out, so don't plan breakfast" },
   lunch: { label: "Lunch out", means: "eating lunch out, so don't plan lunch" },
   dinner: { label: "Dinner out", means: "eating dinner out, so don't plan dinner" },
 } as const;

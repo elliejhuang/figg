@@ -248,7 +248,6 @@ export function WeekCheckin() {
       </div>
 
       <Section id="sec-coming" title="Anything coming up?">
-        <p className="mx-5 -mt-1 mb-3 text-[13px] leading-5 text-fig">Tap a day to plan around it</p>
         <ComingUp
           week={week}
           days={state.days}

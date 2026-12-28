@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Coffee, Pencil, Salad, Utensils, Zap, type LucideIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { Coffee, Croissant, Pencil, Salad, Utensils, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { DAY_MARKS, MARKS, dayLabel, isMarked, type DayMark, type DayPlan, type Days } from "@/lib/plan/coming-up";
 import { Fold } from "./fold";
@@ -9,7 +9,8 @@ import { fieldTitle } from "./styles";
 
 const LOOK: Record<DayMark, { Icon: LucideIcon; color: string }> = {
   busy: { Icon: Zap, color: "bg-blush" },
-  coffee: { Icon: Coffee, color: "bg-honey" },
+  coffee: { Icon: Coffee, color: "bg-peach" },
+  breakfast: { Icon: Croissant, color: "bg-honey" },
   lunch: { Icon: Salad, color: "bg-sage" },
   dinner: { Icon: Utensils, color: "bg-lilac" },
 };
@@ -50,33 +51,14 @@ export function ComingUp({ week, days, onDay, calendar, onCalendar }: Props) {
         {shown && (
           <div className="px-2 pt-4 pb-2">
             <h3 className={fieldTitle}>{dayLabel(shown, { weekday: "long", month: "long", day: "numeric" })}</h3>
-            <div role="group" aria-label={`What's on ${dayLabel(shown, { weekday: "long" })}`} className="mt-3 grid grid-cols-2 gap-2">
-              {MARKS.map((m) => {
-                const { Icon, color } = LOOK[m];
-                const on = plan.marks.includes(m);
-                return (
-                  <button key={m} type="button" aria-pressed={on} onClick={() => toggle(m)} className={clsx("flex h-11 items-center gap-2 rounded-btn px-3.5 text-[15px] leading-5 font-medium text-ink focus-visible:outline-2 focus-visible:outline-ink", on ? color : "bg-card")}>
-                    <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
-                    {DAY_MARKS[m].label}
-                  </button>
-                );
-              })}
-            </div>
-            <textarea
-              aria-label={`Anything else on ${dayLabel(shown, { weekday: "long" })}`}
-              placeholder="Anything else, like a 6pm class"
-              rows={1}
-              value={plan.note}
-              onChange={(e) => onDay(shown, { ...plan, note: e.target.value })}
-              className="mt-2 block min-h-11 w-full resize-none rounded-btn bg-card px-3.5 py-2.5 text-[15px] leading-6 text-ink [field-sizing:content] placeholder:text-secondary focus:outline-2 focus:outline-ink"
-            />
+            <DaySays key={shown} iso={shown} plan={plan} onToggle={toggle} onNote={(note) => onDay(shown, { ...plan, note })} />
           </div>
         )}
       </Fold>
 
-      <button type="button" role="switch" aria-checked={calendar} aria-label="Let Claude check my calendar" aria-describedby="calendar-hint" onClick={onCalendar} className="flex w-full items-center gap-4 rounded-xl px-2 py-3 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
+      <button type="button" role="switch" aria-checked={calendar} aria-label="Sync your calendar" aria-describedby="calendar-hint" onClick={onCalendar} className="flex w-full items-center gap-4 rounded-xl px-2 py-3 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
         <span className="min-w-0 flex-1">
-          <span className={clsx(fieldTitle, "block")}>Let Claude check my calendar</span>
+          <span className={clsx(fieldTitle, "block")}>Sync your calendar</span>
           <span id="calendar-hint" className="mt-0.5 block text-[13px] leading-5 text-secondary">Uses the calendar connected in Claude</span>
         </span>
         <span aria-hidden className={clsx("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 motion-reduce:transition-none", calendar ? "bg-fig" : "bg-ink/15")}>
@@ -84,6 +66,61 @@ export function ComingUp({ week, days, onDay, calendar, onCalendar }: Props) {
         </span>
       </button>
     </div>
+  );
+}
+
+type SaysProps = { iso: string; plan: DayPlan; onToggle(mark: DayMark): void; onNote(note: string): void };
+
+/** What's on that day. The quick answers need nothing more; Other is for words of her own, apart from them (Ellie, Dec 28). */
+function DaySays({ iso, plan, onToggle, onNote }: SaysProps) {
+  const [writing, setWriting] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const day = dayLabel(iso, { weekday: "long" });
+  const pill = "flex h-11 items-center gap-2 rounded-btn px-3.5 text-[15px] leading-5 font-medium whitespace-nowrap text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink";
+  return (
+    <>
+      <div role="group" aria-label={`What's on ${day}`} className="mt-3 grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
+        {MARKS.map((m) => {
+          const { Icon, color } = LOOK[m];
+          const on = plan.marks.includes(m);
+          return (
+            <button key={m} type="button" aria-pressed={on} onClick={() => onToggle(m)} className={clsx(pill, on ? color : "bg-card")}>
+              <Icon aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+              {DAY_MARKS[m].label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          aria-expanded={writing || plan.note !== ""}
+          onClick={() => {
+            // What's written is never lost to a tap: with words in it, this only goes to them.
+            if (plan.note) return field.current?.focus();
+            setWriting(!writing);
+          }}
+          className={clsx(pill, writing || plan.note ? "bg-bloom" : "bg-card")}
+        >
+          <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
+          Other
+        </button>
+      </div>
+      {(writing || plan.note !== "") && (
+        <textarea
+          ref={field}
+          autoFocus={writing}
+          aria-label={`Notes for ${day}`}
+          placeholder="What’s going on?"
+          rows={1}
+          value={plan.note}
+          onChange={(e) => {
+            // Emptied while writing, it stays open.
+            setWriting(true);
+            onNote(e.target.value);
+          }}
+          className="mt-2 block min-h-11 w-full resize-none rounded-btn bg-card px-3.5 py-2.5 text-[15px] leading-6 text-ink [field-sizing:content] placeholder:text-secondary focus:outline-2 focus:outline-ink"
+        />
+      )}
+    </>
   );
 }
 
