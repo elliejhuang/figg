@@ -6,7 +6,7 @@ For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) h
 
 ## What's in #57
 - **Pasting from Claude:** Copy for Claude brings up Open Claude and a paste box. Coming back brings up a purple sheet with the same box, then the week with Add to plan.
-- **Recipes and past notes (#55):** a made meal opens its recipe before its rating. Each box on Plan next week keeps its own past notes.
+- **Recipes and past notes (#55):** a made meal opens its recipe before its rating. Each box on Plan next week keeps its own past notes. The whole card on `/profile` opens Edit profile, and the profile picture can be a fig in colors Ellie picks.
 - **Goals (#61):** four that aren't about losing weight, and a color for each.
 - **Timer, Undo and can sizes (#60):** an alert that has gone off can be cancelled, and one Undo brings back everything just removed.
 - **Claude connector (#59), off:** lets Claude read the week and save a plan. It does nothing until `MCP_TOKEN` is set on Vercel (README, "Connecting Claude"). It replaces #11.
@@ -14,17 +14,15 @@ For whoever picks Figg up next, a person or Claude. [PROGRESS.md](PROGRESS.md) h
 Nothing has to be run before merging: the one database update (`0017`) is already on the live database. No iPhone reinstall.
 
 ## Next
-1. Add the last piece of #55, a quieter Edit profile, once Ellie picks a look. It comes on `claude/project-thread-h8am87`; merge that branch in and run the profile tests.
-2. Close #55, #59, #60 and #61 with a note pointing to #57. Their work is all in it.
-3. Ellie merges #57. Then try the paste steps on their iPhone.
-4. Sign-in emails, then accounts on. Ellie paused this on Dec 27, so wait for a go-ahead. The steps are in PROGRESS.md, and each needs Ellie's yes.
-5. Friends and profiles, with sharing a recipe and private photo storage. Then the feed, then hearts and comments.
+1. Ellie merges #57. Then try the paste steps on their iPhone.
+2. Sign-in emails, then accounts on. Ellie paused this on Dec 27, so wait for a go-ahead. The steps are in PROGRESS.md, and each needs Ellie's yes.
+3. Friends and profiles, with sharing a recipe and private photo storage. Then the feed, then hearts and comments.
 
 ## Waiting on Ellie
-- Which quieter Edit profile, and the go-ahead to merge #57.
+- The go-ahead to merge #57. It holds all of #55, #59, #60 and #61, which are closed.
 - Whether to turn the connector on, and whether #11 can be closed.
 - When to start on sign-in emails.
-- "All the recipes should be public": does that mean friends only? We think so, but it isn't confirmed. Ask before step 5.
+- "All the recipes should be public": does that mean friends only? We think so, but it isn't confirmed. Ask before step 3.
 
 ## Built but not tried on a real iPhone
 - Tapping the box on the purple sheet (iOS should add its own Paste bubble) and whether Open Claude opens the Claude app. The tests use a pretend clipboard.
