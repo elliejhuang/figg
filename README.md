@@ -18,6 +18,13 @@ for your photos.
 4. `npm run db:setup` — creates the tables and the photo bucket
 5. `npm run dev` — http://localhost:3000
 
+### Accounts (optional)
+
+Without this the app is one person's. With `ACCOUNTS=on`, people sign in with a code sent to their email, and only invited
+emails get in. It also needs, in Supabase: an email sender of your own (Authentication → Emails → SMTP; the built-in one only
+writes to your own team) and `{{ .Token }}` in the Magic link email. Then give the first person an email:
+`update people set email = 'you@example.com' where id = 1;`
+
 ## What it does
 
 **Recipes.** Add recipes by hand or import them. Search across titles,

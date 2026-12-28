@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
-import { NO_LINK, activityOf, applyHealth, reviveLink, workoutMinutes, type HealthData } from "../../src/lib/plan/health";
+import { NO_LINK, activityOf, applyHealth, isSynced, reviveLink, workoutMinutes, type HealthData } from "../../src/lib/plan/health";
 
 const HOUR = 3_600_000;
 const data = (d: Partial<HealthData> = {}): HealthData => ({ days: 28, exerciseMinutes: 0, steps: 0, workouts: [], ...d });
@@ -20,13 +20,17 @@ test("activity comes from the average week", () => {
   assert.equal(activityOf(data()), null);
 });
 
-test("fills in weight and activity, then leaves her own edits until Health has something newer", () => {
+test("Health keeps weight and activity, except one she fills in herself", () => {
   const first = applyHealth(data({ weightLb: 138.249, weightAt: 1000, exerciseMinutes: 400 }), NO_LINK);
   assert.deepEqual(first.patch, { weight: "138.2", activity: "Moderate" });
   const again = applyHealth(data({ weightLb: 138.249, weightAt: 1000, exerciseMinutes: 400 }), first.link);
-  assert.deepEqual(again.patch, {});
+  assert.deepEqual(again.patch, first.patch, "something typed over it before it was locked goes back to Health's");
+  assert.equal(isSynced(first.link, "weight") && isSynced(first.link, "activity"), true);
   assert.equal(again.found, true);
-  assert.deepEqual(applyHealth(data({ weightLb: 137, weightAt: 2000, exerciseMinutes: 400 }), first.link).patch, { weight: "137" });
+  assert.deepEqual(applyHealth(data({ weightLb: 137, weightAt: 2000, exerciseMinutes: 400 }), { ...first.link, own: ["weight"] }).patch, { activity: "Moderate" });
+  assert.equal(isSynced({ ...first.link, own: ["weight"] }, "weight"), false);
+  assert.equal(isSynced(applyHealth(data({ steps: 5 }), NO_LINK).link, "weight"), false, "no weight in Health, so it stays hers to type");
+  assert.deepEqual(reviveLink('{"on":true,"weightAt":5,"activity":"Light"}').own, [], "a link saved before this");
 });
 
 test("nothing in Health changes nothing", () => {

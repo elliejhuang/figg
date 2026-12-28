@@ -5,6 +5,9 @@
 const url = process.env.DATABASE_URL ?? "";
 if (!/127\.0\.0\.1:54329/.test(url)) throw new Error(`Refusing to seed a non-sandbox database: ${url}`);
 
+// Everything seeded is the first person's, and there's nobody signed in here to ask.
+process.env.ACCOUNTS = "";
+
 const { db } = await import("@/db");
 const { sql } = await import("drizzle-orm");
 const { parseWeek } = await import("@/lib/plan/format");

@@ -8,6 +8,7 @@ import {
   type ImportedRecipe,
 } from "@/lib/import-recipe";
 import { parseFreeText } from "@/lib/parse-freetext";
+import { meOrNull } from "@/lib/auth/me";
 import { extractRecipeFromText } from "@/lib/extract-recipe";
 
 // cheerio and the outbound fetch both need the Node runtime.
@@ -28,6 +29,7 @@ export const maxDuration = 30;
  * shape-based parse is the fallback when Claude isn't reachable.
  */
 export async function POST(request: Request) {
+  if ((await meOrNull()) === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   const body = await request.json().catch(() => null);
   if (!body) {
     return NextResponse.json({ error: "Send a JSON body." }, { status: 400 });
