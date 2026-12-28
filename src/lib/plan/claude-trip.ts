@@ -5,6 +5,8 @@
 export const TRIP_KEY = "recipe-box:claude-trip@1";
 /** Opens a new chat in the Claude app when it's installed, and the website when it isn't. No text in the address: the message is on the clipboard. */
 export const CLAUDE_URL = "https://claude.ai/new";
+/** The first line of what's copied for Claude, so it can be told from Claude's reply. */
+export const COPY_TITLE = "My week check-in from Figg";
 /** After a day it's an old errand, not one she's in the middle of. */
 const LASTS_MS = 24 * 60 * 60 * 1000;
 

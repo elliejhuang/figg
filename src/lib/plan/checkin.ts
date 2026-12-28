@@ -3,6 +3,7 @@
  * Pure and framework-free, so it can be unit-tested.
  */
 import { dishKey } from "@/lib/dish-key";
+import { COPY_TITLE } from "./claude-trip";
 import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
 
@@ -199,9 +200,6 @@ export function mealLine(m: MadeMeal) {
 const missedLine = (m: MissedMeal) =>
   `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : "skipped"}`;
 
-
-/** The first line of what's copied for Claude, so it can be told from Claude's reply. */
-export const COPY_TITLE = "My week check-in from Figg";
 
 /** A long list would bury the rest of the message. */
 const MAX_SAVED = 80;
