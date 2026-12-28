@@ -17,6 +17,7 @@
   "tests/e2e/smoke.spec.ts": "4b245836c4c3eb8d2f0e08c6091e6aae80697881547bf622d93cc4d33b6563b5",
   "tests/e2e/timer-kept.spec.ts": "87415c8b2025b1f1c4095d231ea6f3b3ac15f44388cd905a896db9a81f6b84df",
   "tests/e2e/ui-consistency.spec.ts": "e4b6c9deacc92942a8902a608989dabcd18fff09403c0b76a0ba00600a7f7f8c",
+  "tests/e2e/undo-failures.spec.ts": "19dde2807bc21efee46ab91877cb462f8cb0d38b7167d2c64ca9674e05fe038b",
   "tests/e2e/wheel-placeholder.spec.ts": "8478f795ef626c57b325c89444af5a2f402dd6eaa723194a88d28ebbd7067ef7",
   "tests/lock.mjs": "ebfb9d4e62bda21dcf0f791b009683c2d125858b1a7b1a514acc7d6130e5feef",
   "tests/unit/cook-names-lead-start.test.ts": "9b6dc7c8703541c89ff75549ed20735b4680556cb9ef139ee56a6feced86d326",
