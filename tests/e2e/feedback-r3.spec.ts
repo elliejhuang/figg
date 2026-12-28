@@ -11,7 +11,7 @@
  *  - Pager: role="region" aria-roledescription="carousel" aria-label "Voice pages" (CSS scroll-snap, overflow-x auto).
  *  - Pages, in order, each role="group": "Talk", "Ingredients", "Steps", each one pager-width wide.
  *  - Dots: buttons "Show Talk page", "Show Ingredients page", "Show Steps page"; aria-current="true" on the active one only.
- *    Each dot button holds one <span>, the visible dot (filled grape, or grape at 25%).
+ *    Each dot button holds one <span>, the visible dot (filled fig, or fig at 25%).
  *  - Talk: label "You said" + the transcript; the reply in big text; empty hint contains "Ask anything".
  *  - Ingredients: region "Ingredients" (existing markup) holding the list.
  *  - Steps: h2 "Step N of M", (round 6: no step buttons; tap or scroll the list), the step text in an aria-live="polite" element;
@@ -22,7 +22,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { DS } from "./helpers";
 
-const GRAPE = [75, 78, 109];
+const FIG = [93, 59, 102]; // Dusty Grape until Dec 26
 const STEPS = [
   "Cook the quinoa according to the package, then fluff it with a fork and set it aside.",
   "Season the chicken with salt, garlic and a squeeze of lemon. Heat the olive oil in a pan over medium-high heat.",
@@ -141,16 +141,16 @@ test("R3-2 Three dots at the bottom track the swipe, and tapping a dot goes to t
   await expect.poll(active).toEqual([null, null, "true"]);
 });
 
-test("R3-3 Dots: Dusty Grape for the current page, Dusty Grape at 25% for the others", async ({ page }) => {
-  // brief: "grape for current, grape/25 for others"
+test("R3-3 Dots: fig for the current page, fig at 25% for the others", async ({ page }) => {
+  // brief: "grape for current, grape/25 for others"; grape became fig on Dec 26
   await open(page);
   const cur = await rgba(dot(page, "Talk").locator("span").first(), "backgroundColor");
-  expect(cur.slice(0, 3)).toEqual(GRAPE);
+  expect(cur.slice(0, 3)).toEqual(FIG);
   expect(cur[3]).toBe(1);
   for (const n of ["Ingredients", "Steps"]) {
     const o = await rgba(dot(page, n).locator("span").first(), "backgroundColor");
     // canvas un-premultiplies a 25% fill, so allow rounding
-    o.slice(0, 3).forEach((v, k) => expect(Math.abs(v - GRAPE[k]), `${n} dot colour`).toBeLessThanOrEqual(6));
+    o.slice(0, 3).forEach((v, k) => expect(Math.abs(v - FIG[k]), `${n} dot colour`).toBeLessThanOrEqual(6));
     expect(o[3], `${n} dot alpha`).toBeGreaterThan(0.2);
     expect(o[3]).toBeLessThan(0.3);
   }
@@ -166,7 +166,7 @@ test("R3-4 Talk page, before anything is said, shows a calm hint", async ({ page
   await expect(pageOf(page, "Talk").getByText("You said")).toHaveCount(0);
 });
 
-test("R3-5 Talk page: your words in small grape type under a 'You said' label, the reply in big ink text", async ({ page }) => {
+test("R3-5 Talk page: your words in small fig type under a 'You said' label, the reply in big ink text", async ({ page }) => {
   // "the transcription of your voice plus what it's going to say in like big text kind of filling the screen"
   await open(page);
   await say(page, "next step");
@@ -180,7 +180,7 @@ test("R3-5 Talk page: your words in small grape type under a 'You said' label, t
   const rs = await reply.evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   expect(rs, "reply font-size px").toBeGreaterThanOrEqual(26);
   expect(hs, "transcript is smaller than the reply").toBeLessThan(rs);
-  expect((await rgba(heard, "color")).slice(0, 3)).toEqual(GRAPE);
+  expect((await rgba(heard, "color")).slice(0, 3)).toEqual(FIG);
   expect((await rgba(reply, "color")).slice(0, 3)).toEqual([34, 34, 34]);
   const rb = (await reply.boundingBox())!;
   const pb = (await talk.boundingBox())!;
@@ -268,6 +268,10 @@ test("R3-10 You can go forward and back, round again after the last step, and th
   await current.click();
   await current.click();
   await expect(step(page, 3)).toBeVisible();
+  // Let the wheel stop first: while it turns, a tap means "next" (R12-5).
+  const off = async () => { const [w, c] = [(await steps.getByRole("region", { name: "All steps" }).boundingBox())!, (await current.locator("div").boundingBox())!]; return Math.abs(c.y + c.height / 2 - (w.y + w.height / 2)); };
+  await expect.poll(off).toBeLessThanOrEqual(1.5);
+  await page.waitForTimeout(200);
   await steps.getByText(STEPS[1], { exact: true }).click(); // back: tap the step before
   await expect(step(page, 2)).toBeVisible();
   for (let n = 3; n <= 5; n++) {

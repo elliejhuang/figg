@@ -12,6 +12,7 @@ test("a timer dismissed in voice mode stays dismissed", async ({ page }) => {
   await expect(up).toBeVisible();
   // Into voice mode without a full page load, the way a tap on the tab bar goes.
   await page.evaluate((i) => (window as unknown as { next: { router: { push(u: string): void } } }).next.router.push(`/cook/${i}`), id);
+  await page.waitForURL(new RegExp(`/cook/${id}`)); // or the tap below lands on Plan's own alert
   await page.getByRole("button", { name: "Dismiss timer" }).click();
   await expect(page.getByRole("button", { name: "Dismiss timer" })).toHaveCount(0);
   await page.goBack();
