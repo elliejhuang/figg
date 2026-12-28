@@ -2,7 +2,7 @@
  * Feedback round 6a (2026-12-22): voice steps, Plan, groceries, lunch and dinner labels.
  * Contract:
  *  Voice, Steps page: no Next step / Previous step buttons. Every step has the same type size; the current one
- *   (aria-current="step") has the highlight. Scrolling the list by hand moves the highlight; a tap on the current step
+ *   (aria-current="step") sits on the pale band in the middle (round 12: a wheel, so a scroll always settles on a step). Scrolling the list by hand moves the highlight; a tap on the current step
  *   or empty space goes to the next, and after the last one back to the first. Arrow keys work on region "All steps".
  *  Plan: swipe Skip is grey; each dish is offered once in the swap sheet; in-card Swap and Skip have a fill.
  *  Groceries: one list, no aisle headings, no lines, no "to buy" count; the add row is an empty bullet (data-add-bullet).
@@ -43,16 +43,25 @@ test("R6-1 no Next or back button on the Steps page", async ({ page }) => {
   await expect(page.getByRole("button", { name: /next step|previous step/i })).toHaveCount(0);
 });
 
-test("R6-2 the other steps are quieter: same type size as the current one, no fill, still readable", async ({ page }) => {
+test("R6-2 the other steps are quieter: same type size as the current one, no fill; the current one is on the band (round 12)", async ({ page }) => {
   await steps(page);
-  const look = await items(page).evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e); return { size: s.fontSize, weight: s.fontWeight, pad: s.paddingTop, bg: s.backgroundColor, color: s.color }; }));
+  const look = await items(page).evaluateAll((els) => els.map((e) => { const s = getComputedStyle(e); const f = getComputedStyle(e.firstElementChild!); return { size: s.fontSize, weight: s.fontWeight, pad: f.paddingTop, bg: s.backgroundColor, inner: f.backgroundColor, color: s.color }; }));
   expect(new Set(look.map((l) => `${l.size}|${l.weight}|${l.pad}`)).size, "one size for all").toBe(1);
-  expect(look[0].bg).toBe("rgb(239, 235, 192)");
+  // The highlight is one band behind the wheel, exactly as tall as the step on it. No step has a fill of its own.
+  for (const l of look) expect([l.bg, l.inner]).toEqual(["rgba(0, 0, 0, 0)", "rgba(0, 0, 0, 0)"]);
+  const band = pageSteps(page).locator("[data-band]");
+  await expect(band).toHaveCount(1);
+  const fill = await band.evaluate((e) => { const x = document.createElement("canvas").getContext("2d")!; x.fillStyle = getComputedStyle(e).backgroundColor; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; });
+  expect(fill.slice(0, 3), "pale white (PR 35)").toEqual([255, 255, 255]);
+  expect(fill[3] / 255).toBeGreaterThanOrEqual(0.5);
+  const [b, c] = [(await band.boundingBox())!, (await current(page).locator("div").boundingBox())!];
+  expect(Math.abs(b.y - c.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(b.height - c.height)).toBeLessThanOrEqual(2);
   const lum = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.map(Number).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ground = lum(await page.locator("[data-cook-screen]").evaluate((e) => getComputedStyle(e).backgroundColor));
   for (const l of look.slice(1)) {
-    expect(l.bg).toBe("rgba(0, 0, 0, 0)");
     expect(lum(l.color), "quieter than the current step").toBeGreaterThan(lum(look[0].color));
-    expect(1.05 / (lum(l.color) + 0.05), "contrast on white").toBeGreaterThanOrEqual(4.5);
+    expect((ground + 0.05) / (lum(l.color) + 0.05), "contrast on the page, before the wheel fades it").toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -71,12 +80,14 @@ test("R6-3 scrolling the steps moves the highlight, one way and back", async ({ 
   expect(await at(page)).toBe(0);
 });
 
-test("R6-4 a finger scroll moves the highlight and leaves the list where the finger left it", async ({ page }) => {
+test("R6-4 a finger scroll moves the highlight, settles with that step in the middle and stays there (round 12)", async ({ page }) => {
   await steps(page);
   const b = await overList(page);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.synthesizeScrollGesture", { x: b.x + b.width / 2, y: b.y + b.height * 0.7, yDistance: -150, gestureSourceType: "touch", speed: 600 });
   await expect.poll(() => at(page)).toBeGreaterThan(0);
+  const off = async () => { const [l, c] = [(await list(page).boundingBox())!, (await current(page).locator("div").boundingBox())!]; return Math.abs(c.y + c.height / 2 - (l.y + l.height / 2)); };
+  await expect.poll(off).toBeLessThanOrEqual(1.5);
   const [n, top] = [await at(page), await list(page).evaluate((e) => e.scrollTop)];
   expect(top).toBeGreaterThan(80);
   await page.waitForTimeout(600);
@@ -168,11 +179,13 @@ test("R6-9 the swap sheet never repeats a dish, and never hides one because its 
 
 // R6-10 (in-card Swap and Skip look like buttons) went in round 9 with the buttons themselves: see feedback-r9-cards.
 
-test("R6-11 Import week has no icon", async ({ page }) => {
+test("R6-11 Plan next week is one small plate with a plus, no words on screen (Ellie, Dec 27)", async ({ page }) => {
   await plan(page);
-  const link = page.getByRole("link", { name: "Plan next week" });
-  await expect(link).toBeVisible();
-  await expect(link.locator("svg")).toHaveCount(0);
+  const link = page.getByRole("link", { name: "Plan next week", exact: true });
+  await expect(link).toHaveCount(1);
+  await expect(link).toHaveText("");
+  await expect(link.locator("[data-plate]")).toHaveCount(1);
+  await expect(link.locator(".lucide-plus")).toBeVisible();
 });
 
 /* ------------------------------------------------------------- Groceries --- */

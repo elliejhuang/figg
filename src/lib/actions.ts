@@ -1,5 +1,6 @@
 "use server";
 
+import { isPlate, type PlateName } from "./plates";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -36,6 +37,7 @@ import {
   withUniqueNames,
   type DraftSlot,
 } from "./slots";
+import { groceryListsOf, me, ownsGroceryList, ownsRecipe } from "./auth/me";
 import { ensureAutoList, getLearnedFoods, getPlanIngredients } from "./queries";
 
 export type RecipeInput = {
@@ -180,6 +182,8 @@ export async function saveRecipe(input: RecipeInput): Promise<number> {
   if (!input.mealPeriods?.some(isMealPeriod)) {
     throw new Error("Pick at least one meal before saving.");
   }
+  const owner = await me();
+  if (input.id && !(await ownsRecipe(input.id))) throw new Error("That recipe isn't here anymore.");
 
   // When a recipe arrives with no nutrition at all, fall back to an estimate
   // from the ingredients, so a recipe never shows nothing while its ingredient
@@ -262,7 +266,7 @@ export async function saveRecipe(input: RecipeInput): Promise<number> {
     await db.update(recipes).set(base).where(eq(recipes.id, input.id));
     recipeId = input.id;
   } else {
-    const [row] = await db.insert(recipes).values(base).returning({ id: recipes.id });
+    const [row] = await db.insert(recipes).values({ ...base, ownerId: owner }).returning({ id: recipes.id });
     recipeId = row.id;
   }
 
@@ -293,6 +297,7 @@ export async function updateRecipeField(
   field: "method" | "notes" | "title",
   value: string,
 ) {
+  if (!(await ownsRecipe(id))) return;
   const trimmed = value.trim();
   if (field === "title") await renamePlanned(id, trimmed || "Untitled recipe");
   await db
@@ -319,6 +324,7 @@ export async function setIngredientNutrition(
   recipeId: number,
   macros: MacroOverride | null,
 ) {
+  if (!(await ownsRecipe(recipeId))) return;
   const [ingredient] = await db
     .update(ingredients)
     .set({
@@ -338,6 +344,7 @@ export async function setIngredientNutrition(
   // (at whatever quantity) gets it too. Clearing an override only undoes it
   // for this line; it doesn't make the app forget the lesson.
   if (macros && ingredient?.name) {
+    const owner = await me();
     const learned = toLearnedEntry(ingredient.quantity, ingredient.unit, macros);
     // A portion ("Parmesan", no amount) never overwrites a lesson that scales
     // by weight or volume — that one is more useful to keep.
@@ -345,12 +352,13 @@ export async function setIngredientNutrition(
       ? await db
           .select({ unitLabel: learnedIngredients.unitLabel })
           .from(learnedIngredients)
-          .where(eq(learnedIngredients.name, normalizeIngredientName(ingredient.name)))
+          .where(and(eq(learnedIngredients.ownerId, owner), eq(learnedIngredients.name, normalizeIngredientName(ingredient.name))))
       : [];
     if (learned && (!existing || existing.unitLabel === PORTION_UNIT)) {
       await db
         .insert(learnedIngredients)
         .values({
+          ownerId: owner,
           name: normalizeIngredientName(ingredient.name),
           unitFamily: learned.unitFamily,
           unitLabel: learned.unitLabel,
@@ -363,7 +371,7 @@ export async function setIngredientNutrition(
           updatedAt: new Date(),
         })
         .onConflictDoUpdate({
-          target: learnedIngredients.name,
+          target: [learnedIngredients.ownerId, learnedIngredients.name],
           set: {
             unitFamily: learned.unitFamily,
             unitLabel: learned.unitLabel,
@@ -389,6 +397,7 @@ export async function setIngredientNutrition(
  * instead, so the numbers you've set per ingredient count.
  */
 export async function switchToIngredientNutrition(recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   await db
     .update(recipes)
     .set({ nutritionSource: "estimated" })
@@ -403,6 +412,7 @@ export async function switchToIngredientNutrition(recipeId: number) {
  * and the ingredients' — until you switch back to adding up the ingredients.
  */
 export async function setRecipeCalories(recipeId: number, calories: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   if (!Number.isFinite(calories) || calories < 0) return;
   await db
     .update(recipes)
@@ -414,6 +424,7 @@ export async function setRecipeCalories(recipeId: number, calories: number) {
 
 /** Deletes it and stays put, for the sheet over the wheel. */
 export async function removeRecipe(id: number) {
+  if (!(await ownsRecipe(id))) return;
   await db.delete(recipes).where(eq(recipes.id, id));
   await rebuildAutoList();
   revalidatePath("/");
@@ -426,6 +437,7 @@ export async function deleteRecipe(id: number) {
 
 /** Where the round photo is centred, and how far in. */
 export async function setPhotoCrop(id: number, crop: PhotoCrop) {
+  if (!(await ownsRecipe(id))) return;
   await db
     .update(recipes)
     .set({ photoFocusX: clamp(crop.x, 0, 100), photoFocusY: clamp(crop.y, 0, 100), photoZoom: clamp(crop.zoom, 1, 4), updatedAt: new Date() })
@@ -434,7 +446,17 @@ export async function setPhotoCrop(id: number, crop: PhotoCrop) {
   revalidatePath(`/recipes/${id}`);
 }
 
+/** Puts a recipe's photo on another plate. */
+export async function setPlate(id: number, plate: PlateName) {
+  if (!(await ownsRecipe(id))) return;
+  if (!isPlate(plate)) return;
+  await db.update(recipes).set({ plate, updatedAt: new Date() }).where(eq(recipes.id, id));
+  revalidatePath("/");
+  revalidatePath(`/recipes/${id}`);
+}
+
 export async function toggleFavorite(id: number, value: boolean) {
+  if (!(await ownsRecipe(id))) return;
   await db.update(recipes).set({ isFavorite: value }).where(eq(recipes.id, id));
   revalidatePath("/");
   revalidatePath(`/recipes/${id}`);
@@ -445,14 +467,16 @@ export async function toggleFavorite(id: number, value: boolean) {
 export async function createList(name: string): Promise<number> {
   const trimmed = name.trim();
   if (!trimmed) throw new Error("Give the list a name.");
+  const owner = await me();
 
   const [{ next }] = await db
     .select({ next: sql<number>`(COALESCE(MAX(${lists.position}), -1) + 1)::int` })
-    .from(lists);
+    .from(lists)
+    .where(eq(lists.ownerId, owner));
 
   const [row] = await db
     .insert(lists)
-    .values({ name: trimmed, position: next })
+    .values({ ownerId: owner, name: trimmed, position: next })
     .returning({ id: lists.id });
 
   revalidatePath("/lists");
@@ -462,29 +486,30 @@ export async function createList(name: string): Promise<number> {
 export async function renameList(id: number, name: string) {
   const trimmed = name.trim();
   if (!trimmed) return;
-  await db.update(lists).set({ name: trimmed }).where(eq(lists.id, id));
+  await db.update(lists).set({ name: trimmed }).where(and(eq(lists.id, id), eq(lists.ownerId, await me())));
   revalidatePath("/lists");
 }
 
 export async function deleteList(id: number) {
-  const [list] = await db.select().from(lists).where(eq(lists.id, id));
+  const [list] = await db.select().from(lists).where(and(eq(lists.id, id), eq(lists.ownerId, await me())));
   // "To Make" is the one the groceries are built from; deleting it would only
   // recreate itself, emptier.
   if (!list || list.isDefault) return;
 
-  await db.delete(lists).where(eq(lists.id, id));
+  await db.delete(lists).where(and(eq(lists.id, id), eq(lists.ownerId, await me())));
   revalidatePath("/lists");
   revalidatePath("/");
 }
 
 /** Sets exactly which lists a recipe belongs to. */
 export async function setRecipeLists(recipeId: number, listIds: number[]) {
+  if (!(await ownsRecipe(recipeId))) return;
   await db.delete(listMembers).where(eq(listMembers.recipeId, recipeId));
-  if (listIds.length) {
-    await db
-      .insert(listMembers)
-      .values(listIds.map((listId) => ({ recipeId, listId })));
-  }
+  // Only lists that are this person's too.
+  const own = listIds.length
+    ? await db.select({ id: lists.id }).from(lists).where(and(inArray(lists.id, listIds), eq(lists.ownerId, await me())))
+    : [];
+  if (own.length) await db.insert(listMembers).values(own.map(({ id }) => ({ recipeId, listId: id })));
 
   await rebuildAutoList();
   revalidatePath("/lists");
@@ -493,6 +518,8 @@ export async function setRecipeLists(recipeId: number, listIds: number[]) {
 }
 
 export async function clearList(listId: number) {
+  const [list] = await db.select({ id: lists.id }).from(lists).where(and(eq(lists.id, listId), eq(lists.ownerId, await me())));
+  if (!list) return;
   await db.delete(listMembers).where(eq(listMembers.listId, listId));
   await rebuildAutoList();
   revalidatePath("/lists");
@@ -510,14 +537,15 @@ export async function clearList(listId: number) {
  * about dinner shouldn't cost you the aisles you already walked.
  */
 export async function rebuildAutoList() {
+  const owner = await me();
   // Two rebuilds at once (a fast double-tap, two tabs) would both delete and
   // then both insert, doubling the list. One at a time, via a lock that
   // lasts until the transaction commits, so the second reads the first's result.
   await db.transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(${AUTO_LIST_LOCK})`);
+    await tx.execute(sql`select pg_advisory_xact_lock(${AUTO_LIST_LOCK}::int, ${owner}::int)`);
 
-    const list = await ensureAutoList(tx);
-    const rows = await getPlanIngredients(tx);
+    const list = await ensureAutoList(owner, tx);
+    const rows = await getPlanIngredients(owner, tx);
 
     const existing = await tx
       .select()
@@ -553,14 +581,16 @@ const AUTO_LIST_LOCK = 7_302_001;
 
 export async function createGroceryList(name: string): Promise<number> {
   const trimmed = name.trim() || "New list";
+  const owner = await me();
 
   const [{ next }] = await db
     .select({ next: sql<number>`(COALESCE(MAX(${groceryLists.position}), -1) + 1)::int` })
-    .from(groceryLists);
+    .from(groceryLists)
+    .where(eq(groceryLists.ownerId, owner));
 
   const [row] = await db
     .insert(groceryLists)
-    .values({ name: trimmed, isAuto: false, position: next })
+    .values({ ownerId: owner, name: trimmed, isAuto: false, position: next })
     .returning({ id: groceryLists.id });
 
   revalidatePath("/groceries");
@@ -570,23 +600,23 @@ export async function createGroceryList(name: string): Promise<number> {
 export async function renameGroceryList(id: number, name: string) {
   const trimmed = name.trim();
   if (!trimmed) return;
-  await db.update(groceryLists).set({ name: trimmed }).where(eq(groceryLists.id, id));
+  await db.update(groceryLists).set({ name: trimmed }).where(and(eq(groceryLists.id, id), eq(groceryLists.ownerId, await me())));
   revalidatePath("/groceries");
 }
 
 export async function deleteGroceryList(id: number) {
-  const [list] = await db.select().from(groceryLists).where(eq(groceryLists.id, id));
+  const [list] = await db.select().from(groceryLists).where(and(eq(groceryLists.id, id), eq(groceryLists.ownerId, await me())));
   // The auto list is the one that's always there; deleting it would only
   // recreate itself on the next plan change, emptier.
   if (!list || list.isAuto) return;
 
-  await db.delete(groceryLists).where(eq(groceryLists.id, id));
+  await db.delete(groceryLists).where(and(eq(groceryLists.id, id), eq(groceryLists.ownerId, await me())));
   revalidatePath("/groceries");
 }
 
 export async function addGroceryItem(listId: number, text: string) {
   const trimmed = text.trim();
-  if (!trimmed) return;
+  if (!trimmed || !(await ownsGroceryList(listId))) return;
 
   const [{ next }] = await db
     .select({ next: sql<number>`(COALESCE(MAX(${groceryItems.position}), -1) + 1)::int` })
@@ -610,23 +640,24 @@ export async function addGroceryItem(listId: number, text: string) {
 }
 
 export async function toggleGroceryItem(id: number, checked: boolean) {
-  await db.update(groceryItems).set({ checked }).where(eq(groceryItems.id, id));
+  await db.update(groceryItems).set({ checked }).where(and(eq(groceryItems.id, id), inArray(groceryItems.listId, groceryListsOf(await me()))));
   revalidatePath("/groceries");
 }
 
 export async function renameGroceryItem(id: number, name: string) {
   const trimmed = name.trim();
   if (!trimmed) return;
-  await db.update(groceryItems).set({ name: trimmed }).where(eq(groceryItems.id, id));
+  await db.update(groceryItems).set({ name: trimmed }).where(and(eq(groceryItems.id, id), inArray(groceryItems.listId, groceryListsOf(await me()))));
   revalidatePath("/groceries");
 }
 
 export async function deleteGroceryItem(id: number) {
-  await db.delete(groceryItems).where(eq(groceryItems.id, id));
+  await db.delete(groceryItems).where(and(eq(groceryItems.id, id), inArray(groceryItems.listId, groceryListsOf(await me()))));
   revalidatePath("/groceries");
 }
 
 export async function clearCheckedItems(listId: number) {
+  if (!(await ownsGroceryList(listId))) return;
   await db
     .delete(groceryItems)
     .where(and(eq(groceryItems.listId, listId), eq(groceryItems.checked, true)));
@@ -636,6 +667,7 @@ export async function clearCheckedItems(listId: number) {
 /* -------------------------------------------------------------- photos --- */
 
 export async function setCoverPhoto(photoId: number, recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   await db
     .update(photos)
     .set({ isCover: false })
@@ -654,6 +686,7 @@ export async function updatePhotoCaption(
   recipeId: number,
   caption: string,
 ) {
+  if (!(await ownsRecipe(recipeId))) return;
   await db
     .update(photos)
     .set({ caption: caption.trim() || null })
@@ -665,6 +698,7 @@ export async function updatePhotoCaption(
 
 /** Log that you made it — now. Feeds the "22× made" count and "last time". */
 export async function logCook(recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   await db.insert(cooks).values({ recipeId });
   revalidatePath("/");
   revalidatePath(`/recipes/${recipeId}`);
@@ -675,6 +709,7 @@ export async function logCook(recipeId: number) {
  * ever removes one row, so the history before it stays intact.
  */
 export async function undoLastCook(recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   await db.execute(sql`
     DELETE FROM ${cooks} WHERE ${cooks.id} = (
       SELECT ${cooks.id} FROM ${cooks}
@@ -687,6 +722,7 @@ export async function undoLastCook(recipeId: number) {
 
 /** Which parts of the day this recipe belongs to; none takes it off Today. */
 export async function setMealPeriods(recipeId: number, periods: string[]) {
+  if (!(await ownsRecipe(recipeId))) return;
   const value = [...new Set(periods.filter(isMealPeriod))];
   await db.update(recipes).set({ mealPeriods: value }).where(eq(recipes.id, recipeId));
   revalidatePath("/");
@@ -699,6 +735,7 @@ export async function setMealPeriods(recipeId: number, periods: string[]) {
  * rescaled to keep the whole pot's calories the same.
  */
 export async function setServings(recipeId: number, servings: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   const next = Math.min(99, Math.max(1, Math.round(servings || 1)));
   const [recipe] = await db.select().from(recipes).where(eq(recipes.id, recipeId));
   if (!recipe || recipe.servings === next) return;
@@ -783,15 +820,16 @@ async function refreshEstimate(recipeId: number) {
 
 /** Add this option to its slot's picks, or take it out — a slot can hold several, or none. */
 export async function toggleOption(ingredientId: number, recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   const [row] = await db
     .select({ selected: ingredients.selected })
     .from(ingredients)
-    .where(eq(ingredients.id, ingredientId));
+    .where(and(eq(ingredients.id, ingredientId), eq(ingredients.recipeId, recipeId)));
   if (!row) return;
   await db
     .update(ingredients)
     .set({ selected: !row.selected })
-    .where(eq(ingredients.id, ingredientId));
+    .where(and(eq(ingredients.id, ingredientId), eq(ingredients.recipeId, recipeId)));
   await refreshEstimate(recipeId);
   await rebuildAutoList();
   revalidatePath("/");
@@ -800,6 +838,7 @@ export async function toggleOption(ingredientId: number, recipeId: number) {
 
 /** Feedback r6: "tap between ingredient choices": this option, and only this one, is its slot's pick. */
 export async function chooseOption(ingredientId: number, recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   const rows = await db
     .select({ id: ingredients.id, slot: ingredients.slot, name: ingredients.name, raw: ingredients.raw, selected: ingredients.selected })
     .from(ingredients)
@@ -820,6 +859,7 @@ export async function chooseOption(ingredientId: number, recipeId: number) {
 
 /** A new alternative for a slot, straight from the dashed + pill. */
 export async function addOption(recipeId: number, slot: string, line: string) {
+  if (!(await ownsRecipe(recipeId))) return;
   const trimmed = line.trim();
   if (!trimmed) return;
   const parsed = parseIngredientLine(trimmed);
@@ -866,6 +906,7 @@ const parsedLine = (line: string) => {
 
 /** Feedback r8: one line rewritten in place. It keeps its slot, so its choices stay with it. */
 export async function updateIngredientLine(ingredientId: number, recipeId: number, line: string) {
+  if (!(await ownsRecipe(recipeId))) return;
   if (!line.trim()) return;
   await db
     .update(ingredients)
@@ -877,6 +918,7 @@ export async function updateIngredientLine(ingredientId: number, recipeId: numbe
 
 /** A new last ingredient. Its slot name must be its own, or it would read as a choice for another one. */
 export async function addIngredientLine(recipeId: number, line: string) {
+  if (!(await ownsRecipe(recipeId))) return null;
   if (!line.trim()) return null;
   const parsed = parsedLine(line);
   const rows = await db.select({ slot: ingredients.slot, name: ingredients.name, raw: ingredients.raw, position: ingredients.position }).from(ingredients).where(eq(ingredients.recipeId, recipeId));
@@ -894,6 +936,7 @@ export async function addIngredientLine(recipeId: number, line: string) {
 
 /** Feedback r9: something that could go in this ingredient's place. It starts out not chosen. */
 export async function addSwap(ingredientId: number, recipeId: number, line: string) {
+  if (!(await ownsRecipe(recipeId))) return;
   if (!line.trim()) return;
   const rows = await db.select().from(ingredients).where(eq(ingredients.recipeId, recipeId));
   const row = rows.find((r) => r.id === ingredientId);
@@ -913,6 +956,7 @@ export async function addSwap(ingredientId: number, recipeId: number, line: stri
 }
 
 export async function removeIngredient(ingredientId: number, recipeId: number) {
+  if (!(await ownsRecipe(recipeId))) return;
   const rows = await db.select().from(ingredients).where(eq(ingredients.recipeId, recipeId)).orderBy(ingredients.position, ingredients.id);
   const next = nextPick(rows, ingredientId);
   await db.delete(ingredients).where(and(eq(ingredients.id, ingredientId), eq(ingredients.recipeId, recipeId)));
@@ -922,6 +966,7 @@ export async function removeIngredient(ingredientId: number, recipeId: number) {
 
 /** Undo for removeIngredient: the same line, choices and numbers, in its old place. */
 export async function restoreIngredient(recipeId: number, row: Ingredient) {
+  if (!(await ownsRecipe(recipeId))) throw new Error("That recipe isn't here anymore.");
   const [back] = await db
     .insert(ingredients)
     .values({

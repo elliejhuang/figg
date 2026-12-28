@@ -2,7 +2,7 @@
  * The meal deck's database side: importing a week, reading the deck, and the
  * four things a card can do. Server-only; the actions in ./actions.ts wrap it.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cooks,
@@ -18,12 +18,14 @@ import {
   type PlanMealRow,
 } from "@/db/schema";
 import { parseIngredientLine, shortenAmount, splitAmount } from "@/lib/parse-ingredient";
+import { dishKey } from "@/lib/dish-key";
 import { withUniqueNames, type DraftSlot } from "@/lib/slots";
 import type { MealPeriod } from "@/lib/meal-periods";
 import { type PlanDish, type PlanWeek } from "./format";
 import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
-import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type PlanMacros, type PlanPeriod, type SwapOption } from "./types";
+import { me, mealOf, recipesOf } from "@/lib/auth/me";
+import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -39,10 +41,11 @@ const RECIPE_PERIOD: Record<PlanPeriod, MealPeriod> = {
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** A plan dish becomes an ordinary recipe; ingredient swaps become slot options. */
-async function insertRecipe(tx: Tx, dish: PlanDish, period: PlanPeriod): Promise<number> {
+async function insertRecipe(tx: Tx, ownerId: number, dish: PlanDish, period: PlanPeriod): Promise<number> {
   const [row] = await tx
     .insert(recipes)
     .values({
+      ownerId,
       title: dish.title.trim(),
       servings: Math.max(1, Math.round(dish.servings)),
       cookMinutes: dish.minutes ? Math.round(dish.minutes) : null,
@@ -90,14 +93,138 @@ async function insertRecipe(tx: Tx, dish: PlanDish, period: PlanPeriod): Promise
   return row.id;
 }
 
-async function rotationRecipeIds(): Promise<Map<string, number>> {
+/** What the Recipes page shows: a recipe from a plan joins the rest only once it's saved to the Rotation list. */
+export const isOnWheel = (r: { id: number; tags: string[]; mealPeriods: string[] }, saved: Set<number>) =>
+  r.mealPeriods.length > 0 && (!r.tags.includes("meal plan") || saved.has(r.id));
+
+/**
+ * Whether a recipe, or another with its name, is on the wheel already. By name too, because until
+ * Dec 26 every imported plan made new recipes, so one dish can have many ids.
+ */
+export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
+  if (process.env.OFFLINE_DB === "1") return () => false;
+  const owner = await me();
+  const [saved, all] = await Promise.all([
+    getRotationRecipeIds(),
+    db.select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods }).from(recipes).where(eq(recipes.ownerId, owner)),
+  ]);
+  const shown = all.filter((r) => isOnWheel(r, saved));
+  const names = new Set(shown.map((r) => dishKey(r.title)));
+  const titleOf = new Map(all.map((r) => [r.id, r.title]));
+  return (recipeId: number) => saved.has(recipeId) || names.has(dishKey(titleOf.get(recipeId) ?? ""));
+}
+
+/** Her newest note on each dish, by name, because older plans left one dish with several recipes. */
+async function getLastNotes(): Promise<(title: string) => LastNote | null> {
   const rows = await db
-    .select({ id: recipes.id, title: recipes.title })
-    .from(listMembers)
-    .innerJoin(lists, eq(listMembers.listId, lists.id))
-    .innerJoin(recipes, eq(listMembers.recipeId, recipes.id))
-    .where(eq(lists.name, ROTATION_LIST));
-  return new Map(rows.map((r) => [r.title.trim().toLowerCase(), r.id]));
+    .select({ title: planMeals.title, text: planMeals.note, date: planMeals.date })
+    .from(planMeals)
+    .where(and(mealOf(await me()), eq(planMeals.status, "done"), isNotNull(planMeals.note)))
+    .orderBy(desc(planMeals.date), desc(planMeals.id));
+  const newest = new Map<string, LastNote>();
+  for (const { title, text, date } of rows) if (text && !newest.has(dishKey(title))) newest.set(dishKey(title), { text, date });
+  return (title) => newest.get(dishKey(title)) ?? null;
+}
+
+export async function getLastNote(title: string): Promise<LastNote | null> {
+  if (process.env.OFFLINE_DB === "1") return null;
+  return (await getLastNotes())(title);
+}
+
+/** Every time she has made something, newest first. The same dish made twice is two meals. */
+export async function getMadeMeals(): Promise<MadeTime[]> {
+  if (process.env.OFFLINE_DB === "1") return [];
+  const made = and(mealOf(await me()), eq(planMeals.status, "done"));
+  const [rows, shots, onWheel] = await Promise.all([
+    db
+      .select({ meal: planMeals, imageUrl: recipes.imageUrl, plate: recipes.plate, x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom })
+      .from(planMeals)
+      .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+      .where(made)
+      .orderBy(desc(planMeals.date), desc(planMeals.position), desc(planMeals.id)),
+    db
+      .select({ id: photos.id, recipeId: photos.recipeId, mealId: photos.planMealId, url: photos.url })
+      .from(photos)
+      .where(inArray(photos.recipeId, db.select({ id: planMeals.recipeId }).from(planMeals).where(made)))
+      .orderBy(desc(photos.isCover), asc(photos.position), asc(photos.id)),
+    getOnWheel(),
+  ]);
+  const cover = new Map<number, string>();
+  const own = new Map<number, string>();
+  for (const s of shots) if (!cover.has(s.recipeId)) cover.set(s.recipeId, s.url);
+  // A photo changed later is added after the first one, so the last one wins.
+  for (const s of [...shots].sort((a, b) => a.id - b.id)) if (s.mealId !== null) own.set(s.mealId, s.url);
+  return rows.map(({ meal, imageUrl, plate, x, y, zoom }) => {
+    const main = cover.get(meal.recipeId) ?? imageUrl;
+    const photoUrl = own.get(meal.id) ?? null;
+    return {
+      mealId: meal.id,
+      recipeId: meal.recipeId,
+      title: meal.title,
+      date: meal.date,
+      rating: meal.rating,
+      note: meal.note,
+      inRotation: onWheel(meal.recipeId),
+      period: meal.period as PlanPeriod,
+      photoUrl,
+      imageUrl: main,
+      plate,
+      // Where the photo's circle sits was set on the recipe's main photo and means nothing on another.
+      crop: photoUrl && photoUrl !== main ? null : { x, y, zoom },
+    };
+  });
+}
+
+/** The saved recipe a dish goes by. `macros` are the recipe's own, or null when it has none or the plan just made it. */
+type SavedDish = { id: number; title: string; shown?: boolean; macros: ReturnType<typeof macroColumns> | null };
+
+/**
+ * Every saved recipe by dish, one each. This is the only place that decides whether a recipe is a repeat. Where old plans
+ * left several copies it takes the one she'd know: on the wheel, else her own, else made most, else with a photo, else the newest.
+ */
+export async function savedDishes(owner: number, q: Tx | typeof db = db): Promise<Map<string, SavedDish>> {
+  const has = <T>(rows: { id: T }[]) => new Set(rows.map((r) => r.id));
+  const all = await q
+    .select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods, calories: recipes.calories, proteinG: recipes.proteinG, carbsG: recipes.carbsG, fatG: recipes.fatG, fiberG: recipes.fiberG })
+    .from(recipes)
+    .where(eq(recipes.ownerId, owner));
+  const wheel = has(await q.select({ id: listMembers.recipeId }).from(listMembers).innerJoin(lists, eq(listMembers.listId, lists.id)).where(and(eq(lists.ownerId, owner), eq(lists.name, ROTATION_LIST))));
+  const pictured = has(await q.selectDistinct({ id: photos.recipeId }).from(photos).where(inArray(photos.recipeId, recipesOf(owner))));
+  const made = new Map((await q.select({ id: cooks.recipeId, n: sql<number>`count(*)::int` }).from(cooks).where(inArray(cooks.recipeId, recipesOf(owner))).groupBy(cooks.recipeId)).map((r) => [r.id, r.n]));
+
+  const own = (r: (typeof all)[number]) => r.mealPeriods.length > 0 && !r.tags.includes("meal plan");
+  const rank = (r: (typeof all)[number]) => [wheel.has(r.id) ? 1 : 0, own(r) ? 1 : 0, made.get(r.id) ?? 0, pictured.has(r.id) ? 1 : 0, r.id];
+  const better = (a: number[], b: number[]) => {
+    const i = a.findIndex((n, k) => n !== b[k]);
+    return i >= 0 && a[i] > b[i];
+  };
+  const best = new Map<string, (typeof all)[number]>();
+  for (const r of all) {
+    const now = best.get(dishKey(r.title));
+    if (!now || better(rank(r), rank(now))) best.set(dishKey(r.title), r);
+  }
+  return new Map(
+    [...best].map(([key, r]) => {
+      const { id, title, calories, proteinG, carbsG, fatG, fiberG } = r;
+      return [key, { id, title, shown: wheel.has(id) || own(r), macros: calories == null ? null : { calories, proteinG: proteinG ?? 0, carbsG, fatG: fatG ?? 0, fiberG } }];
+    }),
+  );
+}
+
+/** The recipe on the Recipes page that one about to be added repeats: the same dish, or read from the same link. */
+export async function findTwin(title: string, sourceUrl: string | null): Promise<SavedTwin | null> {
+  if (process.env.OFFLINE_DB === "1") return null;
+  const dish = title.trim() ? (await savedDishes(await me())).get(dishKey(title)) : undefined;
+  let id = dish?.shown ? dish.id : undefined;
+  if (id === undefined && sourceUrl?.trim()) {
+    const [same] = await db.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.ownerId, await me()), eq(recipes.sourceUrl, sourceUrl.trim()))).orderBy(desc(recipes.id)).limit(1);
+    id = same?.id;
+  }
+  if (id === undefined) return null;
+  const [r] = await db.select().from(recipes).where(eq(recipes.id, id));
+  if (!r) return null;
+  const [photo] = await db.select({ url: photos.url }).from(photos).where(eq(photos.recipeId, id)).orderBy(desc(photos.isCover), asc(photos.position)).limit(1);
+  return { id, title: r.title, plate: r.plate, photoUrl: photo?.url ?? r.imageUrl, crop: { x: r.photoFocusX, y: r.photoFocusY, zoom: r.photoZoom } };
 }
 
 function macroColumns(m: PlanDish["macros"]) {
@@ -114,7 +241,10 @@ const groceryName = (g: PlanWeek["groceries"][number]) => (g.amount ? `${g.item}
 
 /** Saves a parsed week. Everything goes in one transaction: a half-imported week is worse than none. */
 export async function importWeek(week: PlanWeek, raw: string): Promise<number> {
-  const rotation = await rotationRecipeIds();
+  // Ellie, Dec 26: a repeat "shouldn't count as a new thing". The same reply pasted twice is the plan she already has.
+  const now = await getCurrentWeek();
+  if (now?.raw === raw) return now.id;
+  const owner = await me();
 
   return db.transaction(async (tx) => {
     let groceryListId: number | null = null;
@@ -124,7 +254,7 @@ export async function importWeek(week: PlanWeek, raw: string): Promise<number> {
       const old = await tx
         .select({ id: planWeeks.groceryListId })
         .from(planWeeks)
-        .where(isNotNull(planWeeks.groceryListId));
+        .where(and(eq(planWeeks.ownerId, owner), isNotNull(planWeeks.groceryListId)));
       const oldIds = old.map((o) => o.id).filter((id): id is number => id !== null);
       // Feedback r8: what she typed in herself moves to the new list, unless she has ticked it off. It has no aisle.
       const own = oldIds.length
@@ -137,7 +267,7 @@ export async function importWeek(week: PlanWeek, raw: string): Promise<number> {
 
       const [list] = await tx
         .insert(groceryLists)
-        .values({ name: `Week of ${week.week_of}`, isAuto: false, position: -1 })
+        .values({ ownerId: owner, name: `Week of ${week.week_of}`, isAuto: false, position: -1 })
         .returning({ id: groceryLists.id });
       groceryListId = list.id;
       for (const [i, item] of own.entries()) {
@@ -159,58 +289,64 @@ export async function importWeek(week: PlanWeek, raw: string): Promise<number> {
 
     const [w] = await tx
       .insert(planWeeks)
-      .values({ weekOf: week.week_of, targets: week.targets, notes: week.notes ?? null, raw, groceryListId })
+      .values({ ownerId: owner, weekOf: week.week_of, targets: week.targets, notes: week.notes ?? null, raw, groceryListId })
       .returning({ id: planWeeks.id });
 
     const keys = new Set(week.meals.map((m) => m.id));
     const isLeftover = (m: PlanWeek["meals"][number]) => !!m.leftover_of && keys.has(m.leftover_of);
-    const recipeByKey = new Map<string, number>();
+    const recipeByKey = new Map<string, SavedDish>();
+    const dishes = await savedDishes(owner, tx);
+    // Ellie, Dec 26: "I want the old recipe card to show up and not a new one." A dish she has already, from any week or
+    // earlier in this one, is that recipe, with its own amounts, steps, photo and calories. Only a new dish makes a recipe.
+    const cardFor = async (dish: PlanDish, period: PlanPeriod): Promise<SavedDish> => {
+      const key = dishKey(dish.title);
+      const card = dishes.get(key) ?? { id: await insertRecipe(tx, owner, dish, period), title: dish.title, macros: null };
+      dishes.set(key, card);
+      return card;
+    };
 
     // Cooked meals first, then leftovers, so a leftover can reuse the recipe
     // of the night it was cooked. Positions keep Claude's order either way.
     for (const meal of [...week.meals.filter((m) => !isLeftover(m)), ...week.meals.filter(isLeftover)]) {
       {
-        let recipeId: number;
         const cookedAs = meal.leftover_of ? recipeByKey.get(meal.leftover_of) : undefined;
-        if (cookedAs !== undefined) recipeId = cookedAs;
-        else if (meal.rotation && rotation.has(meal.title.trim().toLowerCase())) {
-          recipeId = rotation.get(meal.title.trim().toLowerCase())!;
-        } else recipeId = await insertRecipe(tx, meal, meal.period);
-        recipeByKey.set(meal.id, recipeId);
+        const card = cookedAs ?? (await cardFor(meal, meal.period));
+        recipeByKey.set(meal.id, card);
 
         const position = week.meals.indexOf(meal);
         const [row] = await tx
           .insert(planMeals)
           .values({
             weekId: w.id,
-            recipeId,
+            recipeId: card.id,
             planKey: meal.id,
             date: meal.date,
             period: meal.period,
             position,
-            title: meal.title,
+            // "Leftover chili" keeps its name; a repeat goes by the name on its card.
+            title: cookedAs ? meal.title : card.title,
             servings: meal.servings,
             minutes: meal.minutes ? Math.round(meal.minutes) : null,
             leftoverOfKey: meal.leftover_of ?? null,
-            ...macroColumns(meal.macros),
+            ...(card.macros ?? macroColumns(meal.macros)),
           })
           .returning({ id: planMeals.id });
 
         for (const [i, alt] of meal.alternates.entries()) {
-          const altRecipe = await insertRecipe(tx, alt, meal.period);
+          const altCard = await cardFor(alt, meal.period);
           await tx.insert(planMeals).values({
             weekId: w.id,
-            recipeId: altRecipe,
+            recipeId: altCard.id,
             planKey: `${meal.id}~alt${i + 1}`,
             date: meal.date,
             period: meal.period,
             position,
-            title: alt.title,
+            title: altCard.title,
             servings: alt.servings,
             minutes: alt.minutes ? Math.round(alt.minutes) : null,
             status: "alternate",
             alternateOf: row.id,
-            ...macroColumns(alt.macros),
+            ...(altCard.macros ?? macroColumns(alt.macros)),
           });
         }
       }
@@ -234,7 +370,7 @@ function macrosOf(row: Pick<PlanMealRow, "calories" | "proteinG" | "fatG" | "fib
 export async function getCurrentWeek() {
   // `npm run dev:offline` has no database: no week, so home shows the wheel.
   if (process.env.OFFLINE_DB === "1") return null;
-  const [week] = await db.select().from(planWeeks).orderBy(desc(planWeeks.id)).limit(1);
+  const [week] = await db.select().from(planWeeks).where(eq(planWeeks.ownerId, await me())).orderBy(desc(planWeeks.id)).limit(1);
   return week ?? null;
 }
 
@@ -253,7 +389,7 @@ export async function nextMealId(today: string): Promise<number | null> {
 /** The list Claude filled last. A week that came without groceries leaves the one before in use, as the import note says. */
 export async function getWeekListId(): Promise<number | null> {
   if (process.env.OFFLINE_DB === "1") return null;
-  const [week] = await db.select({ id: planWeeks.groceryListId }).from(planWeeks).where(isNotNull(planWeeks.groceryListId)).orderBy(desc(planWeeks.id)).limit(1);
+  const [week] = await db.select({ id: planWeeks.groceryListId }).from(planWeeks).where(and(eq(planWeeks.ownerId, await me()), isNotNull(planWeeks.groceryListId))).orderBy(desc(planWeeks.id)).limit(1);
   return week?.id ?? null;
 }
 
@@ -266,7 +402,7 @@ export async function getDeckData(): Promise<DeckData | null> {
   if (!week) return null;
 
   const rows = await db
-    .select({ meal: planMeals, imageUrl: recipes.imageUrl, method: recipes.method })
+    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes })
     .from(planMeals)
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(eq(planMeals.weekId, week.id))
@@ -278,18 +414,30 @@ export async function getDeckData(): Promise<DeckData | null> {
     .from(listMembers)
     .innerJoin(lists, eq(listMembers.listId, lists.id))
     .innerJoin(recipes, eq(listMembers.recipeId, recipes.id))
-    .where(eq(lists.name, ROTATION_LIST));
+    .where(and(eq(lists.ownerId, await me()), eq(lists.name, ROTATION_LIST)));
 
-  const rotationIds = new Set(rotation.map((r) => r.id));
+  const [onWheel, lastNote] = [await getOnWheel(), await getLastNotes()];
   const queued = rows.filter((r) => r.meal.status === "queued");
+  const planned = new Set(queued.map((r) => dishKey(r.meal.title)));
   // Feedback r5: skipped meals she can still make. One already swapped into another slot (its copy's key ends
   // "~week<id>") is back in the plan, so it isn't listed twice.
   const skipped = rows.filter(
-    (r) => r.meal.status === "skipped" && !rows.some((c) => c.meal.planKey.endsWith(`~week${r.meal.id}`) && c.meal.status !== "swapped"),
+    (r) =>
+      // A swapped-out copy says nothing new: the meal it was copied from is listed again.
+      (r.meal.status === "skipped" || (r.meal.status === "swapped" && !/~week\d+$/.test(r.meal.planKey))) &&
+      !rows.some((c) => c.meal.planKey.endsWith(`~week${r.meal.id}`) && c.meal.status !== "swapped"),
   );
 
   // Feedback r8: the log also lists what she made.
   const made = rows.filter((r) => r.meal.status === "done");
+  // Ellie, Dec 25: "the meals that I made ... I just want to see all of them": every week before this one too, and since
+  // Dec 26 what was skipped then. What was swapped out is left behind with its week.
+  const earlier = await db
+    .select({ meal: planMeals, imageUrl: recipes.imageUrl })
+    .from(planMeals)
+    .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+    .where(and(mealOf(week.ownerId), ne(planMeals.weekId, week.id), inArray(planMeals.status, ["done", "skipped"])))
+    .orderBy(desc(planMeals.date), desc(planMeals.position), desc(planMeals.id));
 
   // Everything a card or a swap can show, not just the meals waiting.
   const recipeIds = [...new Set([...rows.map((r) => r.meal.recipeId), ...rotation.map((r) => r.id)])];
@@ -297,8 +445,20 @@ export async function getDeckData(): Promise<DeckData | null> {
   const shots = recipeIds.length
     ? await db.select({ recipeId: photos.recipeId, url: photos.url }).from(photos).where(inArray(photos.recipeId, recipeIds)).orderBy(desc(photos.isCover), asc(photos.position))
     : [];
+  const earlierIds = [...new Set(earlier.map((r) => r.meal.recipeId))].filter((id) => !recipeIds.includes(id));
+  const earlierShots = earlierIds.length
+    ? await db.select({ recipeId: photos.recipeId, url: photos.url }).from(photos).where(inArray(photos.recipeId, earlierIds)).orderBy(desc(photos.isCover), asc(photos.position))
+    : [];
   const photoOf = new Map<number, string>();
-  for (const s of shots) if (!photoOf.has(s.recipeId)) photoOf.set(s.recipeId, s.url);
+  for (const s of [...shots, ...earlierShots]) if (!photoOf.has(s.recipeId)) photoOf.set(s.recipeId, s.url);
+  // The same dish from another week is another recipe, so a photo of it counts here too.
+  const bare = [...rows.map((r) => ({ id: r.meal.recipeId, title: r.title })), ...rotation].filter((r) => !photoOf.has(r.id));
+  const namesakes = bare.length
+    ? await db.select({ title: recipes.title, url: photos.url }).from(photos).innerJoin(recipes, eq(photos.recipeId, recipes.id)).where(eq(recipes.ownerId, week.ownerId)).orderBy(desc(photos.isCover), desc(photos.id))
+    : [];
+  const photoByName = new Map<string, string>();
+  for (const s of namesakes) if (!photoByName.has(dishKey(s.title))) photoByName.set(dishKey(s.title), s.url);
+  const optionPhoto = (recipeId: number, title: string, imageUrl: string | null) => photoOf.get(recipeId) ?? imageUrl ?? photoByName.get(dishKey(title)) ?? null;
   const stepsBy = new Map<number, string[]>();
   for (const r of rows) if (!stepsBy.has(r.meal.recipeId)) stepsBy.set(r.meal.recipeId, stepsOf(r.method));
   for (const r of rotation) if (!stepsBy.has(r.id)) stepsBy.set(r.id, stepsOf(r.method));
@@ -324,19 +484,24 @@ export async function getDeckData(): Promise<DeckData | null> {
     steps: stepsBy.get(recipeId) ?? [],
   });
 
-  const toDeck = ({ meal, imageUrl }: (typeof rows)[number]): DeckMeal => {
+  const titleOf = new Map(rows.map((r) => [r.meal.id, r.meal.title]));
+  const recipeTitle = new Map(rows.map((r) => [r.meal.recipeId, r.title]));
+  const toDeck = ({ meal, imageUrl, notes }: Pick<(typeof rows)[number], "meal" | "imageUrl" | "notes">): DeckMeal => {
     const period = meal.period as PlanPeriod;
     const swapOptions: SwapOption[] = dedupeSwaps([
       ...rows
         .filter((r) => r.meal.status === "alternate" && r.meal.alternateOf === (meal.alternateOf ?? meal.id))
         .filter((r) => r.meal.id !== meal.id)
-        .map((r): SwapOption => ({ key: `alt:${r.meal.id}`, source: "alternate", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, r.imageUrl) })),
+        .map((r): SwapOption => ({ key: `alt:${r.meal.id}`, source: "alternate", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, optionPhoto(r.meal.recipeId, r.title, r.imageUrl)) })),
       ...rows
-        .filter((r) => r.meal.period === period && ["skipped", "swapped", "done"].includes(r.meal.status) && r.meal.recipeId !== meal.recipeId)
-        .map((r): SwapOption => ({ key: `week:${r.meal.id}`, source: "week", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, r.imageUrl), when: WHEN[r.meal.status] })),
+        .filter((r) => r.meal.period === period && ["skipped", "swapped", "done"].includes(r.meal.status))
+        // Nor its own leftovers, or what it's leftovers of. A repeat under its own name goes in dedupeSwaps.
+        .filter((r) => r.meal.recipeId !== meal.recipeId || !(r.meal.leftoverOfKey || meal.leftoverOfKey))
+        .map((r): SwapOption => ({ key: `week:${r.meal.id}`, source: "week", title: r.meal.title, macros: macrosOf(r.meal), minutes: r.meal.minutes, ...cookable(r.meal.recipeId, optionPhoto(r.meal.recipeId, r.title, r.imageUrl)), when: WHEN[r.meal.status] })),
       ...rotation
-        .filter((r) => r.mealPeriods.includes(RECIPE_PERIOD[period]) && r.id !== meal.recipeId)
-        .map((r): SwapOption => ({ key: `rot:${r.id}`, source: "rotation", title: r.title, macros: macrosOf(r), minutes: r.cookMinutes, ...cookable(r.id, r.imageUrl) })),
+        // Ellie, Dec 26: nothing that's already in the plan. One she can trade days with is offered as that instead.
+        .filter((r) => r.mealPeriods.includes(RECIPE_PERIOD[period]) && r.id !== meal.recipeId && !planned.has(dishKey(r.title)))
+        .map((r): SwapOption => ({ key: `rot:${r.id}`, source: "rotation", title: r.title, macros: macrosOf(r), minutes: r.cookMinutes, ...cookable(r.id, optionPhoto(r.id, r.title, r.imageUrl)) })),
     ], meal.title);
     return {
       id: meal.id,
@@ -350,11 +515,16 @@ export async function getDeckData(): Promise<DeckData | null> {
       macros: macrosOf(meal),
       leftoverOf: meal.leftoverOfKey ? byKey.get(meal.leftoverOfKey)?.title ?? null : null,
       ...cookable(meal.recipeId, imageUrl),
+      swapPhotoUrl: optionPhoto(meal.recipeId, recipeTitle.get(meal.recipeId) ?? meal.title, imageUrl),
       status: meal.status as DeckMeal["status"],
       recipeId: meal.recipeId,
-      inRotation: rotationIds.has(meal.recipeId),
+      inRotation: onWheel(meal.recipeId),
       rating: meal.rating,
       note: meal.note,
+      lastNote: meal.status === "queued" ? lastNote(meal.title) : null,
+      recipeNotes: notes,
+      swappedTo: meal.swappedTo,
+      swappedFor: titleOf.get(meal.swappedTo ?? -1) ?? null,
       swapOptions,
     };
   };
@@ -380,6 +550,28 @@ export async function getDeckData(): Promise<DeckData | null> {
     meals,
     skipped: skipped.map(toDeck),
     made: made.map(toDeck),
+    // A list to look back on, so no swap options, ingredients or steps: the recipe sheet loads its own.
+    earlier: earlier.map(({ meal, imageUrl }) => ({
+      id: meal.id,
+      planKey: meal.planKey,
+      date: meal.date,
+      period: meal.period as PlanPeriod,
+      position: meal.position,
+      title: meal.title,
+      servings: meal.servings,
+      minutes: meal.minutes,
+      macros: macrosOf(meal),
+      leftoverOf: null,
+      imageUrl: photoOf.get(meal.recipeId) ?? imageUrl,
+      status: meal.status as DeckMeal["status"],
+      recipeId: meal.recipeId,
+      inRotation: onWheel(meal.recipeId),
+      rating: meal.rating,
+      note: meal.note,
+      swapOptions: [],
+      ingredients: [],
+      steps: [],
+    })),
     today: {
       date: serverToday,
       eatenByDate,
@@ -391,7 +583,7 @@ export async function getDeckData(): Promise<DeckData | null> {
 /* --------------------------------------------------------------- actions --- */
 
 async function getMeal(id: number) {
-  const [meal] = await db.select().from(planMeals).where(eq(planMeals.id, id));
+  const [meal] = await db.select().from(planMeals).where(and(eq(planMeals.id, id), mealOf(await me())));
   if (!meal) throw new Error("That meal isn't in the plan anymore.");
   return meal;
 }
@@ -427,7 +619,7 @@ export async function markSkipped(id: number) {
   const meal = await current(id);
   await db
     .update(planMeals)
-    .set({ status: "skipped", actedAt: new Date() })
+    .set({ status: "skipped", actedAt: new Date(), swappedTo: null })
     .where(and(eq(planMeals.id, meal.id), eq(planMeals.status, "queued")));
 }
 
@@ -445,6 +637,9 @@ export async function swapMeal(id: number, optionKey: string): Promise<void> {
   const [kind, raw] = optionKey.split(":");
   const ref = Number(raw);
   if (!Number.isInteger(ref)) throw new Error(`Unknown swap option "${optionKey}".`);
+  const owner = await me();
+  // The key comes from the browser, so what it points at has to be this person's as well.
+  if (kind === "alt" || kind === "week") await getMeal(ref);
 
   if (kind === "trade") {
     const other = await current(ref);
@@ -487,7 +682,7 @@ export async function swapMeal(id: number, optionKey: string): Promise<void> {
         .returning({ id: planMeals.id });
       replacementId = row.id;
     } else if (kind === "rot") {
-      const [recipe] = await tx.select().from(recipes).where(eq(recipes.id, ref));
+      const [recipe] = await tx.select().from(recipes).where(and(eq(recipes.id, ref), eq(recipes.ownerId, owner)));
       if (!recipe) throw new Error("That recipe is gone.");
       const [row] = await tx
         .insert(planMeals)
@@ -517,11 +712,14 @@ export async function swapMeal(id: number, optionKey: string): Promise<void> {
   });
 }
 
-/** Feedback r5: a skipped meal goes back in the plan on `date` (the device's today or tomorrow). */
+/**
+ * Feedback r5: a skipped or swapped-out meal goes back in the plan on `date`. What it was swapped for stays where it is,
+ * and `swappedTo` is kept so putBackMeal knows which of the two it was.
+ */
 export async function restoreMeal(id: number, date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("That isn't a date.");
   const meal = await getMeal(id);
-  if (meal.status !== "skipped") return;
+  if (meal.status !== "skipped" && meal.status !== "swapped") return;
   const onDay = await db
     .select({ period: planMeals.period, position: planMeals.position })
     .from(planMeals)
@@ -530,16 +728,48 @@ export async function restoreMeal(id: number, date: string) {
   await db
     .update(planMeals)
     .set({ status: "queued", actedAt: null, date, position: slotPosition(onDay, meal.period as PlanPeriod, meal.position) })
-    .where(and(eq(planMeals.id, id), eq(planMeals.status, "skipped")));
+    .where(and(eq(planMeals.id, id), eq(planMeals.status, meal.status)));
 }
 
-/** Undoes restoreMeal: skipped again, in its old place. */
+/** Undoes restoreMeal: skipped or swapped out again, in its old place. */
 export async function putBackMeal(id: number, place: { date: string; position: number }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(place.date) || !Number.isInteger(place.position)) throw new Error("That isn't a place in the plan.");
+  const meal = await getMeal(id);
   await db
     .update(planMeals)
-    .set({ status: "skipped", actedAt: new Date(), date: place.date, position: place.position })
+    .set({ status: meal.swappedTo ? "swapped" : "skipped", actedAt: new Date(), date: place.date, position: place.position })
     .where(and(eq(planMeals.id, id), eq(planMeals.status, "queued")));
+}
+
+const COPY = "~again";
+
+/** Ellie, Dec 26: any meal in History can be made again. The old one keeps its day and rating; a copy joins this week's plan on `date`. */
+export async function addMealAgain(id: number, date: string): Promise<number> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("That isn't a date.");
+  const [meal, week] = [await getMeal(id), await getCurrentWeek()];
+  if (!week) throw new Error("There's no week to add it to.");
+  const onDay = await db
+    .select({ period: planMeals.period, position: planMeals.position })
+    .from(planMeals)
+    .where(and(eq(planMeals.weekId, week.id), eq(planMeals.date, date), eq(planMeals.status, "queued")))
+    .orderBy(asc(planMeals.position), asc(planMeals.id));
+  const { recipeId, period, title, servings, minutes, calories, proteinG, carbsG, fatG, fiberG } = meal;
+  const [row] = await db
+    .insert(planMeals)
+    .values({
+      weekId: week.id,
+      planKey: `${meal.planKey}${COPY}${id}`,
+      date,
+      position: slotPosition(onDay, period as PlanPeriod, meal.position),
+      ...{ recipeId, period, title, servings, minutes, calories, proteinG, carbsG, fatG, fiberG },
+    })
+    .returning({ id: planMeals.id });
+  return row.id;
+}
+
+/** Undoes addMealAgain, while the copy is still waiting to be made. */
+export async function removeMealCopy(id: number) {
+  await db.delete(planMeals).where(and(eq(planMeals.id, id), mealOf(await me()), eq(planMeals.status, "queued"), like(planMeals.planKey, `%${COPY}%`)));
 }
 
 /** Reverses the last done/skip/swap on this card. */
@@ -558,6 +788,7 @@ export async function undoMeal(id: number): Promise<void> {
     meal = await getMeal(meal.swappedTo);
     id = meal.id;
   }
+  let place: { date: string; position: number } | null = null;
   await db.transaction(async (tx) => {
     if (meal.status === "done") {
       // Remove the cook this card logged: the newest one for the recipe.
@@ -572,6 +803,8 @@ export async function undoMeal(id: number): Promise<void> {
     if (meal.status === "swapped" && meal.swappedTo) {
       const [replacement] = await tx.select().from(planMeals).where(eq(planMeals.id, meal.swappedTo));
       if (replacement?.status === "queued") {
+        // It may have traded days since the swap, so the meal goes back where its stand-in is now.
+        place = { date: replacement.date, position: replacement.position };
         if (replacement.alternateOf !== null) {
           await tx.update(planMeals).set({ status: "alternate" }).where(eq(planMeals.id, replacement.id));
         } else {
@@ -582,7 +815,7 @@ export async function undoMeal(id: number): Promise<void> {
     if (meal.status !== "queued" && meal.status !== "alternate") {
       await tx
         .update(planMeals)
-        .set({ status: "queued", actedAt: null, swappedTo: null })
+        .set({ status: "queued", actedAt: null, swappedTo: null, ...(place ?? {}) })
         .where(eq(planMeals.id, id));
     }
   });
@@ -593,7 +826,7 @@ export async function weekMealCount(weekId: number) {
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(planMeals)
-    .where(and(eq(planMeals.weekId, weekId), inArray(planMeals.status, ["queued", "done", "skipped", "swapped"])));
+    .where(and(mealOf(await me()), eq(planMeals.weekId, weekId), inArray(planMeals.status, ["queued", "done", "skipped", "swapped"])));
   return row?.n ?? 0;
 }
 
@@ -607,16 +840,16 @@ export async function getRotationRecipeIds(): Promise<Set<number>> {
     .select({ id: listMembers.recipeId })
     .from(listMembers)
     .innerJoin(lists, eq(listMembers.listId, lists.id))
-    .where(eq(lists.name, ROTATION_LIST));
+    .where(and(eq(lists.ownerId, await me()), eq(lists.name, ROTATION_LIST)));
   return new Set(rows.map((r) => r.id));
 }
 
 /** Read-only: what the cooked sheet needs for one plan meal, or null if it's gone. */
 export async function getCookedMeal(mealId: number): Promise<CookedMeal | null> {
   if (process.env.OFFLINE_DB === "1") return null;
-  const [meal] = await db.select().from(planMeals).where(eq(planMeals.id, mealId));
+  const [meal] = await db.select().from(planMeals).where(and(eq(planMeals.id, mealId), mealOf(await me())));
   if (!meal) return null;
-  const rotation = await getRotationRecipeIds();
+  const onWheel = await getOnWheel();
   const [photo] = await db
     .select({ url: photos.url })
     .from(photos)
@@ -629,7 +862,8 @@ export async function getCookedMeal(mealId: number): Promise<CookedMeal | null> 
     title: meal.title,
     rating: meal.rating,
     note: meal.note,
-    inRotation: rotation.has(meal.recipeId),
+    inRotation: onWheel(meal.recipeId),
+    period: meal.period as PlanPeriod,
     photoUrl: photo?.url ?? null,
   };
 }
@@ -641,16 +875,18 @@ export async function rateMealRow(mealId: number, rating: number | null, note: s
   await db
     .update(planMeals)
     .set({ rating: r, note: note.trim() || null })
-    .where(eq(planMeals.id, mealId));
+    .where(and(eq(planMeals.id, mealId), mealOf(await me())));
 }
 
-/** Writes. Adds the meal's recipe to the Rotation list (made if it doesn't exist yet). */
+/** Writes. Adds the meal's recipe to the Rotation list (made if it doesn't exist yet), unless that dish is on the wheel already. */
 export async function saveMealToWheel(mealId: number) {
   const meal = await getMeal(mealId);
+  if ((await getOnWheel())(meal.recipeId)) return;
+  const owner = await me();
   await db.transaction(async (tx) => {
-    let [list] = await tx.select({ id: lists.id }).from(lists).where(eq(lists.name, ROTATION_LIST));
+    let [list] = await tx.select({ id: lists.id }).from(lists).where(and(eq(lists.ownerId, owner), eq(lists.name, ROTATION_LIST)));
     if (!list) {
-      [list] = await tx.insert(lists).values({ name: ROTATION_LIST }).returning({ id: lists.id });
+      [list] = await tx.insert(lists).values({ ownerId: owner, name: ROTATION_LIST }).returning({ id: lists.id });
     }
     await tx.insert(listMembers).values({ listId: list.id, recipeId: meal.recipeId }).onConflictDoNothing();
   });

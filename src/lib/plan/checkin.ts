@@ -2,10 +2,15 @@
  * The "Your week" check-in: what is stored on the device, and the one text "Copy for Claude" builds.
  * Pure and framework-free, so it can be unit-tested.
  */
+import { dishKey } from "@/lib/dish-key";
 import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod } from "./types";
 
-export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean };
+/** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
+type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; /** First added in the last month. */ isNew?: boolean };
+/** A recipe on the wheel, as the Recipes page has it. */
+export type WheelRecipe = { recipeId: number; title: string; periods: string[]; lastMade: string | null; photoUrl: string | null } & Look;
+export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
 
 /** What she didn't cook: skipped, or swapped (and for what). */
 export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null };
@@ -13,13 +18,12 @@ export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: 
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[] };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[] };
 
-const sameDish = (title: string) => title.trim().toLowerCase();
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
   const seen = new Set<string>();
-  return [...all].sort((a, b) => b.date.localeCompare(a.date)).filter((r) => !seen.has(sameDish(r.title)) && seen.add(sameDish(r.title)));
+  return [...all].sort((a, b) => b.date.localeCompare(a.date)).filter((r) => !seen.has(dishKey(r.title)) && seen.add(dishKey(r.title)));
 }
 /** The ratings inside the history, in the shape the copy uses. */
 export const ratingsOf = (history: HistoryMeal[]): Rated[] => history.flatMap((h) => (h.rating ? [{ ...h, rating: h.rating }] : []));
@@ -29,16 +33,50 @@ export type Dish = HistoryMeal & { lastMade: string; times: number };
 export function dishes(history: HistoryMeal[]): Dish[] {
   const byDish = new Map<string, HistoryMeal[]>();
   for (const h of [...history].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)) {
-    const key = sameDish(h.title);
+    const key = dishKey(h.title);
     byDish.set(key, [...(byDish.get(key) ?? []), h]);
   }
   return [...byDish.values()].map((cooks) => ({ ...(cooks.find((c) => c.rating) ?? cooks[0]), lastMade: cooks[0].date, times: cooks.length }));
 }
-export const TASTES = ["All", "Liked", "Didn’t like"] as const;
+/**
+ * "Recipes I've made" is every recipe she has: the dishes made from a plan, newest first, then the rest of the wheel
+ * (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"). A dish is listed once.
+ */
+export function recipeList(history: HistoryMeal[], wheel: WheelRecipe[]): { made: Dish[]; others: WheelRecipe[] } {
+  const twins = new Map(wheel.map((r) => [dishKey(r.title), r]));
+  const made = dishes(history).map((d) => {
+    const twin = twins.get(dishKey(d.title));
+    // An older plan's copy of a dish can lack the picture the wheel's one has.
+    return d.photoUrl || d.imageUrl || !twin ? d : { ...d, imageUrl: twin.photoUrl ?? twin.imageUrl, plate: twin.plate, crop: twin.crop };
+  });
+  const had = new Set(made.map((d) => dishKey(d.title)));
+  const others = [...twins].filter(([key]) => !had.has(key)).map(([, r]) => r);
+  return { made, others: others.sort((a, b) => (b.lastMade ?? "").localeCompare(a.lastMade ?? "") || a.title.localeCompare(b.title)) };
+}
+export const TASTES = ["All", "New"] as const;
 export type Taste = (typeof TASTES)[number];
-/** Liked is 4 or 5 stars and didn't like is 1 or 2, the same cut-offs Claude is given. */
-export const byTaste = (all: Dish[], taste: Taste) =>
-  taste === "All" ? all : all.filter((d) => d.rating !== null && (taste === "Liked" ? d.rating >= 4 : d.rating <= 2));
+export const byTaste = (all: Dish[], taste: Taste) => (taste === "All" ? all : all.filter((d) => d.isNew));
+
+export type RecipeList = { made: Dish[]; others: WheelRecipe[]; /** How many she deleted. */ hidden: number };
+const mealsOf = (history: HistoryMeal[], key: string) => history.filter((h) => dishKey(h.title) === key).map((h) => h.id);
+/**
+ * Without the recipes she deleted from the list. Deleting leaves a dish's meals out of the copy too, so Claude doesn't hear
+ * about it, and a dish comes back when she makes it again or puts one of its meals back.
+ */
+export function shownRecipes(history: HistoryMeal[], wheel: WheelRecipe[], s: Pick<CheckinState, "deleted" | "leftOut">): RecipeList {
+  const { made, others } = recipeList(history, wheel);
+  const gone = ({ title }: { title: string }) => s.deleted.includes(dishKey(title)) && mealsOf(history, dishKey(title)).every((id) => s.leftOut.includes(id));
+  const list = { made: made.filter((d) => !gone(d)), others: others.filter((r) => !gone(r)) };
+  return { ...list, hidden: made.length + others.length - list.made.length - list.others.length };
+}
+export function deleteRecipe(s: CheckinState, history: HistoryMeal[], title: string): Pick<CheckinState, "deleted" | "leftOut"> {
+  const key = dishKey(title);
+  return { deleted: [...new Set([...s.deleted, key])], leftOut: [...new Set([...s.leftOut, ...mealsOf(history, key)])] };
+}
+export function putBackRecipes(s: CheckinState, history: HistoryMeal[]): Pick<CheckinState, "deleted" | "leftOut"> {
+  const back = new Set(s.deleted.flatMap((key) => mealsOf(history, key)));
+  return { deleted: [], leftOut: s.leftOut.filter((id) => !back.has(id)) };
+}
 
 /** Ratings of meals she left out of the copy don't count, this week or later. */
 const counted = (all: Rated[], leftOut: number[]) => latestRatings(all.filter((r) => r.id === undefined || !leftOut.includes(r.id)));
@@ -65,6 +103,8 @@ export type CheckinState = {
   cycleOn: boolean;
   /** Meals she swiped out of the copy, by id, so they stay out. */
   leftOut: number[];
+  /** Dishes she deleted from "Recipes I've made", by dish key. They stay on the wheel. */
+  deleted: string[];
 };
 
 export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain"] as const;
@@ -82,7 +122,7 @@ export const AUTO = "auto";
 
 export const EMPTY_STATE: CheckinState = {
   text: {}, notes: "", prefs: "", avoid: "", goals: [], otherGoal: "", activity: "", weight: "",
-  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, leftOut: [],
+  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, leftOut: [], deleted: [],
 };
 
 export const STORAGE_KEY = "recipe-box:week-checkin@1";
@@ -128,6 +168,7 @@ export function reviveState(raw: string | null): CheckinState {
       cycle: phase ?? EMPTY_STATE.cycle,
       cycleOn: typeof o.cycleOn === "boolean" ? o.cycleOn : phase !== undefined,
       leftOut: Array.isArray(o.leftOut) ? o.leftOut.filter((x): x is number => Number.isInteger(x)) : [],
+      deleted: Array.isArray(o.deleted) ? o.deleted.filter((x): x is string => typeof x === "string") : [],
     };
   } catch {
     return EMPTY_STATE;
@@ -156,7 +197,7 @@ const missedLine = (m: MissedMeal) =>
 
 /** Everything Claude gets: each filled field on its own line, the ratings, then the reply-format instructions. */
 export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: Date, photos: number, rest: Omit<LastWeek, "made"> = { missed: [], targets: "" }): string {
-  const out: string[] = ["My week check-in from Recipe Box", ""];
+  const out: string[] = ["My week check-in from Figg", ""];
   const block = (...lines: (string | false)[]) => {
     const filled = lines.filter((l): l is string => Boolean(l));
     if (filled.length) out.push(...filled, "");
@@ -169,8 +210,8 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   block(field("How last week went", s.text.how));
   block(field("Leftovers to use", s.text.leftovers));
   // A meal of this week's that she swiped out of the copy stays out of the history too.
-  const told = new Set((meals ?? []).map((m) => sameDish(m.title)));
-  const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(sameDish(r.title)));
+  const told = new Set((meals ?? []).map((m) => dishKey(m.title)));
+  const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(dishKey(r.title)));
   const line = (rs: Rated[]) => rs.map((r) => `${r.title.trim()} (${r.rating}/5)`).join(", ");
   block(
     field("Recipes I don't like", line(rated.filter((r) => r.rating <= 2))),

@@ -1,6 +1,6 @@
 /**
  * Feedback round 1b (2026-12-21): Ellie's picks from the mockups.
- * - Tab bar: a Dusty Grape island with a white active pill, the orb nested at its right end.
+ * - Tab bar: a fig-purple island (Dusty Grape until Dec 26) with a white active pill. The orb left it on Dec 26.
  * - "Reduce the amount of dusty grape": Made it in a pale color, Swap and Skip text or icon only.
  * - Recipe wheel: the "Orbit" (photos on a big arc, the pick largest), with a + to add a recipe.
  * - Recipe sheet: close and Edit sit on one row (seen in the round 1 review).
@@ -10,7 +10,7 @@ import { DS, pinClock, reseed } from "./helpers";
 
 test.beforeEach(() => reseed());
 
-const GRAPE = "rgb(75, 78, 109)";
+const FIG = "rgb(93, 59, 102)";
 const WHITE = "rgb(255, 255, 255)";
 
 async function plan(page: Page) {
@@ -19,7 +19,7 @@ async function plan(page: Page) {
   await expect(page.locator("article").first()).toBeVisible();
 }
 
-test("R1b-1 tab bar: a Dusty Grape island, inset and rounded, with a white active pill", async ({ page }) => {
+test("R1b-1 tab bar: a fig-purple island, inset and rounded, with a white active pill", async ({ page }) => {
   await plan(page);
   const nav = page.getByRole("navigation", { name: "Primary" });
   const n = await nav.evaluate((el) => {
@@ -29,7 +29,7 @@ test("R1b-1 tab bar: a Dusty Grape island, inset and rounded, with a white activ
     const s = getComputedStyle(painted);
     return { bg: s.backgroundColor, radius: parseFloat(s.borderTopLeftRadius), left: r.left, right: innerWidth - r.right, width: r.width, top: r.top, bottom: r.bottom };
   });
-  expect(n.bg).toBe(GRAPE);
+  expect(n.bg).toBe(FIG);
   expect(n.radius).toBeGreaterThanOrEqual(24);
   expect(n.left).toBeGreaterThanOrEqual(8);
   expect(n.right).toBeGreaterThanOrEqual(8);
@@ -40,19 +40,22 @@ test("R1b-1 tab bar: a Dusty Grape island, inset and rounded, with a white activ
   expect(await active.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(WHITE);
 });
 
-test("R1b-2 tab bar: the voice orb sits inside the island at its right end", async ({ page }) => {
+test("R1b-2 tab bar: only the three tabs; voice mode opens from an open meal card, at its right end (Ellie, Dec 26)", async ({ page }) => {
   await plan(page);
-  // The painted island, not the nav's full-width wrapper.
-  const nav = await page.getByRole("navigation", { name: "Primary" }).evaluate((el) => {
-    const painted = [el, ...el.querySelectorAll<HTMLElement>("*")].find((x) => getComputedStyle(x).backgroundColor !== "rgba(0, 0, 0, 0)")!;
-    const r = painted.getBoundingClientRect();
-    return { x: r.x, y: r.y, width: r.width, height: r.height };
-  });
-  const orb = (await page.getByLabel("Voice mode").boundingBox())!;
-  const cy = orb.y + orb.height / 2;
-  expect(cy).toBeGreaterThanOrEqual(nav.y);
-  expect(cy).toBeLessThanOrEqual(nav.y + nav.height);
-  expect(Math.abs(nav.x + nav.width - (orb.x + orb.width))).toBeLessThanOrEqual(16);
+  const nav = page.getByRole("navigation", { name: "Primary" });
+  await expect(nav.getByRole("link")).toHaveText(["Plan", "Recipes", "Groceries"]);
+  await expect(nav.getByRole("button")).toHaveCount(0);
+  await expect(page.getByLabel(/voice mode/i)).toHaveCount(0);
+  const card = page.locator("article").first();
+  await expect(card.getByRole("link", { name: "Start cooking" })).toHaveCount(0);
+  await card.locator("[data-meal-toggle]").click();
+  const fig = card.getByRole("link", { name: "Start cooking" });
+  await expect(fig).toBeVisible();
+  await page.waitForTimeout(400);
+  const [c, o] = [(await card.boundingBox())!, (await fig.boundingBox())!];
+  expect(Math.abs(c.x + c.width - (o.x + o.width))).toBeLessThanOrEqual(16);
+  expect(o.y).toBeGreaterThanOrEqual(c.y);
+  expect(o.y + o.height).toBeLessThanOrEqual(c.y + c.height);
 });
 
 // R1b-3 (the colours of the in-card buttons) went in round 9 with the buttons themselves: see feedback-r9-cards.

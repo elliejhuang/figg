@@ -3,8 +3,12 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { clsx } from "clsx";
 import { VoiceLink } from "../voice/voice-link";
+import { Notes } from "../last-note";
 import { DetailTabs, type DetailTab } from "../detail-tabs";
+import { FoodIcon } from "../food-icons";
 import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal } from "@/lib/plan/types";
+import { EASE } from "@/lib/motion/curves";
+import { growFromCard } from "@/lib/motion/card-reveal";
 import { macroRow, splitIngredient } from "./format";
 
 // Feedback r1: one glide curve and length for every open/close, matching the swipe snap.
@@ -73,7 +77,7 @@ type Row = { amount: string; name: string; note: string | null };
  * open, it grows to its full height. The height is measured and animated, so the card glides instead of popping.
  * Feedback r5: open, it shows either tab, and glides between their heights too.
  */
-function Details({ items, steps, tab, open, reduced, panelId, tabId }: { items: Row[]; steps: string[]; tab: DetailTab; open: boolean; reduced: boolean; panelId: string; tabId: string }) {
+function Details({ items, steps, notes, tab, open, reduced, panelId, tabId }: { items: Row[]; steps: string[]; notes: React.ReactNode; tab: DetailTab; open: boolean; reduced: boolean; panelId: string; tabId: string }) {
   const inner = useRef<HTMLDivElement>(null);
   const [h, setH] = useState<{ preview: number; full: number } | null>(null);
 
@@ -120,37 +124,38 @@ function Details({ items, steps, tab, open, reduced, panelId, tabId }: { items: 
             <ul>
               {items.map((row, n) => (
                 <li key={n} className="flex gap-3 py-1 text-[15px] leading-5">
-                  <span className="w-16 shrink-0 text-grape tabular-nums">{row.amount}</span>
+                  <span className="w-16 shrink-0 text-fig tabular-nums">{row.amount}</span>
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {row.name}
-                    {row.note && <span className="ml-1.5 text-[13px] text-grape">{row.note}</span>}
+                    {row.note && <span className="ml-1.5 text-[13px] text-fig">{row.note}</span>}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            open && <p className="py-1 text-[15px] leading-5 text-grape">No ingredients listed</p>
+            open && <p className="py-1 text-[15px] leading-5 text-fig">No ingredients listed</p>
           )
         ) : steps.length ? (
           <ol>
             {steps.map((step, n) => (
               <li key={n} className="flex gap-3 py-1.5 text-[15px] leading-[22px]">
-                <span aria-hidden className="w-4 shrink-0 text-grape tabular-nums">{n + 1}</span>
+                <span aria-hidden className="w-4 shrink-0 text-fig tabular-nums">{n + 1}</span>
                 <span className="min-w-0 [overflow-wrap:anywhere]">{step}</span>
               </li>
             ))}
           </ol>
         ) : (
-          <p className="py-1 text-[15px] leading-5 text-grape">No steps listed</p>
+          <p className="py-1 text-[15px] leading-5 text-fig">No steps listed</p>
         )}
+        {tab === "steps" && notes}
       </div>
     </div>
   );
 }
 
 const ACTIONS = {
-  done: { label: "Made it", cls: "bg-grape text-white" },
-  swap: { label: "Swap", cls: "bg-sky-soft text-ink" },
+  done: { label: "Made it", cls: "bg-fig text-white" },
+  swap: { label: "Swap", cls: "bg-sage text-ink" },
   skip: { label: "Skip", cls: "bg-[#d1d1d6] text-ink" },
 } as const;
 type ActionKey = keyof typeof ACTIONS;
@@ -182,9 +187,19 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
   const g = useRef<{ id: number; sx: number; sy: number; base: number; on: boolean; last: { x: number; t: number }; v: number } | null>(null);
   const moved = useRef(false);
   const box = useRef<HTMLElement>(null);
+  const face = useRef<HTMLDivElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const uid = useId();
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // A swap changes the meal, not the card: the new one settles into the same place once the list has slid away.
+  const shownTitle = useRef(meal.title);
+  useLayoutEffect(() => {
+    if (shownTitle.current === meal.title) return;
+    shownTitle.current = meal.title;
+    const move = reduced ? null : { transform: ["translateY(6px)", "none"] };
+    for (const el of face.current?.children ?? []) if (!el.matches('[role="tablist"]')) el.animate({ opacity: [0, 1], ...move }, { duration: 260, easing: EASE });
+  }, [meal.title, reduced]);
 
   const rest = swiped === "left" ? -REST.left : swiped === "right" ? REST.right : 0;
   const x = exit ? (reduced ? 0 : (exit === "done" ? 1 : -1) * (w + GAP * 2)) : (drag ?? rest);
@@ -267,8 +282,6 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
   };
 
   const macros = macroRow(meal.macros);
-  // Feedback r1: macros are plain numbers on one line, no rings.
-  const macroLine = [`${macros[0].value} kcal`, `${macros[1].value} protein`, `${macros[2].value} fat`, `${macros[3].value} fiber`].join(" · ");
   const meta = [PERIOD_LABEL[meal.period], meal.minutes ? `${meal.minutes} min` : null].filter(Boolean).join(" · ");
   const rows = useMemo(() => meal.ingredients.map((i) => splitIngredient(i.amount, i.name)), [meal.ingredients]);
   const tab = open ? tabWanted : "ingredients";
@@ -341,6 +354,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
           </button>
         ))}
       <div
+        ref={face}
         className="relative overflow-hidden rounded-[24px]"
         style={{
           backgroundColor: PERIOD_COLOR[meal.period],
@@ -357,25 +371,37 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
           className="block w-full cursor-pointer rounded-none p-5 pb-3 text-left hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
         >
           {/* Feedback r9: "even more subtle": smaller, and as light as it can go and still read on all three card colours. */}
-          <span data-meal-meta className="block text-[12px] leading-5 text-[#5c5e74]">{meta}</span>
+          <span className="flex items-center gap-1.5">
+            <FoodIcon name={meal.period} size={24} className="-my-0.5 -ml-0.5 shrink-0" />
+            <span data-meal-meta className="block text-[12px] leading-5 text-fig">{meta}</span>
+          </span>
           <span data-meal-title className={clsx("mt-2 text-[24px] leading-8 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]", open ? "block" : "line-clamp-4")}>
             {meal.title}
           </span>
-          {meal.leftoverOf && <span className="mt-1 block text-[13px] leading-5 text-grape">Leftover of {meal.leftoverOf}</span>}
-          <span className="mt-2 block text-[13px] leading-5 text-grape tabular-nums">{macroLine}</span>
+          {meal.leftoverOf && <span className="mt-1 block text-[13px] leading-5 text-fig">Leftover of {meal.leftoverOf}</span>}
+          {/* Ellie, Dec 26: "macros can be a little bit more prominent. Right now, that's a little hard to see". Still plain
+              numbers, no rings (feedback r1): each one bold over its name, in the card's own dark ink. */}
+          <span data-meal-macros className="mt-3 grid grid-cols-4 gap-2 tabular-nums">
+            {macros.map(({ label, value }, i) => (
+              <span key={label} className="block min-w-0">
+                <span className="block text-[17px] leading-6 font-semibold whitespace-nowrap text-ink">{value}</span>{" "}
+                <span className="block text-[13px] leading-[18px] text-fig">{i === 0 ? "kcal" : label.toLowerCase()}</span>
+              </span>
+            ))}
+          </span>
         </button>
 
-        {/* The open card's voice button: in the corner beside the meal label, clear of the title, so nothing moves when it
+        {/* The open card's way into cooking it: in the corner beside the meal label, clear of the title, so nothing moves when it
             appears. Only the open card has one, since every orb on the page keeps animating. */}
         {open && (
-          <VoiceLink href={`${cookHref}?listen=1`} label="Cook with voice" size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
+          <VoiceLink href={`${cookHref}?page=ingredients`} label="Start cooking" onOpen={async () => face.current && growFromCard(meal.id, face.current)} size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
         )}
 
         <DetailTabs label="Meal details" className="mx-5 mt-1" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
 
         {/* Feedback r1: tapping the preview opens it too (the button above is the keyboard path). Open, it's for reading: a tap there only puts a swiped card back. */}
         <div onClick={open && !swiped ? undefined : tap} className={open ? undefined : "cursor-pointer"}>
-          <Details items={rows} steps={meal.steps} tab={tab} open={open} reduced={reduced} panelId={`${uid}-panel`} tabId={`${uid}-${tab}`} />
+          <Details items={rows} steps={meal.steps} notes={<Notes recipe={meal.recipeNotes} last={meal.lastNote} className="pt-3" />} tab={tab} open={open} reduced={reduced} panelId={`${uid}-panel`} tabId={`${uid}-${tab}`} />
         </div>
 
         <Collapse open={open} reduced={reduced}>

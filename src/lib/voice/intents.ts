@@ -18,6 +18,26 @@ export type Answer =
 
 const ML_PER_CUP = 236.588;
 
+/**
+ * Cup weights for spoken answers where the food table has none, or files the food under something heavier or lighter
+ * (pumpkin puree under pumpkin). Kept apart from the table, which the recipes' calories are worked out from.
+ */
+const CUP_G: [RegExp, number | null][] = [
+  // Sold by the scoop, and too different from one another to guess.
+  [/\bprotein powder\b/, null],
+  [/\b(reddi.?whi?p|whipped cream|cool whip)\b/, 40],
+  [/\begg whites?\b/, 243],
+  [/\bpumpkin (puree|purée)\b/, 245],
+  [/\bsalsa\b/, 240],
+  [/\b(yogh?urt|oikos)\b/, 245],
+];
+
+/** What a cup of a food weighs in grams, or null when that isn't known. */
+export function cupGrams(food: string): number | null {
+  const own = CUP_G.find(([pattern]) => pattern.test(food.toLowerCase()));
+  return own ? own[1] : (lookupFood(food)?.gramsPerCup ?? null);
+}
+
 /* Spoken numbers come back as words or fractions; turn them into digits. */
 const SPOKEN: [RegExp, string][] = [
   [/\bone and a half\b/g, "1.5"],
@@ -119,14 +139,17 @@ export function convert(
   const fromFamily = unitFamily(from);
   const toFamily = unitFamily(to);
   const what = food ? ` of ${food}` : "";
-  const lead = `${speakable(quantity, spokenUnit(fromHeard))}${what} is`;
+  // The number she asked for comes first: "245 grams in 1 cup of Greek yogurt."
+  const answer = (result: string): Answer => ({ kind: "say", text: `${result.charAt(0).toUpperCase()}${result.slice(1)} in ${speakable(quantity, spokenUnit(fromHeard))}${what}.` });
 
   if (fromFamily === toFamily) {
-    return { kind: "say", text: `${lead} ${speakable(base / perTarget, spokenUnit(toHeard))}.` };
+    // Nothing is guessed here, so it's the whole number: 8 ounces is 227 grams, not 225.
+    if (to === "g") return answer(`${Math.round(base)} ${Math.round(base) === 1 ? "gram" : "grams"}`);
+    return answer(speakable(base / perTarget, spokenUnit(toHeard)));
   }
 
-  const entry = food ? lookupFood(food) : null;
-  if (!entry?.gramsPerCup) {
+  const perCup = food ? cupGrams(food) : null;
+  if (!perCup) {
     return {
       kind: "unknown",
       text: food
@@ -134,10 +157,10 @@ export function convert(
         : "Weight to volume depends on the food. Say which food, like: 100 grams of oats in cups.",
     };
   }
-  const grams = fromFamily === "volume" ? (base / ML_PER_CUP) * entry.gramsPerCup : base;
-  const ml = fromFamily === "weight" ? (base / entry.gramsPerCup) * ML_PER_CUP : base;
+  const grams = fromFamily === "volume" ? (base / ML_PER_CUP) * perCup : base;
+  const ml = fromFamily === "weight" ? (base / perCup) * ML_PER_CUP : base;
   const result = toFamily === "weight" ? grams / perTarget : ml / perTarget;
-  return { kind: "say", text: `${lead} about ${speakable(result, spokenUnit(toHeard))}.` };
+  return answer(speakable(result, spokenUnit(toHeard)));
 }
 
 const NUMBER_WORDS: Record<string, number> = {
@@ -210,6 +233,21 @@ export function answerCore(input: string): Answer | null {
   if (/\b(time left|how long(?: is| have i got)? left|how much time|how much longer|timer at)\b/.test(s)) {
     return { kind: "time-left", text: "" };
   }
+
+  // "what's 350 fahrenheit in celsius", "convert 350 degrees to celsius", "what's 180 in fahrenheit"
+  const heat = s.match(new RegExp(`\\b${num}(?: degrees?)?(?: (celsius|centigrade|fahrenheit|c|f))? (?:to|in|into) (?:degrees )?(celsius|centigrade|fahrenheit|c|f)$`));
+  if (heat) {
+    const toC = !heat[3].startsWith("f");
+    const n = Number(heat[1]);
+    // To the nearest 5, like an oven dial; a thermometer in meat needs the degree.
+    const exact = toC ? ((n - 32) * 5) / 9 : (n * 9) / 5 + 32;
+    const out = exact >= 120 ? Math.round(exact / 5) * 5 : Math.round(exact);
+    return { kind: "say", text: `${n} ${toC ? "Fahrenheit" : "Celsius"} is about ${out} ${toC ? "Celsius" : "Fahrenheit"}.` };
+  }
+
+  // "how much does a cup of rice weigh", "... weigh in grams"
+  const weigh = s.match(new RegExp(`\\bhow much (?:does|do|would) ${num} ${UNIT_WORD}(?: of)? (.+?) weigh(?: in ${UNIT_WORD})?$`));
+  if (weigh) return convert(Number(weigh[1]), weigh[2], weigh[4] ?? "grams", weigh[3]);
 
   // "how many grams is in a cup of rice", "how many cups are there in 150 grams of rice"
   let m = s.match(

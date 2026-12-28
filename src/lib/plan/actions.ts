@@ -1,8 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { me } from "@/lib/auth/me";
 import { parseWeek } from "./format";
-import { importWeek, markDone, markSkipped, putBackMeal, rateMealRow, restoreMeal, saveMealToWheel, swapMeal, undoMeal } from "./server";
+import type { SavedTwin } from "./types";
+import { addMealAgain, findTwin, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, swapMeal, undoMeal } from "./server";
 
 export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: string[] };
 
@@ -10,6 +12,8 @@ export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: s
 export async function importWeekAction(raw: string): Promise<ImportResult> {
   const parsed = parseWeek(raw);
   if (!parsed.ok) return parsed;
+  // Outside the try, which would swallow being sent to sign in.
+  await me();
   try {
     const weekId = await importWeek(parsed.week, raw);
     revalidatePath("/");
@@ -19,6 +23,11 @@ export async function importWeekAction(raw: string): Promise<ImportResult> {
     const message = error instanceof Error ? error.message : String(error);
     return { ok: false, errors: [`Saving failed: ${message}`] };
   }
+}
+
+/** Reads only. Asked before a recipe is added by hand, from a link, from text or from a photo. */
+export async function findSavedRecipe(title: string, sourceUrl: string | null): Promise<SavedTwin | null> {
+  return findTwin(title, sourceUrl);
 }
 
 export async function deckDone(mealId: number) {
@@ -51,12 +60,25 @@ export async function deckPutBack(mealId: number, place: { date: string; positio
   revalidatePath("/");
 }
 
+export async function deckAgain(mealId: number, date: string) {
+  const id = await addMealAgain(mealId, date);
+  revalidatePath("/");
+  return id;
+}
+
+export async function deckUnagain(copyId: number) {
+  await removeMealCopy(copyId);
+  revalidatePath("/");
+}
+
 export async function rateMeal(mealId: number, rating: number | null, note: string) {
   await rateMealRow(mealId, rating, note);
   revalidatePath("/");
+  revalidatePath("/profile");
 }
 
 export async function saveToWheel(mealId: number) {
   await saveMealToWheel(mealId);
   revalidatePath("/");
+  revalidatePath("/profile");
 }

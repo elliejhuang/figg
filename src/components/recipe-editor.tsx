@@ -1,17 +1,26 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { Camera, Loader2, Plus, X } from "lucide-react";
+import { AlreadySaved } from "./already-saved";
+import { FoodIcon } from "./food-icons";
 import { clsx } from "clsx";
 import {
   deleteRecipe,
   saveRecipe,
+  setPlate,
   type RecipeInput,
 } from "@/lib/actions";
+import { findSavedRecipe } from "@/lib/plan/actions";
+import type { SavedTwin } from "@/lib/plan/types";
 import { estimateMacros, type LearnedFoods } from "@/lib/nutrition";
+import { ADD_INGREDIENT } from "./recipe-fields";
 import { joinAmount, parseIngredientLine, splitAmount } from "@/lib/parse-ingredient";
 import { selectedLines, type DraftSlot } from "@/lib/slots";
 import { CENTRE, PhotoCropper } from "./photo-crop";
+import { Plate } from "./plate";
+import type { PlateName } from "@/lib/plates";
 import { leaveAfterSave, uploadCoverPhoto } from "@/lib/photo-upload";
 
 /** Everything the editor carries, so nothing an import brought in is lost on save. */
@@ -39,15 +48,12 @@ export const EMPTY_DRAFT: EditorDraft = {
 
 // The Add screen's own labels — "Snack" here, where it names one recipe.
 const MEALS = [
-  { key: "breakfast", label: "Breakfast" },
+  { key: "breakfast", label: "Breakfast", icon: "breakfast" },
   // Feedback r6: two chips for one shared pool, so they go on and off together.
-  { key: "main", label: "Lunch" },
-  { key: "main", label: "Dinner" },
-  { key: "snack", label: "Snack" },
+  { key: "main", label: "Lunch", icon: "lunch" },
+  { key: "main", label: "Dinner", icon: "dinner" },
+  { key: "snack", label: "Snack", icon: "snack" },
 ] as const;
-
-/** The cover photo's hidden file input — a `photoMenu`'s "Add photo" is a `<label htmlFor>` to this. */
-export const COVER_PHOTO_INPUT_ID = "recipe-cover-photo";
 
 const PILL = "rounded-btn-sm px-3.5 py-[7px] text-[15px] leading-[18px] border-[1.5px]";
 
@@ -64,8 +70,8 @@ export function RecipeEditor({
   learnedFoods,
   mode,
   header,
-  photoMenu,
-  belowPhoto,
+  corner,
+  plate,
   onClose,
   onSaved,
 }: {
@@ -78,17 +84,10 @@ export function RecipeEditor({
   mode: "new" | "edit" | "import";
   /** Shown under the top bar: on the New screen, the ways to bring a recipe in. */
   header?: ReactNode;
-  /**
-   * The same ways to bring a recipe in, but meant for inside the empty photo
-   * box on a phone — centred, left-aligned, "Add photo" among them. Shown in
-   * place of the floating "Add photo" button until there's a photo. Its own
-   * "Add photo" should be a `<label htmlFor={COVER_PHOTO_INPUT_ID}>`, so it
-   * opens the box's own file picker without reaching for a ref.
-   */
-  photoMenu?: ReactNode;
-  /** Shown right under the photo box, before the title — on the New screen
-   *  (phone), the "Import recipe" link. */
-  belowPhoto?: ReactNode;
+  /** Shown top right until there's a photo: on the New screen (phone), "Import recipe". */
+  corner?: ReactNode;
+  /** The plate the photo sits on here, and is saved on. */
+  plate: PlateName;
   onClose: () => void;
   onSaved: (id: number) => void;
 }) {
@@ -96,6 +95,10 @@ export function RecipeEditor({
   const [photo, setPhoto] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
+  // A recipe she has already, when this one repeats it, and the ones she chose to add again anyway.
+  const router = useRouter();
+  const [twin, setTwin] = useState<{ saved: SavedTwin; saving: boolean } | null>(null);
+  const addAnyway = useRef(new Set<number>());
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -103,6 +106,16 @@ export function RecipeEditor({
   const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
   const shownPhoto = preview ?? coverUrl ?? draft.imageUrl ?? null;
+
+  // An import is a repeat before anything is typed, so say so as soon as it's read.
+  useEffect(() => {
+    if (mode !== "import") return;
+    let stale = false;
+    findSavedRecipe(initial.title, initial.sourceUrl ?? null)
+      .then((saved) => saved && !stale && setTwin({ saved, saving: false }))
+      .catch(() => {}); // Save asks again.
+    return () => void (stale = true);
+  }, [mode, initial]);
 
   const set = <K extends keyof EditorDraft>(key: K, value: EditorDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -138,6 +151,15 @@ export function RecipeEditor({
         return;
       }
 
+      if (!recipeId && !savedId) {
+        // Not being able to look must not cost her the recipe, so then it just saves.
+        const saved = await findSavedRecipe(draft.title, draft.sourceUrl ?? null).catch(() => null);
+        if (saved && !addAnyway.current.has(saved.id)) {
+          setTwin({ saved, saving: true });
+          return;
+        }
+      }
+
       let id: number;
       try {
         id = await saveRecipe({
@@ -155,6 +177,9 @@ export function RecipeEditor({
         return;
       }
 
+      // It stays on the plate she saw it on. The recipe is saved either way, so a miss only changes the rim.
+      if (!recipeId) await setPlate(id, plate).catch(() => {});
+
       if (photo) {
         const uploadError = await uploadCoverPhoto(id, photo);
         if (!leaveAfterSave(uploadError)) {
@@ -170,6 +195,18 @@ export function RecipeEditor({
 
   return (
     <div>
+      {twin && (
+        <AlreadySaved
+          twin={twin.saved}
+          onOpen={() => router.push(`/recipes/${twin.saved.id}`)}
+          onAdd={() => {
+            addAnyway.current.add(twin.saved.id);
+            setTwin(null);
+            if (twin.saving) save();
+          }}
+          onClose={() => setTwin(null)}
+        />
+      )}
       {/* Phone-only note: redundant on the New screen, where Close has no
           other reason to exist and Save was already a full-width button of
           its own below — dropped there instead of leaving an empty gap. Kept
@@ -185,11 +222,12 @@ export function RecipeEditor({
         >
           <X size={20} strokeWidth={1.75} />
         </button>
+        {!shownPhoto && corner}
         <button
           onClick={save}
           disabled={pending}
           className={clsx(
-            "items-center gap-1.5 rounded-btn bg-ink px-5 py-[11px] text-[15px] leading-[18px] font-semibold text-white disabled:opacity-60",
+            "items-center gap-1.5 rounded-btn bg-fig px-5 py-[11px] text-[15px] leading-[18px] font-semibold text-white disabled:opacity-60",
             mode === "edit" ? "flex" : "hidden sm:flex",
           )}
         >
@@ -201,26 +239,31 @@ export function RecipeEditor({
       {header}
 
       {(shownPhoto || uploadsEnabled) && (
-        <div className={shownPhoto ? "flex flex-col items-center gap-2" : clsx("relative overflow-hidden rounded-2xl bg-placeholder sm:h-[300px] sm:rounded-3xl", mode === "new" ? "h-24" : "h-[190px]")}>
+        <div className="flex flex-col items-center gap-2">
           {/* Feedback r9: one round photo, placed right here, instead of a wide one with a small circle under it. */}
-          {shownPhoto && <PhotoCropper src={shownPhoto} crop={draft.photoCrop ?? CENTRE} onChange={(crop) => set("photoCrop", crop)} />}
-          {!shownPhoto && photoMenu}
-          {uploadsEnabled && (
-            <button
-              onClick={() => fileRef.current?.click()}
-              className={clsx(
-                "items-center gap-1.5 rounded-btn font-semibold",
-                shownPhoto ? "min-h-11 bg-stone px-5 text-[15px] leading-5" : "absolute right-3 bottom-3 bg-white/92 px-3 py-[7px] text-[13px] leading-4",
-                !shownPhoto && photoMenu ? "hidden sm:flex" : "flex",
+          {shownPhoto ? (
+            <>
+              <PhotoCropper src={shownPhoto} crop={draft.photoCrop ?? CENTRE} onChange={(crop) => set("photoCrop", crop)} plate={plate} />
+              {uploadsEnabled && (
+                <button onClick={() => fileRef.current?.click()} className="flex min-h-11 items-center gap-1.5 rounded-btn bg-stone px-5 text-[15px] leading-5 font-semibold">
+                  <Camera size={14} strokeWidth={2.2} />
+                  Change photo
+                </button>
               )}
-            >
-              <Camera size={14} strokeWidth={2.2} />
-              {shownPhoto ? "Change photo" : "Add photo"}
+            </>
+          ) : (
+            // Ellie, Dec 27: "it should be in a circle with the borders". An empty plate, waiting for its photo.
+            <button type="button" onClick={() => fileRef.current?.click()} className="relative size-44 rounded-full transition-transform active:scale-[0.98]">
+              <Plate name={plate}>
+                <span className="flex flex-col items-center gap-1.5 text-[15px] leading-5 font-medium text-fig">
+                  <Camera aria-hidden size={28} strokeWidth={1.75} />
+                  Add photo
+                </span>
+              </Plate>
             </button>
           )}
           <input
             ref={fileRef}
-            id={COVER_PHOTO_INPUT_ID}
             type="file"
             accept="image/*"
             className="hidden"
@@ -237,8 +280,6 @@ export function RecipeEditor({
         </div>
       )}
 
-      {belowPhoto}
-
       <div className="pt-5 pb-4">
         <input
           value={draft.title}
@@ -253,7 +294,7 @@ export function RecipeEditor({
       <div className="mb-6">
         <span className="eyebrow mb-2 block leading-4">Meal</span>
         <div className="-mx-5 flex gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Meals">
-          {MEALS.map(({ key, label }) => {
+          {MEALS.map(({ key, label, icon }) => {
             const meals = draft.mealPeriods ?? [];
             const on = meals.includes(key);
             return (
@@ -267,8 +308,9 @@ export function RecipeEditor({
                 // inputs), rather than .chip's own full pill — back to the
                 // pill shape at sm+, where .chip is also how the desktop
                 // header's Scan photo/Paste text/Paste link read.
-                className={clsx("chip !px-3.5", on && "chip-on")}
+                className={clsx("chip gap-2 !pr-3.5 !pl-3", on && "chip-on")}
               >
+                <FoodIcon name={icon} size={24} onFig={on} />
                 {label}
               </button>
             );
@@ -380,7 +422,7 @@ function OptionPill({
     <div
       className={clsx(
         "flex max-w-full items-center gap-1.5 rounded-btn border-[1.5px] py-[4px] pr-3.5 pl-[4px] text-[15px] leading-[18px]",
-        selected ? "border-ink bg-ink text-white" : "border-rule bg-white",
+        selected ? "border-fig bg-fig text-white" : "border-rule bg-white",
       )}
     >
       {editingAmount ? (
@@ -665,7 +707,8 @@ function IngredientsEditor({
             addIngredient(newLine);
             setNewLine("");
           }}
-          placeholder="Add ingredient"
+          aria-label="Add ingredient"
+          placeholder={ADD_INGREDIENT}
           className="w-full bg-transparent text-[15px] leading-[18px] font-semibold text-ink outline-none placeholder:font-medium placeholder:text-faint"
         />
       </div>

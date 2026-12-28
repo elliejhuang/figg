@@ -1,4 +1,4 @@
-# Recipe Box
+# Figg
 
 Your recipes, your week, your list. A personal recipe app that imports from any
 recipe site, plans a week of meals, builds the shopping list, and tracks macros.
@@ -18,9 +18,16 @@ for your photos.
 4. `npm run db:setup` — creates the tables and the photo bucket
 5. `npm run dev` — http://localhost:3000
 
+### Accounts (optional)
+
+Without this the app is one person's. With `ACCOUNTS=on`, people sign in with a code sent to their email, and only invited
+emails get in. It also needs, in Supabase: an email sender of your own (Authentication → Emails → SMTP; the built-in one only
+writes to your own team) and `{{ .Token }}` in the Magic link email. Then give the first person an email:
+`update people set email = 'you@example.com' where id = 1;`
+
 ## What it does
 
-**Recipe box.** Add recipes by hand or import them. Search across titles,
+**Recipes.** Add recipes by hand or import them. Search across titles,
 descriptions, and ingredients, so "what can I make with leeks" is a real
 question you can ask it. Tag, favorite, print.
 
@@ -113,7 +120,7 @@ recipes without clicking through the import screen once per link. It returns
 iOS doesn't implement Web Share Target, so a website cannot put itself in the
 share sheet. A Shortcut does the same job in one tap:
 
-1. Shortcuts → new shortcut, named "Save to Recipe Box"
+1. Shortcuts → new shortcut, named "Save to Figg"
 2. **Receive URLs from Share Sheet**
 3. **URL Encode**, input Shortcut Input
 4. **Text**: `https://your-deployment/recipes/import?url=` followed by the
@@ -144,6 +151,9 @@ to ask first. It needs no database changes, and it's off until you set a key:
 
 Treat that address like a password: anyone who has it can read and replace your
 plan. To shut it off, remove `MCP_TOKEN` and redeploy.
+
+It's for the one-person version: with `ACCOUNTS=on` it refuses everyone, because one
+key can't say whose week it is.
 
 ## A note on the photo bucket
 

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { photos, recipes } from "@/db/schema";
+import { photos, planMeals, recipes } from "@/db/schema";
+import { meOrNull, recipesOf } from "@/lib/auth/me";
 import { PHOTO_BUCKET, createAdminClient } from "@/lib/supabase";
 import { checkPhotoBatch, sniffImageType } from "@/lib/photo-validate";
 
@@ -28,6 +29,9 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 export async function POST(request: Request) {
+  const owner = await meOrNull();
+  if (owner === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+
   let form: FormData;
   try {
     form = await request.formData();
@@ -43,13 +47,20 @@ export async function POST(request: Request) {
   const [recipe] = await db
     .select({ id: recipes.id })
     .from(recipes)
-    .where(eq(recipes.id, recipeId));
+    .where(and(eq(recipes.id, recipeId), eq(recipes.ownerId, owner)));
   if (!recipe) {
     return NextResponse.json({ error: "That recipe doesn't exist." }, { status: 404 });
   }
 
   // "Change" on the editor's photo: the new upload replaces the cover.
   const makeCover = form.get("cover") === "1";
+
+  // From the cooked sheet: the photo is of this one time the recipe was made.
+  const mealId = Number(form.get("mealId"));
+  const [meal] =
+    Number.isInteger(mealId) && mealId > 0
+      ? await db.select({ id: planMeals.id }).from(planMeals).where(and(eq(planMeals.id, mealId), eq(planMeals.recipeId, recipeId)))
+      : [];
 
   const files = form.getAll("files").filter((f): f is File => f instanceof File);
   if (!files.length) {
@@ -120,6 +131,7 @@ export async function POST(request: Request) {
         url: storage.getPublicUrl(path).data.publicUrl,
         position: nextPosition + index,
         isCover: (count === 0 || makeCover) && index === 0,
+        planMealId: meal?.id ?? null,
       });
     }
   } catch (error) {
@@ -148,12 +160,15 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  const owner = await meOrNull();
+  if (owner === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+
   const id = Number(new URL(request.url).searchParams.get("id"));
   if (!Number.isInteger(id)) {
     return NextResponse.json({ error: "Which photo?" }, { status: 400 });
   }
 
-  const [photo] = await db.select().from(photos).where(eq(photos.id, id));
+  const [photo] = await db.select().from(photos).where(and(eq(photos.id, id), inArray(photos.recipeId, recipesOf(owner))));
   if (!photo) return NextResponse.json({ ok: true });
 
   try {
@@ -182,13 +197,16 @@ export async function DELETE(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  const owner = await meOrNull();
+  if (owner === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+
   const body = await request.json().catch(() => null);
   const id = Number(body?.id);
   if (!Number.isInteger(id)) {
     return NextResponse.json({ error: "Which photo?" }, { status: 400 });
   }
 
-  const [photo] = await db.select().from(photos).where(eq(photos.id, id));
+  const [photo] = await db.select().from(photos).where(and(eq(photos.id, id), inArray(photos.recipeId, recipesOf(owner))));
   if (!photo) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   if (body.makeCover) {

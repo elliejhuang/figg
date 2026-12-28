@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
+import { spendClaude } from "@/lib/auth/ai-use";
+import { meOrNull } from "@/lib/auth/me";
 import type { ImportedRecipe } from "@/lib/import-recipe";
 
 export const runtime = "nodejs";
@@ -41,6 +43,7 @@ If there's no recipe in the image, set is_recipe to false and leave the lists em
  * client reads the photo on the device instead, as it did before.
  */
 export async function POST(request: Request) {
+  if ((await meOrNull()) === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "Photo reading isn't set up.", fallback: true }, { status: 503 });
   }
@@ -58,6 +61,10 @@ export async function POST(request: Request) {
   }
   if (image.size > 5 * 1024 * 1024) {
     return NextResponse.json({ error: "That photo is too large.", fallback: true }, { status: 413 });
+  }
+
+  if (!(await spendClaude("read"))) {
+    return NextResponse.json({ error: "You’ve used this month’s photo reads.", fallback: true }, { status: 429 });
   }
 
   const data = Buffer.from(await image.arrayBuffer()).toString("base64");

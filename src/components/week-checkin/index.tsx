@@ -15,29 +15,32 @@ import { copyMessage } from "@/lib/copy-message";
 import { importWeekAction, rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { lastWeekAction } from "@/lib/plan/checkin-actions";
 import {
-  AUTO, CYCLE, EMPTY_STATE, SEASONS, STORAGE_KEY, buildCopyText, ratingsOf, reviveState, seasonOf,
-  type CheckinState, type HistoryMeal, type LastWeek, type MadeMeal,
+  AUTO, CYCLE, SEASONS, buildCopyText, ratingsOf, seasonOf,
+  type HistoryMeal, type LastWeek, type MadeMeal, type WheelRecipe,
 } from "@/lib/plan/checkin";
-import { PERIOD_LABEL, type CookedMeal } from "@/lib/plan/types";
+import { PERIOD_COLOR, PERIOD_LABEL, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { MadeCard } from "./made-card";
+import { wheelPeriod } from "./history";
+import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
+import { useSavedCheckin } from "./use-saved-checkin";
 import { FactorRow } from "./factor-row";
 import { Attachments, type Attachment } from "./attachments";
 import { soft } from "./styles";
 
 type Look = { Icon: LucideIcon; color: string };
 const SEASON_LOOK: Record<string, Look> = {
-  Winter: { Icon: Snowflake, color: "bg-sky-soft" },
-  Spring: { Icon: Flower2, color: "bg-[#e9d2f4]" },
-  Summer: { Icon: Sun, color: "bg-lemon" },
-  Autumn: { Icon: Leaf, color: "bg-lemon" },
+  Winter: { Icon: Snowflake, color: "bg-lilac" },
+  Spring: { Icon: Flower2, color: "bg-sage" },
+  Summer: { Icon: Sun, color: "bg-blush" },
+  Autumn: { Icon: Leaf, color: "bg-blush" },
 };
 const CYCLE_LOOK: Record<string, Look> = {
-  period: { Icon: Droplet, color: "bg-[#e9d2f4]" },
-  follicular: { Icon: Sprout, color: "bg-[#e9d2f4]" },
-  ovulation: { Icon: Sun, color: "bg-[#e9d2f4]" },
-  luteal: { Icon: Moon, color: "bg-[#e9d2f4]" },
+  period: { Icon: Droplet, color: "bg-lilac" },
+  follicular: { Icon: Sprout, color: "bg-lilac" },
+  ovulation: { Icon: Sun, color: "bg-lilac" },
+  luteal: { Icon: Moon, color: "bg-lilac" },
 };
 
 function weekday(date: string) {
@@ -65,22 +68,15 @@ function Box({ label, rows = 1, tall, value, onChange }: { label: string; rows?:
 
 const count = (n: number, what: string) => (n ? `${n} ${what}` : "");
 
-/** Saving must never throw: a full or blocked store just means this change isn't kept. */
-function store(state: CheckinState) {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {}
-}
-
 export function WeekCheckin() {
   const router = useRouter();
-  const [state, setState] = useState<CheckinState>(EMPTY_STATE);
-  const [loaded, setLoaded] = useState(false);
+  const { state, latest, patch } = useSavedCheckin();
   const [meals, setMeals] = useState<MadeMeal[] | null>(null);
   const [lastFailed, setLastFailed] = useState(false);
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
+  const [recipe, setRecipe] = useState<WheelRecipe | null>(null);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -90,48 +86,14 @@ export function WeekCheckin() {
   const [reply, setReply] = useState("");
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   const [saving, startSaving] = useTransition();
-  // What she has actually entered, a step ahead of what's drawn: saving and copying read this, so a slow phone can't
-  // save or send an older version.
-  const latest = useRef(EMPTY_STATE);
   const started = useRef(false);
 
-  // Prefill from the device, once.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    let raw: string | null = null;
-    try {
-      raw = window.localStorage.getItem(STORAGE_KEY);
-    } catch {}
-    // Anything typed before this ran is newer than what was saved.
-    const early = latest.current;
-    const typed = Object.entries(early).filter(([k, v]) => k !== "text" && v !== EMPTY_STATE[k as keyof CheckinState]);
-    const words = Object.entries(early.text).filter(([, v]) => v);
-    const old = reviveState(raw);
-    const saved: CheckinState = { ...old, ...Object.fromEntries(typed), text: { ...old.text, ...Object.fromEntries(words) } };
-    latest.current = saved;
-    setState(saved);
-    setLoaded(true);
     loadLast();
   }, []);
 
-  // Auto-save shortly after any change, and once more when the page is left.
-  useEffect(() => {
-    if (!loaded) return;
-    const t = setTimeout(() => store(latest.current), 250);
-    return () => clearTimeout(t);
-  }, [state, loaded]);
-  useEffect(() => {
-    // Before the saved copy has been read there is nothing to keep, only something to lose.
-    const flush = () => started.current && store(latest.current);
-    window.addEventListener("pagehide", flush);
-    return () => window.removeEventListener("pagehide", flush);
-  }, []);
-
-  const patch = (p: Partial<CheckinState>) => {
-    latest.current = { ...latest.current, ...p };
-    setState(latest.current);
-  };
   const write = (key: "how" | "leftovers", value: string) => patch({ text: { ...latest.current.text, [key]: value } });
   const kept = (meals ?? []).filter((m) => !state.leftOut.includes(m.id));
   const parsed = useMemo(() => (reply.trim() ? parseWeek(reply) : null), [reply]);
@@ -170,7 +132,7 @@ export function WeekCheckin() {
 
   const edit = (m: MadeMeal) => {
     if (m.recipeId === undefined) return;
-    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, photoUrl: m.photoUrl });
+    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl, imageUrl: m.imageUrl });
   };
   /** A saved change shows everywhere the meal does, without loading the page again. */
   const changed = (is: (m: MadeMeal) => boolean, change: Partial<MadeMeal>) => {
@@ -187,9 +149,9 @@ export function WeekCheckin() {
       const recipe = editing?.recipeId;
       changed((m) => m.recipeId === recipe, { inRotation: true });
     },
-    async uploadPhoto(recipeId, file, replace) {
-      const photoUrl = await uploadToRecipe(recipeId, file, replace);
-      changed((m) => m.recipeId === recipeId, { photoUrl });
+    async uploadPhoto(recipeId, file, replace, mealId) {
+      const photoUrl = await uploadToRecipe(recipeId, file, replace, mealId);
+      changed((m) => m.recipeId === recipeId, { photoUrl, crop: undefined });
       return photoUrl;
     },
   };
@@ -216,7 +178,7 @@ export function WeekCheckin() {
       </Link>
       <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Plan next week</h1>
 
-      <AboutMe state={state} patch={patch} history={history} onEdit={edit} />
+      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} />
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (
@@ -296,7 +258,7 @@ export function WeekCheckin() {
         // Copying before last week is in would leave it out without a word.
         disabled={waiting}
         onClick={() => copy()}
-        className="mt-6 h-14 w-full rounded-btn bg-lemon text-[17px] font-semibold text-ink hover:bg-[#e6e1a8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60 disabled:hover:bg-lemon"
+        className="mt-6 h-14 w-full rounded-btn bg-blush text-[17px] font-semibold text-ink hover:bg-blush-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-60 disabled:hover:bg-blush"
       >
         <span aria-hidden>{copied ? "Copied" : "Copy for Claude"}</span>
       </button>
@@ -383,12 +345,27 @@ export function WeekCheckin() {
                   ))}
                 </ul>
               )}
-              <button type="button" onClick={save} disabled={saving} className="mt-5 h-14 w-full rounded-btn bg-grape text-[17px] font-semibold text-white hover:opacity-90 disabled:opacity-60">
+              <button type="button" onClick={save} disabled={saving} className="mt-5 h-14 w-full rounded-btn bg-fig text-[17px] font-semibold text-white hover:opacity-90 disabled:opacity-60">
                 {saving ? "Adding…" : "Add to plan"}
               </button>
             </div>
           )}
         </div>
+      )}
+      {recipe && (
+        <RecipeSheet
+          key={recipe.recipeId}
+          recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl ?? null, coverPhotoUrl: recipe.photoUrl, plate: recipe.plate }}
+          color={PERIOD_COLOR[wheelPeriod(recipe)]}
+          onClose={() => {
+            setRecipe(null);
+            // Its name, photo or place on the wheel may have changed in there. If this fails the list just stays as it was.
+            lastWeekAction().then(({ made, ...others }) => {
+              setMeals(made);
+              setRest(others);
+            }, () => {});
+          }}
+        />
       )}
       {editing && <CookedSheet key={editing.mealId} meal={editing} actions={editActions} onClose={() => setEditing(null)} />}
     </div>

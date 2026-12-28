@@ -3,13 +3,17 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { clsx } from "clsx";
-import { Check, ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { periodNow, type MealPeriod } from "@/lib/meal-periods";
 import { primeWheelSound, wheelClick } from "@/lib/wheel-sound";
 import type { RecipeWithCover } from "@/lib/queries";
 import { PERIOD_COLOR } from "@/lib/plan/types";
+import { FigPhoto, FigSlice } from "./fig";
+import { plateFor } from "@/lib/plates";
+import { Plate } from "./plate";
 import { RecipeImage } from "./recipe-image";
 import { RecipeSheet } from "./recipe-sheet";
+import { FoodIcon } from "./food-icons";
 
 /* The clock, as an external store: re-read every minute so Today flips from
    breakfast to lunch without a reload, and absent on the server so the first
@@ -71,7 +75,7 @@ export function TodayView({ recipes }: { recipes: RecipeWithCover[] }) {
       {/* Feedback r1: a recipe opens as a tall sheet over this view, tinted like the meal cards. */}
       {/* Feedback r5: the sheet gets what the wheel already knows, so it slides up with photo, name and tags in place. */}
       {openRecipe && meal && (
-        <RecipeSheet key={openRecipe.id} recipe={openRecipe} color={PERIOD_COLOR[meal.key]} onClose={() => setOpenId(null)} />
+        <RecipeSheet key={openRecipe.id} recipe={openRecipe} photo={() => document.getElementById(`wheel-${openRecipe.id}`)} color={PERIOD_COLOR[meal.key]} onClose={() => setOpenId(null)} />
       )}
     </div>
   );
@@ -110,11 +114,11 @@ function MealPicker({ value, onChange }: { value: MealWord; onChange: (w: MealWo
         aria-expanded={open}
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
-        // Feedback r1: a flat lemon pill, no border, outline or shadow.
-        className="inline-flex items-center gap-1 rounded-xl border-0 bg-lemon py-0.5 pr-2 pl-2.5 text-ink shadow-none outline-none hover:bg-[#e6e1a8] focus-visible:ring-2 focus-visible:ring-ink"
+        // Feedback r1: a flat pale pill, no border, outline or shadow.
+        className="inline-flex items-center gap-1 rounded-xl border-0 bg-blush py-0.5 pr-2 pl-2.5 text-ink shadow-none outline-none hover:bg-blush-deep focus-visible:ring-2 focus-visible:ring-ink"
       >
         {current.inline}
-        <ChevronDown aria-hidden className={clsx("size-5 text-grape transition-transform duration-150", open && "rotate-180")} strokeWidth={2.25} />
+        <ChevronDown aria-hidden className={clsx("size-5 text-fig transition-transform duration-150", open && "rotate-180")} strokeWidth={2.25} />
       </button>
       {open && (
         <div
@@ -138,7 +142,7 @@ function MealPicker({ value, onChange }: { value: MealWord; onChange: (w: MealWo
               setOpen(false);
             }
           }}
-          className="absolute top-full left-1/2 z-20 mt-2 w-44 -translate-x-1/2 rounded-2xl border-0 bg-lemon p-1.5 text-left text-[16px] leading-6 font-medium tracking-normal shadow-none" /* Feedback r1: lemon menu, no border */
+          className="absolute top-full left-1/2 z-20 mt-2 w-44 -translate-x-1/2 rounded-2xl border-0 bg-blush p-1.5 text-left text-[16px] leading-6 font-medium tracking-normal shadow-none" /* Feedback r1: lemon menu, no border */
         >
           {MEAL_WORDS.map((m) => (
             <button
@@ -150,10 +154,11 @@ function MealPicker({ value, onChange }: { value: MealWord; onChange: (w: MealWo
                 onChange(m.key);
                 close();
               }}
-              className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-ink hover:bg-black/[0.06] focus-visible:bg-black/[0.06] focus-visible:outline-none"
+              className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-ink hover:bg-black/[0.06] focus-visible:bg-black/[0.06] focus-visible:outline-none"
             >
+              <FoodIcon name={m.key} size={24} className="shrink-0" />
               {m.menu}
-              {m.key === value && <Check aria-hidden className="size-4 text-grape" strokeWidth={2.5} />}
+              {m.key === value && <Check aria-hidden className="ml-auto size-4 text-fig" strokeWidth={2.5} />}
             </button>
           ))}
         </div>
@@ -205,11 +210,11 @@ function tick() {
  * so the click sounds keep coming. Spin glides to a random recipe. Reduced motion jumps.
  */
 const STAGE_H = 300; // px, height of the orbit area
-const PICK = 190; // px, the selected photo
+const PICK = 212; // px, the selected plate: the photo on it is three quarters of that
 const RADIUS = 520; // px, the big circle
 const STEP_ANGLE = 0.26; // rad between neighbours
 const PX_PER_ITEM = 150; // px of drag per item
-const TOP = 108; // px from the stage top to the pick's centre
+const TOP = 114; // px from the stage top to the pick's centre
 const DRAG_THRESHOLD = 6;
 const DECELERATION = 0.995;
 const FLICK_SPRING = { damping: 0.8, response: 0.4 };
@@ -232,6 +237,7 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
   const [pos, setPos] = useState(1);
   const live = useRef({ pos: 1, velocity: 0, index: 1 });
   const caught = useRef(false);
+  const slice = useRef<HTMLSpanElement>(null);
   const frame = useRef<number | null>(null);
   const drag = useRef<{ startX: number; startY: number; lastX: number; moved: boolean; samples: { p: number; t: number }[] } | null>(null);
 
@@ -311,6 +317,7 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
     const from = live.current.pos;
     const t0 = now();
     const dur = 1100;
+    slice.current?.animate({ transform: ["none", `rotate(${to > from ? -720 : 720}deg)`] }, { duration: dur, easing: "cubic-bezier(0.22, 0.61, 0.36, 1)" });
     const run = (time: number) => {
       const k = Math.min(1, (time - t0) / dur);
       live.current.velocity = (3 * (1 - k) ** 2 * (to - from) * 1000) / dur;
@@ -343,7 +350,7 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
   const slot = (i: number) => {
     const d = i - pos;
     const a = d * STEP_ANGLE;
-    const size = PICK * Math.max(0.34, 1 - 0.38 * Math.abs(d));
+    const size = PICK * Math.max(0.34, 1 - 0.425 * Math.abs(d));
     return {
       size,
       x: RADIUS * Math.sin(a),
@@ -437,9 +444,10 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
                 settleTo(0);
               }
             }}
-            className="flex h-full w-full items-center justify-center bg-lemon text-ink"
+            className="relative flex h-full w-full items-center justify-center text-white"
           >
-            <Plus aria-hidden strokeWidth={1.75} style={{ width: "34%", height: "34%" }} />
+            <FigSlice className="absolute inset-0 size-full" />
+            <Plus aria-hidden strokeWidth={2.6} className="relative" style={{ width: "30%", height: "30%" }} />
           </Link>,
           { id: "wheel-add", title: "Add recipe" },
         )}
@@ -452,18 +460,18 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
           return tile(
             i,
             <>
-              {image ? (
-                <RecipeImage
-                  src={image}
-                  sizes={`${Math.round(size * 1.2)}px`}
-                  draggable={false}
-                  crop={{ x: recipe.photoFocusX, y: recipe.photoFocusY, zoom: recipe.photoZoom }}
-                />
-              ) : (
-                <span aria-hidden className="flex h-full items-center justify-center font-semibold text-secondary" style={{ fontSize: size * 0.3 }}>
-                  {recipe.title.slice(0, 1).toUpperCase()}
-                </span>
-              )}
+              <Plate name={plateFor(recipe)}>
+                {image ? (
+                  <RecipeImage
+                    src={image}
+                    sizes={`${Math.round(size * 0.9)}px`}
+                    draggable={false}
+                    crop={{ x: recipe.photoFocusX, y: recipe.photoFocusY, zoom: recipe.photoZoom }}
+                  />
+                ) : (
+                  <FigPhoto />
+                )}
+              </Plate>
               {atTop && (
                 <Link
                   href={`/recipes/${recipe.id}`}
@@ -495,9 +503,12 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
         <button
           type="button"
           onClick={spin}
-          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-lemon px-6 text-[16px] font-medium text-ink hover:bg-[#e6e1a8] focus-visible:outline-ink"
+          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-fig pr-5 pl-4 text-[16px] font-medium text-white hover:opacity-90 focus-visible:outline-ink"
         >
-          <RefreshCw aria-hidden size={18} strokeWidth={2} />
+          {/* A slice of fig that goes round with the wheel. */}
+          <span ref={slice} className="size-6">
+            <FigSlice className="size-full" />
+          </span>
           Spin
         </button>
       </div>

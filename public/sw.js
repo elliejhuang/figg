@@ -28,7 +28,7 @@ async function keep(name, max, request, response) {
   await Promise.all(keys.slice(0, Math.max(0, keys.length - max)).map((k) => cache.delete(k)));
 }
 
-// A redirect here means the passcode screen, which must never stand in for a page.
+// A redirect here means the passcode or sign-in screen, which must never stand in for a page.
 const good = (r) => r.ok && !r.redirected && r.type === "basic";
 
 self.addEventListener("fetch", (e) => {
@@ -41,8 +41,8 @@ self.addEventListener("fetch", (e) => {
     e.waitUntil(
       fresh
         .then((r) => {
-          if (good(r) && url.pathname !== "/unlock") return keep(PAGES, MAX_PAGES, url.href, r.clone());
-          // Sent to the passcode screen: this device is locked out, so it keeps no copies either.
+          if (good(r) && url.pathname !== "/unlock" && url.pathname !== "/sign-in") return keep(PAGES, MAX_PAGES, url.href, r.clone());
+          // Sent to the passcode or sign-in screen: this device is locked out, so it keeps no copies either.
           if (r.type === "opaqueredirect") return caches.delete(PAGES);
         })
         .catch(() => {}),

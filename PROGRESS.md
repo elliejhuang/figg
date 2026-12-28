@@ -4,33 +4,100 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-24
-**Live version:** `main` at 1b7c3a7 (PR #25), deployed on Vercel
+**Last updated:** 2026-12-27
+**Live version:** `main` after PR #52, deployed on Vercel.
 
 ## Now
 
-Rounds 9 to 11 are live. The Claude connector is rebuilt on its own branch, `claude-connector`, and replaces PR #11, which was built on an older app and shouldn't be merged. It isn't live until Ellie merges it, and stays off until a key is set (README, "Connecting Claude"). It hasn't been tried from Claude itself.
+Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
+
+- `ACCOUNTS=on` switches it on. Without it nothing changes: everything belongs to person 1 and nobody signs in.
+- Email, then a code sent to it, no password (Ellie). Supabase makes and emails the code; who's invited and staying signed in are our own tables (`people`, `sessions`). Code: `src/lib/auth/`, `/sign-in`, `/account`.
+- Recipes, lists, grocery lists, weeks and learned foods have an owner. Everything else belongs to whoever has what it hangs off. Every read and save goes through `me()`; a new action or read has to be added to `accounts-db.test.ts`, which fails until it is.
+- What's kept on the phone (check-in draft, profile photo, voice log) is put away and brought back when someone else signs in on it (`lib/auth/device.ts`).
+- A friend gets 40 recipe reads and 300 voice questions from Claude a month. Person 1 has no limit. These numbers are a guess.
+- `/sign-in` (Ellie, Dec 27, picked it: "I love the first one"): beige, and the big fig leaning in from the right with its foot out of sight (`peeking-fig.tsx`). No label over the field, the example text says what it's for.
+- `/account` (Ellie, Dec 27): the name is the heading and is edited in place. The About me fields sit under it with no label and no gray box, after one line saying Claude uses them. Goals shows the ones picked, and drops down for the rest. They're one saved copy, on the phone, shared with Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone. Inviting happens on a dark purple card, email and all, with two small figs hugging on top of the button; Sign out is under it.
+- With Apple Health on, weight and activity say "From Apple Health" on both pages (no lock icon, no explaining: Ellie). Tapping one offers "Fill it in myself", and "Use Apple Health" gives it back (`HealthLink.own`). Something typed over Health's value before this goes back to Health's.
+- To switch it on, in this order, each needing Ellie's yes (paused by Ellie on Dec 27, so wait for a go-ahead): run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- `0015_accounts.sql` ran on the live database on Dec 27, with Ellie's yes, after every table was copied.
+- Not tried yet: a real emailed code. The tests use a fixed one.
+- Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
+
+Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"). `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
+
+- The rating sheet (her second round, same evening): a round photo button, and purple stars. It has no note box (Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note"): "Any tweaks for next time?" opens the full recipe on its steps, and so does adding the meal to the wheel. Notes written there before are kept. A comment for friends can go on this sheet once there are accounts.
+- Notes live under the steps, never at the top (Ellie): the recipe's own (`recipes.notes`), then the newest note from a time it was made, by dish name. Same on the open Plan card.
+- The servings stepper says "This recipe makes".
+- `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
+- A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
+- Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
+- "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.
+- New recipe page (Ellie, Dec 27: "it should be in a circle with the borders"): Add photo is an empty plate and Import recipe is a button in the top right corner. The page deals the plate (`dealPlate`), and saving keeps it, so the photo stays on the plate it was seen on.
+- Tests: `meal-history.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
+
+Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
+
+- Plan's "To make / Skipped / Made" switch, with undo and "Make today" (PR #28; now Make and History, PR #38).
+- Voice: answers come in the unit asked for, replies start sooner, and a ring around the orb shows when it's listening (PR #26). Grams, conversions and replacements get a proper answer (PR #29).
+- Cottage cheese has its own calories instead of counting as regular cheese. Six recipes with estimated calories keep the old number in the Swap list until they are next edited; the recipe itself shows the new one.
+- Voice mode's steps scroll as a wheel, like the alarm picker (PR #27).
+- New name and icon: Figg, with the side-eyeing fig (PR #30). Needs one iPhone reinstall.
+
+The new icon, the same side-eye on a cut-open purple and red fig, is merged (PR #34). The iPhone shows it after a reinstall.
+
+Voice answers start with the number asked for; the rules answer only when every word fits the question, otherwise Claude does; half a sentence waits for the rest; `/cook/log` ("What it heard" on the Talk page) keeps the last 60 turns on the phone (PR #32). Replies stay in Apple's voice; a Kokoro version is saved, unmerged, in PR #33.
+
+Live (PR #35, Ellie, Dec 26): voice mode is gone from the tab bar and opens only from an open meal card. The cooking screen takes the card's colour, starts on the ingredients, and keeps the microphone off until the fig is tapped. The band behind the current step and the timer are pale white now, since yellow vanished on yellow cards. A size asked for by voice is no longer applied again once the recipe itself was resized on the card (PR #36).
+
+Live (PR #43, Ellie, Dec 26, after seeing the fig colours): honey for breakfast, so it isn't a second pink beside lunch; the fig rolls along the Make and History switch, whole on Make and bitten on History; Spin has a fig slice that turns with the wheel; a recipe without a photo shows the app icon's fig instead of its first letter, and the add tile is a whole fig; the tab bar's highlight no longer turns square on iPhone while it slides (a "fully round" radius is now given in real pixels). Tests: `fig-look.spec.ts`.
+
+Live (PR #45, Ellie, Dec 26, picked from pictures): the fig on a recipe without a photo is half faded, on the plate's own off-white instead of rose, so it reads as a placeholder; the add tile is a round fig slice instead of a purple whole fig.
+
+Live (PR #39, Ellie, Dec 26: "a little more figg coded"): the colours come from the icon, and the voice button is the fig itself, whose eyes show what voice mode is doing. Tests: `fig-look.spec.ts`.
+
+Live (PR #37, Dec 26): recipe photos sit on decorated plates, on the wheel, in the recipe sheet and on the recipe page. Nine rims in fig colours, drawn in `src/components/plate.tsx`; the list and its order are in `src/lib/plates.ts` (never reorder it, or recipes change plates). No eyes on plates (Ellie). Tests: `feedback-r14-plates.spec.ts`. Fig slices, purple checks and petals were redrawn, calmer and more realistic (PR #41).
+
+Live (PR #42, Dec 26): the Photo sheet can turn a photo a quarter turn and pick which plate it sits on (`recipes.plate`, from `drizzle/0013_plate.sql`, already on the live database). Turning saves a new, upright picture and leaves the old file in storage. A recipe with no plate picked keeps the one it was dealt.
+
+Live (PR #36, round 13, Ellie's voice call on Dec 26): add ingredient at the left edge with an example; bolder macros on Plan cards; the swap sheet in the meals' colours with photos; Skipped laid out like Made; repeats aren't added to the wheel, the swap list or the plan. Tests: `feedback-r13.spec.ts`.
+
+Live (PR #38, round 14, Ellie, Dec 26): Plan's switch is Make and History. History lists made and skipped meals together, from every week, each with a way back into the plan.
+
+Live (PR #40, Ellie, Dec 26: "making the animations more intentional like the card color expanding to fill the background"): a card's colour grows into the cooking screen with its title, and closing shrinks it back onto that card, still open and where it was; a recipe's photo travels between the wheel, or a History row, and its sheet; one white pill slides between tabs while the list fades in; a swapped meal settles into its card and the word History answers a skip. Tests: `feedback-r14-motion.spec.ts`. Not yet seen on an iPhone.
+
+Live (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Groceries is still an apple.
+
+Live (PR #49, round 15, Ellie, Dec 26: "I want the old recipe card to show up and not a new one"): a dish Claude plans again uses the recipe already saved, from any week, on the wheel or not. Adding a recipe that's already on the Recipes page, by hand or from a link, text or photo, shows the saved one first. Tests: `feedback-r15-repeats.spec.ts`, `dish-key.test.ts`. Plans imported before this left hidden copies of the same dishes in the database; nothing was merged or deleted.
+
+Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cooking screen's Ingredients page only, for the meal being made. They're gone from the recipe sheet and the Plan card. Test: R15-7.
+
+Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
+
+Waiting for review (Dec 27): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
+
+Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
 ## Next
 
-1. Reinstall the iPhone app once (`ios/install.sh`) if that hasn't happened since PR #21: voice and Apple Health both need it.
-2. Have the grader re-record `tests/LOCK-*.sha256`. Rounds 9 and 10 changed 18 of those specs because the design they describe changed. `tests/LOCK.json` is up to date.
-3. Cook a meal with voice on a real iPhone, Silent mode off. Speech has never been tested on a phone.
-4. Use it for one full week: plan, cook, rate, Copy for Claude, import the next plan.
-5. Decide on the Claude connector. If it's merged: set the key, add it in Claude, and plan one week through it. Close PR #11 either way.
-6. Decide whether Plan next week should sync between Safari and the iPhone app. Today it's saved on each device.
+1. Pick up from [HANDOFF.md](HANDOFF.md): what is waiting on Ellie. The iPhone app was built on the Mac and installed on Dec 27.
+2. Cook a meal with voice on a real iPhone, Silent mode off. Speech has never been tested on a phone.
+3. Use it for one full week: plan, cook, rate, Copy for Claude, import the next plan.
+4. Decide on the Claude connector (read the week, save a plan), on `claude-connector`; it replaces PR #11, which was built on an older app. Up to date with `main` on Dec 28. It stays off until a key is set (README, "Connecting Claude"), and hasn't been tried from Claude itself. With `ACCOUNTS=on` it refuses everyone: one key can't say whose week it is, so it needs a key per person first.
+5. Decide whether Plan next week should sync between Safari and the iPhone app. Today it's saved on each device.
 
 ### Known small issues
 
 - Undo only covers the last thing removed.
 - An ingredient choice's name can only be changed in the full editor.
 - "1 14-oz can" is read as amount "1 14".
-- Some browser tests are timing-sensitive: `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
+- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
 
 | Date | What shipped | PR |
 |---|---|---|
+| 2026-12-25 | Round 12: Plan's To make / Skipped / Made switch, faster voice replies, steps as a wheel, the name Figg and its icon | #26, #27, #28, #30 |
 | 2026-12-24 | Round 11: even spacing, photos in Copy for Claude, bigger centered ingredients in voice mode | #25 |
 | 2026-12-24 | Simpler calories sheet: a big total and one line per ingredient | #22 |
 | 2026-12-24 | Rounds 9-10: swipes with a halfway stop, Ingredients and Steps switch, everything editable in the recipe sheet, calories sheet, profile photo and history, Apple Health, continuous voice, first spacing fixes | #21 |
@@ -47,14 +114,19 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - Claude writes the week and the app is where you act on it. It is a planner, not a calorie tracker: no daily totals, no rings, just numbers.
 - Copy for Claude puts the words first, then each photo as its own clipboard item, so the app pasted into needn't pick one. Browsers that can't do that get the words alone. "Copy only the words" shows after a copy with photos.
 - Plan next week is one editable page with a single Copy for Claude. Low ratings fill "Recipes I don't like" and go to Claude.
-- The Claude connector reads the week and saves a plan, nothing else. It needs no database changes and doesn't see the answers in Plan next week, which stay on the device. A save that would lose a week under way is refused until the user says yes, and the same plan sent twice is saved once.
 - Lunch and dinner are separate labels over one shared set of recipes.
 
 **Plan**
 - Swiping left halfway leaves Swap and Skip showing, to tap. All the way skips. Past the two buttons the card drags at half speed, because skipping by accident was too easy. Right is Made it.
 - The Ingredients and Steps switch shows on closed cards too; tapping a half opens the card to it.
 - No Made it, Swap or Skip buttons on the card. The swipes replace them; hidden ones remain for keyboards and VoiceOver.
-- Skipped meals stay available, in the swap list and in the "Earlier this week" log.
+- Plan has two lists behind one switch: Make, and History (Ellie, Dec 26; it was To make, Skipped and Made for a day). History mixes made, skipped and swapped-out meals, newest first, and goes back through every week. The end of the row has the stars, or the word Skipped or Swapped.
+- "Make again" adds a copy of the meal to today, so the old one keeps its day and rating. Swapped-out meals from earlier weeks aren't listed, only made and skipped ones.
+- Macros on a card are four bold numbers with their names under them (Ellie, Dec 26: the single small line was hard to see). Still no rings.
+- One dish is one recipe. `savedDishes` in `plan/server.ts` is the only place that decides what counts as a repeat, by name through `dishKey`: capitals, accents, punctuation, "&" and a plural "s" don't count, a different word does. Names aren't unique in the database on purpose, because with accounts two people can each have the same dish.
+- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. Editing a recipe changes it on every day it's planned.
+- Each time a meal is made is still its own row in History. Old plans have copies of the same dish, so "already on the wheel" and a swap's photo go by name too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
+- "Make today" adds a skipped or swapped-out meal to today and leaves the rest of the plan alone. "Undo skip" shows only while its day is still ahead, and "Undo swap" only while the meal that replaced it hasn't been made or skipped.
 - Renaming a recipe renames its planned meals, unless Claude gave the meal a different name.
 
 **Groceries**
@@ -66,9 +138,16 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - No Edit button. Everything saves where it's typed; tap the photo, tags or calories to change them, each in its own bottom sheet.
 - The calories sheet opens as the per-serving total and a plain list, one number a line. Tapping an ingredient opens its Scan label and calories, protein, fat and fiber, one ingredient at a time. Carbs and sugar follow the calories.
 
+- ½×, 1×, 2× and 4× live only on the cooking screen (Ellie, Dec 26: "just double it for the time I'm making it", "only ... when you're actually cooking"). It's the same resize voice uses, kept on the phone with her place in the recipe and forgotten once the meal is made. Nothing is saved to the recipe, the plan or other days.
+
 **Voice**
 - Common requests are handled in the app. Anything else goes to Claude Haiku 5.5 through `/api/cook/ask`.
-- No Next or Back buttons: scroll or tap to move the highlight. The list stays put, and shifts only when it is taller than the screen. Every reply is also shown in writing.
+- An answer uses the unit that was asked for, from the weight in the line's brackets ("1 Oikos cup (150 g)") before the food table. If it can't be worked out, Claude gets the question; it never falls back to the recipe's unit.
+- Spoken conversions have a few cup weights of their own (`CUP_G` in `intents.ts`), such as pumpkin puree and egg whites, kept apart from the food table so calories stay as they are.
+- A replacement is read out only when the recipe has saved swaps. Otherwise, or when the question names another food, Claude answers with an amount in grams.
+- In the iPhone app a half-second pause ends a sentence that is already a whole question. Changes and timers wait for the app's full pause. A question for Claude is sent during that pause, so the two waits overlap.
+- The voice button is Figg from the icon: looks aside while waiting, at you while listening, up while thinking, and bobs while talking. The ring and ripples around it mean listening and nothing else. A turning arc is thinking.
+- No Next or Back buttons. Steps are a wheel like the iPhone's alarm picker (Ellie, round 12; before that the list stayed put): scroll or tap, and it always settles with one step on the yellow band in the middle. Every reply is also shown in writing.
 - Ingredients page: one centered line each, 22-26px (32 was too big for Ellie), the largest size at which the whole list stays on one line. A line too long even at 22px wraps instead of shrinking the rest (about 2% of a sample of real ones; Ellie's limit is 5%).
 
 **iPhone app**
@@ -76,19 +155,31 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - Free signing, not the paid developer program.
 - Never commit the signing team id in `ios/MyTable.xcodeproj/project.pbxproj`.
 
+**Motion**
+- Something moves only to show where it came from or went. It's in `src/lib/motion/`: `card-reveal` (card to cooking screen), `photo-flight` (recipe photos), `use-sliding-pill` (tabs), `curves`. Nothing over 420ms, and reduced motion only fades.
+- The colour starts on the tap and the page changes 200ms later, once it's covered. Changing sooner showed Plan's loading screen around the growing card. If the next page doesn't come in 4 seconds the colour lifts.
+- The Made it swipe, the wheel's spin and the season section were left alone; Ellie likes them as they are.
+
 **Design**
+- Food icons are in `src/components/food-icons.tsx`: the plates' colours inside a fig-skin line, edges a little uneven, no eyes. The line turns cream on fig purple (`onFig`) so red still stands out there. Arrows, X, plus and the season icons stay plain lines.
+- The app is called Figg (was My Table), a made-up food word. The icon is a fig cut open, on rose: flat shapes, no shadows. It replaced a slate fig on blue that looked like garlic (Ellie, Dec 25). It's drawn in `src/lib/app-icon.tsx`, with a 1024px copy in `ios/MyTable/Assets.xcassets`. The Xcode project keeps the name MyTable and the same app id, so the phone updates the app instead of adding a second one.
+- The repo is `figg` (was `recipes`) and the Mac folder is `~/Developer/figg` (was `recipe-box`), renamed 2026-12-26. Keep `recipe-box` in the saved-data keys and the `recipe-box/week@1` plan format, or saved check-ins and old plans stop loading. Keep the Vercel address and `ios/MyTable` until the iPhone app is rebuilt, because it opens that address.
 - Anything you tap that says a word is a rounded rectangle (`rounded-btn`, or `rounded-btn-sm` under 44px), not a pill. Round buttons hold only an icon. Small labels you only read stay pills.
+- Recipes have painted plates, flat shapes only. A recipe keeps its plate everywhere because it goes by the recipe's id, so two neighbours on the wheel can now and then match. The wheel's pick is 212px, up from 190, to win back some of the photo the rim takes.
 - Hint text is `#6e6e73`, short, and never takes two lines.
 - Undo sits above the bottom bar and never touches it.
 - Spacing: 20px sides on pages and sheets (Groceries is 16px, Ellie's ask), 20px inside cards, 12px between cards, 24px between sections, 8px from a label to its content. Page titles 28px medium, sheet titles 20px medium. Voice mode (24px sides) and the calories sheet title (22px) don't follow this yet.
 - The room under a page's last item is `--page-bottom` in `globals.css`, larger when the tab bar shows. Pages don't add their own.
-- Pale cards with dark text. Colours: lemon `#efebc0`, sky `#6daedb` (never for text), carbon `#222`, grape `#4b4e6d`, thistle `#e9d2f4`.
+- Pale cards with dark text. Colours, from the fig icon (Dec 26, replacing lemon, sky, Dusty Grape and thistle): fig `#5d3b66` for buttons, the tab bar and quiet text; honey `#fbeac2` for breakfast; blush `#fbdadd` for lunch; lilac `#e8d8ee` for dinner; sage `#dde8d0` for snacks, dessert and the Groceries page; rose `#f3a9b8` only behind the fig. They're named in `globals.css`, so change them there.
 - Roomy and quiet: few boxes, lines, shadows and icons. About me is modelled on a Headspace choice screen.
 
 ## How we work
 
+- No Vercel test versions (Ellie, Dec 26): `vercel.json` builds only `main`, because the daily build limit is shared by every project in the account. Show pictures before merging, and group small changes into one pull request. The branch pattern is `**` because a single `*` doesn't match names with a slash. A branch made before this change still builds until `main` is merged into it.
 - Run `npm run sandbox`, then `source tests/sandbox/env.sh`. It uses a local database. Treat the live database as read-only.
 - For each change: write a failing test, lock it, build, then have a separate agent check it. Don't edit a locked test to make it pass.
 - Before merging: `npx tsc --noEmit`, `npx eslint src tests`, `npm test`, `npm run build`, then the browser tests.
+- When a merged design change breaks a locked test, update that test and its lock in the next pull request, checked by someone who didn't write it. Left alone, 18 piled up by Dec 27.
+- `npm test` alone skips 19 database tests. They need their own database: set `SANDBOX_DB=recipes_d` (recipes) or `SANDBOX_DB=recipes_two` (accounts) before `npm run sandbox` and `source tests/sandbox/env.sh`.
 - `groceries.spec.ts` S1 always fails on a production build, because the route it uses is development-only.
 - Keep `.claude/`, `results.json` and `src/app/recipes/.claude/` out of commits.

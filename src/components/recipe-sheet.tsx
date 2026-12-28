@@ -7,6 +7,8 @@ import { clsx } from "clsx";
 import { mealTags } from "@/lib/meal-periods";
 import type { RecipeWithCover } from "@/lib/queries";
 import { loadRecipeForSheet } from "@/lib/recipe-sheet-actions";
+import { FigPhoto } from "./fig";
+import { Plate } from "./plate";
 import { RecipeImage } from "./recipe-image";
 import { CaloriesSheet } from "./calories-sheet";
 import { DeleteSheet, MealsSheet, PhotoSheet } from "./recipe-edit-sheets";
@@ -14,7 +16,10 @@ import { MacroLine, useMacros } from "./recipe-view";
 import { InlineText, SheetIngredients, SheetSteps, linesOf, type IngredientEdits, type StepEdits } from "./recipe-fields";
 import { DetailTabs, type DetailTab } from "./detail-tabs";
 import { addIngredientLine, addSwap, chooseOption, removeIngredient, removeRecipe, restoreIngredient, setMealPeriods, setServings, updateIngredientLine, updateRecipeField } from "@/lib/actions";
+import { EASE_SHEET } from "@/lib/motion/curves";
+import { flyPhoto, landPhoto } from "@/lib/motion/photo-flight";
 import { createFlick } from "@/lib/flick";
+import { plateFor } from "@/lib/plates";
 import { parseIngredientLine } from "@/lib/parse-ingredient";
 import { afterTap, choiceSlots, nextPick } from "@/lib/slots";
 import type { Ingredient } from "@/db/schema";
@@ -26,22 +31,31 @@ type Loaded2 = NonNullable<Loaded>;
 
 /** Feedback r5: the iOS sheet curve takes this long to leave; the timer is only a backstop for `transitionend`. */
 const EXIT_MS = 300;
+const ENTER_MS = 420;
 
 /** What the sheet can show before the rest arrives. The wheel knows all of it; Plan's log only the first three. */
 type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
-  Partial<Pick<RecipeWithCover, "coverPhotoUrl" | "mealPeriods" | "photoFocusX" | "photoFocusY" | "photoZoom">>;
+  Partial<Pick<RecipeWithCover, "coverPhotoUrl" | "mealPeriods" | "photoFocusX" | "photoFocusY" | "photoZoom" | "plate">>;
 
 /**
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
  */
-export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; color: string; onClose(): void }) {
+export function RecipeSheet({ recipe, color, photo, tweaking, onClose }: {
+  recipe: SheetRecipe;
+  color: string;
+  /** The round photo it was opened from, which travels into the sheet and back. */
+  photo?(): HTMLElement | null;
+  /** Opened after a meal, from its rating or once it's on the wheel: asks for changes, opens on the steps, and can't be deleted, which would take the meal just made with it. */
+  tweaking?: "rated" | "added";
+  onClose(): void;
+}) {
   const { id } = recipe;
   const [data, setData] = useState<Loaded | "missing" | null>(null);
   const [shown, setShown] = useState(false);
   const [dragY, setDragY] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const [tab, setTab] = useState<DetailTab>("ingredients");
+  const [tab, setTab] = useState<DetailTab>(tweaking ? "steps" : "ingredients");
   const [toast, setToast] = useState<{ text: string; undo?: () => void; step?: { index: number; text: string } } | null>(null);
   // Shown at once and saved behind. The loaded recipe keeps its saved count, which a fixed calorie total is split by.
   const [count, setCount] = useState<number | null>(null);
@@ -53,6 +67,7 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
   const closing = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  const ownPhoto = () => panel.current?.querySelector<HTMLElement>("[data-recipe-photo]") ?? null;
   const finish = () => {
     clearTimeout(timer.current);
     onClose();
@@ -63,6 +78,8 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
     // Anything still being typed saves when it loses focus, and a swipe or a tap outside doesn't always take it.
     if (panel.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     start.current = null;
+    // Scrolled out of sight, the photo just leaves with the sheet.
+    if (!scrolled) flyPhoto(ownPhoto(), photo?.() ?? null, { ms: EXIT_MS, easing: EASE_SHEET });
     setShown(false);
     setDragY(null);
     timer.current = setTimeout(finish, EXIT_MS + 100);
@@ -75,6 +92,13 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
     let raf = requestAnimationFrame(() => {
       raf = requestAnimationFrame(() => {
         if (closing.current) return;
+        const [el, own] = [panel.current, ownPhoto()];
+        if (el && own) {
+          // Where it will be once the sheet is up, not where the sliding sheet has it now.
+          const now = own.getBoundingClientRect();
+          const below = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+          flyPhoto(photo?.() ?? null, own, { ms: ENTER_MS, easing: EASE_SHEET, at: new DOMRect(now.x, now.y - below, now.width, now.height) });
+        }
         setShown(true);
         panel.current?.focus({ preventScroll: true });
       });
@@ -84,6 +108,7 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
       cancelAnimationFrame(raf);
       clearTimeout(timer.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `photo` is only looked up as it opens
   }, [id]);
 
   useFocusTrap(panel);
@@ -101,6 +126,7 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
   // What's just been loaded or changed here wins over what the page behind knew.
   const image = full ? ((full.photos.find((p) => p.isCover) ?? full.photos[0])?.url ?? full.imageUrl) : (recipe.coverPhotoUrl ?? recipe.imageUrl);
   const { photoFocusX: x = 50, photoFocusY: y = 50, photoZoom: zoom = 1 } = full ?? recipe;
+  const plate = plateFor(full ?? recipe);
   const periods = full?.mealPeriods ?? recipe.mealPeriods ?? [];
   const tags = mealTags(periods);
   const canChangePhoto = !!loaded && (!!image || loaded.uploadsEnabled);
@@ -188,6 +214,11 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
   const stepEdits: StepEdits = {
     change: (index, text) => saveSteps((s) => s.map((x, i) => (i === index ? text : x))),
     add: (text) => saveSteps((s) => [...s, text]),
+    note: (text) => {
+      const before = full?.notes ?? null;
+      patch(() => ({ notes: text || null }));
+      updateRecipeField(id, "notes", text).catch(failed(() => patch((r) => ({ notes: (r.notes ?? "") === text ? before : r.notes }))));
+    },
     remove: (index) => {
       const text = linesOf(full?.method ?? null)[index];
       saveSteps((s) => s.filter((_, i) => i !== index));
@@ -264,6 +295,7 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
           onPointerDown={(e) => {
             if (closing.current || (e.target as HTMLElement).closest("button")) return;
             // Where the sheet is right now, so catching it mid-opening doesn't jump.
+            landPhoto();
             const from = new DOMMatrixReadOnly(getComputedStyle(panel.current!).transform).m42;
             start.current = { y: e.clientY, flick: createFlick(), from };
             if (from > 0.5) setDragY(from);
@@ -304,17 +336,34 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
             Feedback r6: "image on the left and then the title, tags, and calorie information on the right ... almost like a
             profile". Photo, name and tags come from the wheel's data, so nothing moves when the rest arrives.
           */}
-          <header className="flex items-center gap-4 pt-[60px]">
-            <button
-              type="button"
-              data-recipe-photo
-              aria-label={image ? "Change photo" : "Add photo"}
-              disabled={!canChangePhoto}
-              onClick={() => setEditing("photo")}
-              className="meal-photo relative isolate flex size-[104px] shrink-0 items-center justify-center overflow-hidden focus-visible:outline-ink"
-            >
-              {image ? <RecipeImage src={image} sizes="160px" eager draggable={false} crop={{ x, y, zoom }} /> : <Camera aria-hidden size={24} strokeWidth={1.5} className="text-secondary" />}
-            </button>
+          {tweaking && (
+            <div className="pt-6 pr-12">
+              <h2 className="text-[20px] leading-7 font-medium text-ink">Any tweaks for next time?</h2>
+              {tweaking === "added" && <p className="text-[15px] leading-5 text-fig">It’s on your wheel.</p>}
+            </div>
+          )}
+          <header className={clsx("flex items-center gap-4", tweaking ? "pt-5" : "pt-[60px]")}>
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                data-recipe-photo
+                aria-label={image ? "Change photo" : "Add photo"}
+                disabled={!canChangePhoto}
+                onClick={() => setEditing("photo")}
+                className="meal-photo relative isolate flex size-[104px] shrink-0 items-center justify-center overflow-hidden focus-visible:outline-ink"
+              >
+                <Plate name={plate}>
+                  {image ? <RecipeImage src={image} sizes="120px" eager draggable={false} crop={{ x, y, zoom }} /> : (
+                    <FigPhoto />
+                  )}
+                </Plate>
+              </button>
+              {!image && canChangePhoto && (
+                <span aria-hidden className="pointer-events-none absolute right-0 bottom-0 flex size-7 items-center justify-center rounded-full bg-fig text-white">
+                  <Camera size={16} strokeWidth={1.75} />
+                </span>
+              )}
+            </div>
             <div className="min-w-0 flex-1">
               <h2 aria-label={title}>
                 <InlineText
@@ -343,7 +392,7 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
                 </button>
               )}
               {/* Feedback r9: "editing calorie information needs to be here somewhere". */}
-              <button type="button" disabled={!loaded} onClick={() => setEditing("calories")} className="-mb-2 flex min-h-10 items-center gap-0.5 rounded-lg py-2 text-left text-[13px] leading-5 text-grape tabular-nums hover:text-ink focus-visible:outline-ink">
+              <button type="button" disabled={!loaded} onClick={() => setEditing("calories")} className="-mb-2 flex min-h-10 items-center gap-0.5 rounded-lg py-2 text-left text-[13px] leading-5 text-fig tabular-nums hover:text-ink focus-visible:outline-ink">
                 {loaded && (
                   <>
                     <span className="sr-only">Edit calories: </span>
@@ -364,19 +413,26 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
                 {tab === "ingredients" ? (
                   <SheetIngredients rows={loaded.recipe.ingredients} servings={count ?? loaded.recipe.servings} onServings={changeServings} edits={edits} />
                 ) : (
-                  <SheetSteps method={loaded.recipe.method} edits={stepEdits} />
+                  <SheetSteps method={loaded.recipe.method} notes={loaded.recipe.notes} lastNote={loaded.lastNote} edits={stepEdits} />
                 )}
               </div>
             ) : data === "missing" ? (
               <p className="py-10 text-center text-[15px] text-ink/75">Couldn&apos;t open that recipe.</p>
             ) : null}
           </div>
-          {loaded && (
-            <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-grape underline-offset-4 hover:underline focus-visible:outline-ink">
+          {loaded && !tweaking && (
+            <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
               Delete recipe
             </button>
           )}
         </div>
+        {tweaking && (
+          <div className="shrink-0 px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            <button type="button" onClick={close} className="h-12 w-full rounded-btn bg-fig text-[15px] font-medium text-white hover:opacity-90 focus-visible:outline-ink">
+              Done
+            </button>
+          </div>
+        )}
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-center px-5">
           {toast && (
             <div className="wheel-fade pointer-events-auto flex min-h-[52px] max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white">
@@ -394,6 +450,7 @@ export function RecipeSheet({ recipe, color, onClose }: { recipe: SheetRecipe; c
             recipeId={id}
             src={image}
             crop={{ x, y, zoom }}
+            plate={plate}
             uploads={loaded.uploadsEnabled}
             onSaved={async () => {
               await reload();

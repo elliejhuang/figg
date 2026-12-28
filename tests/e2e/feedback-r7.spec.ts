@@ -163,21 +163,23 @@ test("R7-7 Activity says 'Not selected' until something is, and can go back to i
   await expect(row.locator("[data-none]")).toBeVisible();
 });
 
-test("R7-8 'Didn't like' in Recipes I've made fills itself from low ratings, and Claude gets the history", async ({ page }) => {
+test("R7-8 Recipes I've made shows low ratings with the rest, under All and New only, and Claude hears which she didn't like (PR 48)", async ({ page }) => {
   sql("update plan_meals set status = 'done', rating = 1 where plan_key = 'mon-lunch'");
   sql("update plan_meals set status = 'done', rating = 5 where plan_key = 'mon-dinner'");
   await week(page);
   await about(page);
   const row = page.getByRole("button", { name: /^Recipes I.ve made/ });
   await row.click();
-  await page.getByRole("button", { name: "Didn’t like" }).click();
-  const panel = page.locator("[data-history]");
-  await expect(panel).toContainText("Chicken, farro and cucumber salad");
-  await expect(panel).not.toContainText("Black bean");
+  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "New"]);
+  const card = (title: string) => page.locator("[data-history] li").filter({ hasText: title });
+  await expect(card("Chicken, farro and cucumber salad").getByRole("img", { name: "1 out of 5 stars" })).toBeVisible();
+  await expect(card("Black bean").getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
   const copy = page.getByRole("button", { name: "Copy for Claude" });
   await expect(copy).toBeEnabled();
   await copy.click();
-  await expect.poll(() => page.evaluate(() => (window as any).__copied ?? "")).toContain("Recipes I don't like: Chicken, farro and cucumber salad (1/5)");
+  const copied = () => page.evaluate(() => String((window as any).__copied ?? ""));
+  await expect.poll(copied).toContain("Recipes I don't like: Chicken, farro and cucumber salad (1/5)");
+  expect((await copied()).split("\n").find((l) => l.includes("Recipes I don't like"))).not.toContain("Black bean");
 });
 
 test("R7-9 the two boxes are twice as tall", async ({ page }) => {

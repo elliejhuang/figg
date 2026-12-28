@@ -16,11 +16,14 @@ export type HealthData = {
 };
 export type HealthResult = { data: HealthData } | { error: string };
 
-/** What was last taken from Health, so a value she types over it stays until Health has something newer. */
-export type HealthLink = { on: boolean; weightAt: number; activity: string };
+export const SYNCED = ["weight", "activity"] as const;
+export type Synced = (typeof SYNCED)[number];
+
+/** Whether Health is on, what it last gave, and which of the two she'd rather fill in herself. */
+export type HealthLink = { on: boolean; weightAt: number; activity: string; own: Synced[] };
 
 export const HEALTH_KEY = "recipe-box:health@1";
-export const NO_LINK: HealthLink = { on: false, weightAt: 0, activity: "" };
+export const NO_LINK: HealthLink = { on: false, weightAt: 0, activity: "", own: [] };
 
 export function reviveLink(raw: string | null): HealthLink {
   try {
@@ -29,6 +32,7 @@ export function reviveLink(raw: string | null): HealthLink {
       on: o?.on === true,
       weightAt: typeof o?.weightAt === "number" ? o.weightAt : 0,
       activity: typeof o?.activity === "string" ? o.activity : "",
+      own: SYNCED.filter((k) => Array.isArray(o?.own) && o.own.includes(k)),
     };
   } catch {
     return NO_LINK;
@@ -66,16 +70,22 @@ export function activityOf(d: HealthData): (typeof ACTIVITY)[number] | null {
   return "Light";
 }
 
-/** What to change in About me, and what to remember having taken. */
+/** Filled in by Health, so About me shows it locked. */
+export const isSynced = (link: HealthLink, key: Synced) => link.on && !link.own.includes(key) && (key === "weight" ? link.weightAt > 0 : link.activity !== "");
+
+/** What to change in About me, and what to remember having taken. Health wins, except where she chose to fill it in herself. */
 export function applyHealth(d: HealthData, link: HealthLink): { patch: Partial<CheckinState>; link: HealthLink; found: boolean } {
   const patch: Partial<CheckinState> = {};
   const next: HealthLink = { ...link, on: true };
   const hasWeight = d.weightLb !== undefined && d.weightLb > 0 && d.weightAt !== undefined;
-  if (hasWeight && d.weightAt! > link.weightAt) {
-    patch.weight = String(Math.round(d.weightLb! * 10) / 10);
+  if (hasWeight) {
     next.weightAt = d.weightAt!;
+    if (!link.own.includes("weight")) patch.weight = String(Math.round(d.weightLb! * 10) / 10);
   }
   const activity = activityOf(d);
-  if (activity && activity !== link.activity) patch.activity = next.activity = activity;
+  if (activity) {
+    next.activity = activity;
+    if (!link.own.includes("activity")) patch.activity = activity;
+  }
   return { patch, link: next, found: hasWeight || activity !== null };
 }

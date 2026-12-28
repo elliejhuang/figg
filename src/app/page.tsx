@@ -1,15 +1,14 @@
 import Link from "next/link";
 import { MealDeck } from "@/components/deck";
 import { TopBar } from "@/components/deck/top-bar";
-import { PlanVoiceTab } from "@/components/voice/voice-link";
 import { TodayView } from "@/components/today-view";
-import { deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUndo, rateMeal, saveToWheel } from "@/lib/plan/actions";
-import { getCookedMeal, getDeckData, getRotationRecipeIds } from "@/lib/plan/server";
+import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel } from "@/lib/plan/actions";
+import { getCookedMeal, getDeckData, getRotationRecipeIds, isOnWheel } from "@/lib/plan/server";
 import { listRecipes } from "@/lib/queries";
 
 export const dynamic = "force-dynamic";
 
-const DECK_ACTIONS = { done: deckDone, skip: deckSkip, swap: deckSwap, restore: deckRestore, putBack: deckPutBack, undo: deckUndo };
+const DECK_ACTIONS = { done: deckDone, skip: deckSkip, swap: deckSwap, restore: deckRestore, putBack: deckPutBack, undo: deckUndo, again: deckAgain, unagain: deckUnagain };
 const COOKED_ACTIONS = { rate: rateMeal, saveToWheel };
 
 /**
@@ -25,9 +24,7 @@ export default async function HomePage({
 
   if (view === "recipes") {
     const rotation = await getRotationRecipeIds();
-    const recipes = (await listRecipes()).filter(
-      (r) => r.mealPeriods.length && (!r.tags.includes("meal plan") || rotation.has(r.id)),
-    );
+    const recipes = (await listRecipes()).filter((r) => isOnWheel(r, rotation));
     return (
       <>
         {/* Feedback r1: the h1 lives in the wheel view now ("Recipes for dinner"), so no title in the corner. */}
@@ -42,7 +39,6 @@ export default async function HomePage({
     return (
       <div className="mx-auto max-w-md">
         <TopBar title="Plan" action="import" />
-        <PlanVoiceTab />
         <div className="mt-6 flex flex-col items-center rounded-[28px] border border-black/[0.06] px-6 py-12 text-center shadow-[0_8px_32px_rgba(0,0,0,0.08)]">
           <h2 className="text-[28px] leading-9 font-medium tracking-[-0.02em] text-ink">No week yet</h2>
           <p className="mt-2 max-w-[19rem] text-[15px] leading-6 text-secondary">

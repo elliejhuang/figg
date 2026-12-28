@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { clsx } from "clsx";
-import { PERIOD_LABEL, type DeckMeal, type SwapOption } from "@/lib/plan/types";
+import { FoodIcon } from "../food-icons";
+import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal, type SwapOption } from "@/lib/plan/types";
 import { Chevron } from "./icons";
 import { createFlick } from "@/lib/flick";
 import { useFocusTrap } from "./use-focus-trap";
@@ -121,7 +122,8 @@ export function SwapSheet({
           <div aria-hidden className="mx-auto h-1 w-9 rounded-full bg-black/15" />
           <div className="mt-3 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-[20px] leading-7 font-medium text-ink">
+              <h2 className="flex items-center gap-2 text-[20px] leading-7 font-medium text-ink">
+                <FoodIcon name={meal.period} size={26} className="shrink-0" />
                 Swap {PERIOD_LABEL[meal.period].toLowerCase()}
               </h2>
             </div>
@@ -141,29 +143,31 @@ export function SwapSheet({
               </button>
             </div>
           ) : (
-            <ul className="overflow-hidden rounded-[20px] bg-card">
-              {offered.map((o, i) => (
-                <li key={o.key} className={clsx(i > 0 && "border-t border-black/[0.06]")}>
+            // Ellie, Dec 26: each option is a card in the colour its meal has on Plan, with its photo when there is one.
+            <ul className="flex flex-col gap-2">
+              {offered.map((o) => (
+                <li key={o.key} data-swap-option>
                   <button
                     type="button"
                     onClick={() => close(() => onPick(o))}
-                    className="flex min-h-16 w-full items-center gap-3 px-4 py-2.5 text-left"
+                    style={{ backgroundColor: PERIOD_COLOR[meal.period] }}
+                    className="flex min-h-20 w-full items-center gap-3 rounded-[20px] py-3 pr-4 pl-3 text-left hover:brightness-[0.97] focus-visible:outline-ink"
                   >
                     {o.imageUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={o.imageUrl} alt="" className="meal-photo size-11 shrink-0" />
+                      <img src={o.imageUrl} alt="" className="meal-photo size-14 shrink-0" />
                     )}
-                    <span className="min-w-0 flex-1">
+                    <span className={clsx("min-w-0 flex-1", !o.imageUrl && "pl-2")}>
                       <span className="line-clamp-2 text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">
                         {o.title}
                       </span>
-                      <span className="block truncate text-[13px] leading-[18px] text-secondary">
+                      <span className="block truncate text-[13px] leading-[18px] text-fig">
                         {o.when ? `${o.when} · ` : ""}
                         {num(o.macros.calories)} kcal · {grams(o.macros.proteinG)} protein
                         {o.minutes ? ` · ${o.minutes} min` : ""}
                       </span>
                     </span>
-                    <span className="text-faint">
+                    <span className="text-fig">
                       <Chevron />
                     </span>
                   </button>

@@ -3,12 +3,17 @@
 import { useEffect, useRef } from "react";
 import { clsx } from "clsx";
 import type { VoiceState } from "@/lib/voice/use-voice";
+import { FigBody } from "@/components/fig";
+import { FIG_COLOR } from "@/lib/app-icon";
 import css from "./orb.module.css";
 
 /**
- * The Siri-like orb. Idle breathes, listening swells with your voice (the
- * mic level when we have it, pulses from the transcript when we don't),
- * thinking churns, speaking rolls. With reduced motion it holds still.
+ * The voice button: Figg, the fig from the app icon, on its rose ground. Its eyes
+ * say what it's doing. Idle glances sideways and blinks now and then; listening
+ * looks straight at you, and is the one state with a ring and ripples; thinking
+ * looks up and around with a short arc going round; speaking bobs. It swells with
+ * your voice (the mic level when we have it, pulses from the transcript when we
+ * don't). With reduced motion it holds still, and the eyes and ring do the telling.
  */
 export function Orb({
   state,
@@ -33,7 +38,7 @@ export function Orb({
     const tick = (t: number) => {
       const s = stateRef.current;
       let target = 0;
-      if (s === "listening") target = readLevel();
+      if (s === "listening") target = 0.1 + 0.08 * Math.sin(t / 420) + 0.9 * readLevel();
       else if (s === "speaking") target = 0.35 + 0.25 * Math.sin(t / 140) * Math.sin(t / 370);
       else if (s === "thinking") target = 0.12;
       shown += (target - shown) * (target > shown ? 0.35 : 0.12);
@@ -51,13 +56,26 @@ export function Orb({
       className={clsx(css.wrap, css[state])}
       style={{ ["--orb" as string]: `${size}px` }}
     >
-      <div className={css.glow} />
+      {state === "listening" && (
+        <>
+          <div className={css.ripple} />
+          <div className={clsx(css.ripple, css.late)} />
+          <div className={css.ring} />
+        </>
+      )}
+      {state === "thinking" && <div className={css.arc} />}
       <div className={css.body}>
-        <div className={clsx(css.blob, css.b1)} />
-        <div className={clsx(css.blob, css.b2)} />
-        <div className={clsx(css.blob, css.b3)} />
-        <div className={clsx(css.blob, css.b4)} />
-        <div className={css.sheen} />
+        <svg className={css.fig} viewBox="0 0 100 100">
+          <FigBody />
+          <g className={css.eyes}>
+            <circle cx="39" cy="64" r="9" fill="#fff" />
+            <circle cx="61" cy="64" r="9" fill="#fff" />
+            <g className={css.pupils}>
+              <circle cx="39" cy="64" r="5" fill={FIG_COLOR.pupil} />
+              <circle cx="61" cy="64" r="5" fill={FIG_COLOR.pupil} />
+            </g>
+          </g>
+        </svg>
       </div>
     </div>
   );

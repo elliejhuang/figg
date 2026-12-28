@@ -24,13 +24,13 @@ export type PlanMacros = {
   carbsG: number | null;
 };
 
-/** Card grounds: three pale tones from the palette, all for dark (#222) text. */
+/** Card grounds: four pale tones from the palette, all for dark (#222) text. */
 export const PERIOD_COLOR: Record<PlanPeriod, string> = {
-  breakfast: "#efebc0",
-  lunch: "#efebc0",
-  snack: "#d3e7f4",
-  dinner: "#e9d2f4",
-  dessert: "#d3e7f4",
+  breakfast: "var(--color-honey)",
+  lunch: "var(--color-blush)",
+  snack: "var(--color-sage)",
+  dinner: "var(--color-lilac)",
+  dessert: "var(--color-sage)",
 };
 
 export type MealStatus = "queued" | "done" | "skipped" | "swapped";
@@ -68,6 +68,8 @@ export type DeckMeal = {
   /** Title of the meal this is leftovers of, if any: "Leftover beef skillet". */
   leftoverOf: string | null;
   imageUrl: string | null;
+  /** For the swap sheet: the same, or a photo of the same dish from another week. */
+  swapPhotoUrl?: string | null;
   status: MealStatus;
   /** Recipe to open in cook mode. */
   recipeId: number;
@@ -76,12 +78,22 @@ export type DeckMeal = {
   /** What she thought of it, once made. */
   rating?: number | null;
   note?: string | null;
+  /** What she wrote the last time she made this dish, for a meal still to come. */
+  lastNote?: LastNote | null;
+  /** The notes kept with the recipe itself. */
+  recipeNotes?: string | null;
+  /** For a meal swapped out: the plan meal that took its place, and that one's name. */
+  swappedTo?: number | null;
+  swappedFor?: string | null;
   swapOptions: SwapOption[];
   /** The recipe's ingredients with amounts as written. Empty when unknown (e.g. after a swap). */
   ingredients: DeckIngredient[];
   /** Feedback r5: how to make it, one line per step. Empty when unknown (e.g. right after a swap). */
   steps: string[];
 };
+
+/** A recipe she has already, for "You already have this one". */
+export type SavedTwin = { id: number; title: string; plate: string | null; photoUrl: string | null; crop: { x: number; y: number; zoom: number } };
 
 export type DeckIngredient = { name: string; amount: string };
 
@@ -97,10 +109,12 @@ export type DayProgress = {
 export type DeckData = {
   weekOf: string;
   meals: DeckMeal[];
-  /** Feedback r5: meals skipped this week that aren't back in the plan, so they can still be made. */
+  /** Meals skipped or swapped out this week that aren't back in the plan, so they can still be made. */
   skipped?: DeckMeal[];
   /** Feedback r8: meals made this week, for the log. */
   made?: DeckMeal[];
+  /** Meals made or skipped in the weeks before this one, newest first. */
+  earlier?: DeckMeal[];
   today: DayProgress;
 };
 
@@ -128,13 +142,20 @@ export type DeckActions = {
   skip(mealId: number): Promise<void>;
   /** "trade:<meal id>" exchanges two queued meals' days; doing it again puts them back. */
   swap(mealId: number, optionKey: string): Promise<void>;
-  /** Feedback r5: puts a skipped meal back in the plan on `date`. */
+  /** Feedback r5: puts a skipped or swapped-out meal back in the plan on `date`. */
   restore(mealId: number, date: string): Promise<void>;
-  /** Undoes a restore: skipped again, in its old place. */
+  /** Ellie, Dec 26: "remake them". Adds a fresh copy of a meal to this week, on `date`, and hands back its id. */
+  again?(mealId: number, date: string): Promise<number>;
+  /** Takes that copy out again, unless it has been made or skipped since. */
+  unagain?(copyId: number): Promise<void>;
+  /** Undoes a restore: skipped or swapped out again, in its old place. */
   putBack(mealId: number, place: { date: string; position: number }): Promise<void>;
   /** Reverts the most recent done/skip/swap. */
   undo(mealId: number): Promise<void>;
 };
+
+/** Her newest note on a dish, and the day of the meal it was about. */
+export type LastNote = { text: string; date: string };
 
 /** What the cooked sheet shows and edits for one meal that was made. */
 export type CookedMeal = {
@@ -144,7 +165,18 @@ export type CookedMeal = {
   rating: number | null;
   note: string | null;
   inRotation: boolean;
+  /** Colours the recipe when it's opened from here. */
+  period?: PlanPeriod;
   photoUrl: string | null;
   /** The recipe's picture, for when she has no photo of her own. */
   imageUrl?: string | null;
+};
+
+/** One tile of the meal history: a time she made something, and how its photo sits on its plate. */
+export type MadeTime = CookedMeal & {
+  /** ISO date, YYYY-MM-DD. */
+  date: string;
+  /** The plate picked for the recipe, if any. */
+  plate: string | null;
+  crop: { x: number; y: number; zoom: number } | null;
 };

@@ -13,23 +13,33 @@ const plan = async (page: Page) => {
   await page.goto(`/?${DS}`);
   await expect(page.locator("article").first()).toBeVisible();
 };
-const orbDate = async (page: Page) => {
-  const href = (await page.getByRole("link", { name: "Voice mode" }).getAttribute("href"))!;
+// The tab bar's voice button, which had to guess the meal, went on Dec 26 (PR 35). An open card's fig opens that card's meal.
+const cookDate = async (page: Page, date: string) => {
+  const id = sql(`select id from plan_meals where date = '${date}' and status = 'queued' order by position, id limit 1`);
+  const card = page.locator(`article[data-meal-card="${id}"]`);
+  await card.locator("[data-meal-toggle]").click();
+  const fig = page.getByRole("link", { name: "Start cooking" });
+  await expect(fig).toHaveCount(1);
+  const href = (await fig.getAttribute("href"))!;
+  expect(href.match(/\/cook\/(\d+)/)![1]).toBe(id);
   return sql(`select date from plan_meals where id = ${href.match(/\/cook\/(\d+)/)![1]}`);
 };
 
-test("the voice button opens one of today's meals, not Monday's", async ({ page }) => {
+test("cooking opens the meal whose card is open, not another day's; nothing else on Plan opens it", async ({ page }) => {
   await plan(page);
-  expect(await orbDate(page)).toBe(SANDBOX_TODAY);
+  await expect(page.locator('a[href*="/cook/"]')).toHaveCount(0);
+  expect(await cookDate(page, SANDBOX_TODAY)).toBe(SANDBOX_TODAY);
+  // Opening another card moves the button to it.
+  expect(await cookDate(page, "2026-12-18")).toBe("2026-12-18");
 });
-test("with nothing left today it opens the next meal coming up; with nothing ahead, the last one left", async ({ page }) => {
+test("with nothing left today, the next meal and an earlier one left behind each open themselves", async ({ page }) => {
   sql(`update plan_meals set status = 'done' where date = '${SANDBOX_TODAY}' and status = 'queued'`);
   await plan(page);
-  expect(await orbDate(page)).toBe("2026-12-17");
+  expect(await cookDate(page, "2026-12-17")).toBe("2026-12-17");
   sql(`update plan_meals set status = 'done' where date >= '${SANDBOX_TODAY}' and status = 'queued'`);
   await page.reload();
   await expect(page.locator("article").first()).toBeVisible();
-  expect(await orbDate(page) < SANDBOX_TODAY).toBe(true);
+  expect(await cookDate(page, "2026-12-14")).toBe("2026-12-14");
 });
 // Retired: "Swap never offers to trade with a day that has gone by". Ellie asked to swap for any lunch this week; R5-4 checks that.
 test("a grocery typed as 'basmati rice, 2 kg' keeps its 2 kg", async ({ page }) => {
