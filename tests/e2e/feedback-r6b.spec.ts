@@ -259,7 +259,7 @@ test("R6-32 goals: icon tiles you can combine, plus a full-width Other you type 
   await week(page);
   await openGoals(page);
   const tiles = goals(page).getByRole("button");
-  await expect(tiles).toHaveText(["Lose fat", "Build muscle", "More energy", "Maintain"]);
+  await expect(tiles).toHaveText(["Lose fat", "Build muscle", "More energy", "Maintain", "Eat more plants", "Sleep better", "Gut health", "Try new foods"]);
   for (const t of await tiles.all()) {
     await expect(t.locator("svg")).not.toHaveCount(0);
     expect((await box(t)).height).toBeGreaterThanOrEqual(44);

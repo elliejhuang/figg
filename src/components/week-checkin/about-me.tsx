@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Activity, Bike, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Bean, Bike, ChevronDown, Dumbbell, Flame, Footprints, Leaf, Moon, Mountain, Pencil, Scale, Soup, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
@@ -10,16 +10,21 @@ import { ProfilePhoto } from "../profile-photo";
 import { HealthRow, SyncedRow, UseHealth, useHealth } from "./health-row";
 import { fieldTitle } from "./styles";
 
-const BLUSH = "bg-blush", SAGE = "bg-sage", LILAC = "bg-lilac";
+const SAGE = "bg-sage";
 
 type Look = { Icon: LucideIcon; color: string };
+/** Every goal has its own colour (Ellie, Dec 28: "make sure each is a diff color but still in color scheme"). */
 const GOAL_LOOK: Record<(typeof GOALS)[number], Look> = {
-  "Lose fat": { Icon: Flame, color: BLUSH },
-  "Build muscle": { Icon: Dumbbell, color: SAGE },
-  "More energy": { Icon: Zap, color: LILAC },
-  Maintain: { Icon: Scale, color: BLUSH },
+  "Lose fat": { Icon: Flame, color: "bg-blush" },
+  "Build muscle": { Icon: Dumbbell, color: "bg-plum" },
+  "More energy": { Icon: Zap, color: "bg-honey" },
+  Maintain: { Icon: Scale, color: "bg-bloom" },
+  "Eat more plants": { Icon: Leaf, color: "bg-sage" },
+  "Sleep better": { Icon: Moon, color: "bg-lilac" },
+  "Gut health": { Icon: Bean, color: "bg-peach" },
+  "Try new foods": { Icon: Soup, color: "bg-rose" },
 };
-const OTHER: Look = { Icon: Pencil, color: LILAC };
+const OTHER: Look = { Icon: Pencil, color: "bg-fern" };
 const ACTIVITY_LOOK: Record<(typeof ACTIVITY)[number], Look> = {
   Light: { Icon: Footprints, color: SAGE },
   Moderate: { Icon: Bike, color: SAGE },
@@ -200,7 +205,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
       <Fold id="more-goals" open={moreGoals}>
         <div className="flex flex-wrap gap-2 pt-2">
           {GOALS.filter((g) => !state.goals.includes(g)).map((g) => <Chip key={g} look={GOAL_LOOK[g]} on={false} aria-pressed={false} onClick={() => toggleGoal(g)}>{g}</Chip>)}
-          <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [LILAC, "font-medium"] : "bg-card text-secondary")}>
+          <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [OTHER.color, "font-medium"] : "bg-card text-secondary")}>
             <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
             <input
               aria-label="Other goal"
@@ -235,7 +240,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
             />
           );
         })}
-        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-card")}>
+        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? OTHER.color : "bg-card")}>
           <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
           <input
             aria-label="Other goal"
