@@ -7,6 +7,7 @@ import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOptio
 import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
 import { CookedSheet, type CookedActions } from "./cooked-sheet";
 import { SwapSheet } from "./swap-sheet";
+import { PlanReminder } from "./plan-next-week";
 import { TopBar } from "./top-bar";
 import { MealCard, type SwipeSide } from "./meal-card";
 import { History, WeekTabs, weekday, type WeekTab } from "./week-tabs";
@@ -139,6 +140,12 @@ export function MealDeck({
   const reused = new Set(meals.map((m) => live(m.id)?.swap?.key));
   const past = meals.filter((m) => m.status === "done" || ((m.status === "skipped" || m.status === "swapped") && !reused.has(`week:${m.id}`))).reverse();
   const top = queue[0];
+  /** The plan's last day, whatever has been made or skipped by then. */
+  const lastDay = meals.at(-1)?.date;
+  // Only by the phone's own date. The server's guess is a day ahead by evening in New York, and showing the button a day
+  // early, then taking it back, would move every card under her finger.
+  const phoneDay = useToday("");
+  const ending = !!importHref && !!lastDay && phoneDay >= lastDay;
 
   // A swap that finishes saving while this sheet is open gives the card a new id, so find it by its place then.
   // Without that the sheet vanished and the pick was dropped.
@@ -424,7 +431,8 @@ export function MealDeck({
 
   return (
     <div className="relative mx-auto max-w-md">
-      <TopBar title="Plan" action="import" />
+      <TopBar title="Plan" action="import" reminding={ending} />
+      {ending && <PlanReminder over={phoneDay > lastDay} />}
 
       <WeekTabs
         tab={tab}

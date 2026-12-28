@@ -57,11 +57,13 @@ Live (PR #49, round 15, Ellie, Dec 26: "I want the old recipe card to show up an
 
 Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cooking screen's Ingredients page only, for the meal being made. They're gone from the recipe sheet and the Plan card. Test: R15-7.
 
+Waiting for review (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`. Locked `r6a` R6-11 says this link has no icon and fails; it needs the separate checker.
+
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
 ## Next
 
-1. Check on the Mac that the iPhone app still builds, then reinstall it once (`ios/install.sh`), for the new name and icon (PR #30) and the voice changes under `ios/` (PR #26).
+1. Pick up from [HANDOFF.md](HANDOFF.md): what is waiting on Ellie, and which locked tests need updating. The iPhone app was built on the Mac and installed on Dec 27.
 2. Have the grader re-record `tests/LOCK-*.sha256`. Rounds 9, 10 and 12 changed 18 of those specs because the design they describe changed. `tests/LOCK.json` is up to date.
 3. Cook a meal with voice on a real iPhone, Silent mode off. Speech has never been tested on a phone.
 4. Use it for one full week: plan, cook, rate, Copy for Claude, import the next plan.
