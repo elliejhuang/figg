@@ -147,6 +147,7 @@ export function CookScreen({
     if (timerEndRef.current !== null) return Math.max(0, Math.ceil((timerEndRef.current - Date.now()) / 1000));
     return timerDone || finishedTimer(data.mealId) ? 0 : null;
   };
+  const timers = (): Pick<CookCtx, "timerLeft" | "otherAlert"> => ({ timerLeft: timerLeft(), otherAlert: timerEndRef.current !== null && !!finishedTimer(data.mealId) });
 
   async function doFinish() {
     if (preview) {
@@ -207,7 +208,7 @@ export function CookScreen({
   useEffect(() => () => early.current?.stop.abort(), []);
   function askEarly(text: string) {
     if (early.current?.text === text || text.trim().split(/\s+/).length < 4) return;
-    const base = { ...ctxRef.current, timerLeft: timerLeft() };
+    const base = { ...ctxRef.current, ...timers() };
     const out = interpret(text, base);
     if (out.reply !== UNKNOWN_REPLY || out.effects.length) return;
     early.current?.stop.abort();
@@ -229,7 +230,7 @@ export function CookScreen({
   const answeredBy = useRef<"app" | "claude">("app");
   /** One heard sentence in, one spoken reply out. */
   async function handle(text: string, stop: AbortSignal): Promise<string | null> {
-    const base = { ...ctxRef.current, timerLeft: timerLeft() };
+    const base = { ...ctxRef.current, ...timers() };
     const out = interpret(text, base);
     answeredBy.current = "app";
     if (out.ignore) return null;
@@ -255,12 +256,14 @@ export function CookScreen({
         setNow(Date.now());
         setRang(null);
       } else if (e.type === "cancel-timer") {
-        // With none of its own, it's another meal's alert that's on screen.
-        const other = timerEndRef.current === null && !timerDone ? finishedTimer(data.mealId) : null;
+        // Unless its own has gone off, an alert on screen is another meal's: that's the one to stop, and a timer still running stays.
+        const other = timerDone ? null : finishedTimer(data.mealId);
         if (other) endTimer(other.mealId);
-        timerEndRef.current = null;
-        setTimerEnd(null);
-        setRang(null);
+        else {
+          timerEndRef.current = null;
+          setTimerEnd(null);
+          setRang(null);
+        }
       } else if (e.type === "check") {
         actions.checkGroceries(e.ids, e.checked).catch(() => setNote("Couldn't update the grocery list."));
       } else if (e.type === "finish") {

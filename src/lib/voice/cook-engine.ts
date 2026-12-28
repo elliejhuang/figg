@@ -28,6 +28,8 @@ export type CookCtx = {
   /** The ingredient last talked about, for "make it 200 grams". */
   focus: string | null;
   timerLeft: number | null;
+  /** Another meal's "Time's up" is on screen while this meal's own timer is still running. */
+  otherAlert?: boolean;
   lastReply: string | null;
   /** Asked "for how long?" and waiting for a length. */
   pendingTimer?: boolean;
@@ -388,6 +390,8 @@ function match(input: string, ctx: CookCtx): Outcome {
   if (core) {
     if (core.kind === "timer") return done(core.text, [{ type: "timer", seconds: core.seconds }]);
     if (core.kind === "cancel-timer") {
+      // The alert that's going off is the one meant, never the timer still counting down.
+      if (ctx.otherAlert) return done("OK, that one's off. This meal's timer is still running.", [{ type: "cancel-timer" }]);
       return ctx.timerLeft === null ? done("There's no timer running.") : done(ctx.timerLeft ? core.text : "OK, timer's off.", [{ type: "cancel-timer" }]);
     }
     if (core.kind === "time-left") {

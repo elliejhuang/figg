@@ -188,7 +188,11 @@ export function MealDeck({
       () => {
         // Unless something newer has happened to the same cards since.
         setOver((o) => (changes.every(([id, next]) => o[id] === next) ? revert(o, before) : o));
-        notify("Couldn’t save that. The card is back.");
+        // Meals skipped just before it keep their Undo, which already leaves this one alone.
+        setToast((t) => {
+          const left = skipping && t?.skips ? t.skips - 1 : 0;
+          return left ? { ...t!, id: ++seq.current, text: `Didn’t save. Skipped ${left} ${left === 1 ? "meal" : "meals"}`, skips: left } : { id: ++seq.current, text: "Couldn’t save that. The card is back." };
+        });
         return false;
       },
     );
@@ -202,8 +206,8 @@ export function MealDeck({
         before: [...before, ...last.before],
         saved: Promise.all([saved, last.saved]).then((ok) => ok.some(Boolean)),
         call: async () => {
-          if (await saved) await reverse();
-          if (await last.saved) await last.call();
+          const tried = await Promise.allSettled([saved.then((ok) => (ok ? reverse() : undefined)), last.saved.then((ok) => (ok ? last.call() : undefined))]);
+          if (tried.some((t) => t.status === "rejected")) throw new Error("Not everything came back.");
         },
       },
       skips,
