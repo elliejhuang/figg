@@ -74,6 +74,8 @@ Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cookin
 
 Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
 
+Waiting for review (Dec 27): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
+
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
 ## Next
@@ -89,8 +91,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 - Undo only covers the last thing removed.
 - An ingredient choice's name can only be changed in the full editor.
 - "1 14-oz can" is read as amount "1 14".
-- A timer that has gone off in voice mode is forgotten if the page reloads before Dismiss is tapped. It is saved as finished as soon as it rings.
-- Some browser tests are timing-sensitive: `r6d` bug 6 (it saves a timer before the page has started up), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
+- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
 
