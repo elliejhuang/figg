@@ -6,6 +6,8 @@ export type CookMemory = { at: number; step: number; timerEnd: number | null; ti
 const KEEP_MS = 4 * 60 * 60 * 1000;
 /** A finished timer can still ring for this long, however long ago it was set. */
 const RING_MS = 30 * 60 * 1000;
+/** Whether a timer has ended, and recently enough to still say so. */
+export const stillRings = (timerEnd: number) => Date.now() >= timerEnd && Date.now() - timerEnd < RING_MS;
 const key = (mealId: number) => `recipe-box:cook@1:${mealId}`;
 
 export function loadCook(mealId: number): CookMemory | null {
@@ -35,8 +37,7 @@ export function finishedTimer(): FinishedTimer | null {
       const id = localStorage.key(i)?.match(/^recipe-box:cook@1:(\d+)$/)?.[1];
       if (id === undefined) continue;
       const m = loadCook(Number(id));
-      const late = m?.timerEnd ? Date.now() - m.timerEnd : -1;
-      if (m && late >= 0 && late < RING_MS) return { mealId: Number(id), title: m.title ?? "" };
+      if (m?.timerEnd && stillRings(m.timerEnd)) return { mealId: Number(id), title: m.title ?? "" };
     }
   } catch {
     /* No storage, no timer. */

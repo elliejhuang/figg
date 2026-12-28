@@ -13,6 +13,7 @@
   "tests/e2e/recipe-pill-amount.spec.ts": "a7579647cac7ef704e54d076e5f7603bcd4d7dbd86019c8532b8f5460c1bd296",
   "tests/e2e/recipe-targets.spec.ts": "2430691371a8f7279a257a7593d3df45b6b54398248f2ccfb48da20951c570a2",
   "tests/e2e/smoke.spec.ts": "4b245836c4c3eb8d2f0e08c6091e6aae80697881547bf622d93cc4d33b6563b5",
+  "tests/e2e/timer-kept.spec.ts": "87415c8b2025b1f1c4095d231ea6f3b3ac15f44388cd905a896db9a81f6b84df",
   "tests/e2e/ui-consistency.spec.ts": "e4b6c9deacc92942a8902a608989dabcd18fff09403c0b76a0ba00600a7f7f8c",
   "tests/e2e/wheel-placeholder.spec.ts": "8478f795ef626c57b325c89444af5a2f402dd6eaa723194a88d28ebbd7067ef7",
   "tests/lock.mjs": "ebfb9d4e62bda21dcf0f791b009683c2d125858b1a7b1a514acc7d6130e5feef",
