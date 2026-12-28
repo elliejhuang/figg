@@ -14,15 +14,17 @@ import { rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
 import { CLAUDE_URL, COPY_TITLE, awaitsReply, pastedOnTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
-  AUTO, CYCLE, SEASONS, buildCopyText, pastWords, ratingsOf, seasonOf, weekWords,
+  AUTO, CYCLE, SEASONS, buildCopyText, localDay, pastWords, ratingsOf, seasonOf, weekWords,
   type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WeekWords, type WheelRecipe,
 } from "@/lib/plan/checkin";
+import { setDay, weekAhead } from "@/lib/plan/coming-up";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { MadeCard } from "./made-card";
 import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
+import { ComingUp } from "./coming-up";
 import { PastNotes } from "./past-notes";
 import { useSavedCheckin } from "./use-saved-checkin";
 import { FactorRow } from "./factor-row";
@@ -74,7 +76,7 @@ function Box({ label, value, onChange, onPast }: { label: string; value: string;
 const noChanges = () => () => {};
 
 /** Today where she is, YYYY-MM-DD. */
-const today = () => new Date().toLocaleDateString("en-CA");
+const today = () => localDay(new Date());
 
 const count = (n: number, what: string) => (n ? `${n} ${what}` : "");
 
@@ -198,6 +200,8 @@ export function WeekCheckin() {
   const waiting = meals === null && !lastFailed;
   const skipped = rest.missed.filter((m) => !m.swappedFor).length;
   const missed = [count(skipped, "skipped"), count(rest.missed.length - skipped, "swapped")].filter(Boolean).join(", ");
+  // Which week comes next depends on the plan she has, so the dates wait for it.
+  const week = waiting ? null : weekAhead(today(), rest.weekOf);
   const shownSeason = state.season === AUTO ? season : state.season;
 
   return (
@@ -242,6 +246,16 @@ export function WeekCheckin() {
         <Box label="How last week went" value={state.text.how ?? ""} onChange={(v) => write("how", v)} onPast={lookBack("how")} />
         <Box label="Leftover ingredients" value={state.text.leftovers ?? ""} onChange={(v) => write("leftovers", v)} onPast={lookBack("leftovers")} />
       </div>
+
+      <Section id="sec-coming" title="Anything coming up?">
+        <ComingUp
+          week={week}
+          days={state.days}
+          onDay={(iso, plan) => week && patch({ days: setDay(latest.current.days, week, iso, plan) })}
+          calendar={state.calendar}
+          onCalendar={() => patch({ calendar: !latest.current.calendar })}
+        />
+      </Section>
 
       <Section id="sec-factors" title="Other factors">
         <div className="rounded-[24px] bg-white px-5 py-2">

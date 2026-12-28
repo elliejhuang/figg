@@ -4,6 +4,7 @@
  */
 import { dishKey } from "@/lib/dish-key";
 import { COPY_TITLE } from "./claude-trip";
+import { comingUpLines, reviveDays, weekAhead, type Days } from "./coming-up";
 import { CLAUDE_PROMPT } from "./prompt";
 import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
 
@@ -19,7 +20,7 @@ export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: 
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[] };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** The Monday of the newest plan. */ weekOf?: string };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -98,6 +99,10 @@ export type CheckinState = {
   seasonOn: boolean;
   cycle: string;
   cycleOn: boolean;
+  /** What she knows about the days ahead. */
+  days: Days;
+  /** Asks Claude to look at her calendar itself, through its own connector. Figg never sees it. */
+  calendar: boolean;
   /** Meals she swiped out of the copy, by id, so they stay out. */
   leftOut: number[];
   /** Dishes she deleted from "Recipes I've made", by dish key. They stay on the wheel. */
@@ -139,7 +144,7 @@ export const AUTO = "auto";
 
 export const EMPTY_STATE: CheckinState = {
   text: {}, notes: "", prefs: "", avoid: "", goals: [], otherGoal: "", activity: "", weight: "",
-  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, leftOut: [], deleted: [],
+  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, days: {}, calendar: false, leftOut: [], deleted: [],
 };
 
 export const STORAGE_KEY = "recipe-box:week-checkin@1";
@@ -188,6 +193,8 @@ export function reviveState(raw: string | null): CheckinState {
       seasonOn: typeof o.seasonOn === "boolean" ? o.seasonOn : true,
       cycle: phase ?? EMPTY_STATE.cycle,
       cycleOn: typeof o.cycleOn === "boolean" ? o.cycleOn : phase !== undefined,
+      days: reviveDays(o.days),
+      calendar: o.calendar === true,
       leftOut: Array.isArray(o.leftOut) ? o.leftOut.filter((x): x is number => Number.isInteger(x)) : [],
       deleted: Array.isArray(o.deleted) ? o.deleted.filter((x): x is string => typeof x === "string") : [],
     };
@@ -203,6 +210,9 @@ export function seasonOf(d: Date): string {
 }
 
 export const cycleLabel = (value: string) => CYCLE.find((c) => c.toLowerCase() === value) ?? CYCLE[0];
+
+/** The date where she is, YYYY-MM-DD. */
+export const localDay = (d: Date) => d.toLocaleDateString("en-CA");
 
 const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
 
@@ -252,6 +262,7 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   block(field("Last week's daily targets", rest.targets));
   block(field("How last week went", s.text.how));
   block(field("Leftovers to use", s.text.leftovers));
+  block(...comingUpLines(s.days, weekAhead(localDay(today), rest.weekOf), s.calendar));
   // A meal of this week's that she swiped out of the copy stays out of the history too.
   const told = new Set((meals ?? []).map((m) => dishKey(m.title)));
   const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(dishKey(r.title)));

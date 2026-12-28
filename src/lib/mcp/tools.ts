@@ -86,7 +86,7 @@ async function readWeek(): Promise<ToolResult> {
     recipes_i_like: latestRatings(ratings).filter((r) => r.rating >= 4).slice(0, 40).map(rated),
     groceries,
     not_included:
-      "Leftovers to use, goals, weight, activity, foods to avoid, season, cycle phase and how the week went stay on the user's own device. Ask about any that matter and that they haven't told you.",
+      "Leftovers to use, goals, weight, activity, foods to avoid, season, cycle phase, what is coming up next week and how the week went stay on the user's own device. Ask about any that matter and that they haven't told you.",
     how_to_save: "Save the finished plan with save_week_plan. Ignore the line below about pasting the reply: that is for when this connector isn't used.",
     how_to_write_the_plan: CLAUDE_PROMPT,
   });

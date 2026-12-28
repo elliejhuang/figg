@@ -346,7 +346,7 @@ test("R6-36 season and cycle: a small select button on the left and a coloured b
   await week(page);
   const [sBox, cBox] = [page.getByRole("checkbox", { name: "Include season" }), page.getByRole("checkbox", { name: "Include cycle phase" })];
   const [season, cycle] = [page.getByRole("combobox", { name: "Season" }), page.getByRole("combobox", { name: "Cycle phase" })];
-  await expect(page.getByRole("switch")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Other factors" }).getByRole("switch")).toHaveCount(0);
   await expect(sBox).toBeChecked();
   await expect(cBox).not.toBeChecked();
   await expect(season).toHaveText("Winter");
