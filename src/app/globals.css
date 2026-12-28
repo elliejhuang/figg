@@ -45,6 +45,11 @@
   --color-blush-deep: #f7c8cd; /* blush, pressed */
   --color-lilac: #e8d8ee; /* the skin, pale */
   --color-sage: #dde8d0; /* the leaf, pale */
+  /* More of the fig, so every goal has a colour of its own (Ellie, 28 Dec). */
+  --color-plum: #d0b2de; /* the skin, a step deeper than lilac */
+  --color-bloom: #c9d2f0; /* the bluish bloom on a ripe fig */
+  --color-peach: #fbcfae; /* the flesh near the skin */
+  --color-fern: #c0d7af; /* the leaf, a step deeper than sage */
 }
 
 @layer base {
