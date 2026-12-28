@@ -14,7 +14,7 @@ import { TOAST_MS } from "@/lib/toast";
 import { InviteCard, type Invited } from "./invite-card";
 import { OFFLINE } from "./offline";
 
-type Place = "photo" | "name" | "leave";
+type Place = "photo" | "plate" | "name" | "leave";
 
 /** The next person on this phone mustn't be shown this one's saved pages. */
 async function leave(work: () => Promise<{ error?: string } | void>) {
@@ -37,12 +37,18 @@ type SignedIn = { email: string; canInvite: boolean; canDelete: boolean; invited
 export function Account({ name, signedIn }: { name: string; signedIn: SignedIn | null }) {
   const router = useRouter();
   const [called, setCalled] = useState(name);
-  const [error, setError] = useState<{ at: Place; text: string } | null>(null);
+  // One for each place, so putting one thing right doesn't hide that another failed.
+  const [errors, setErrors] = useState<Partial<Record<Place, string | null>>>({});
+  const problemAt = (at: Place, text: string | null) => setErrors((e) => ({ ...e, [at]: text }));
   const checkin = useSavedCheckin();
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const saved = useRef(name);
+  /** The name last sent, saved or on its way. */
+  const aim = useRef(name);
+  /** One that couldn't be saved, so Back tries only once. */
+  const refused = useRef<string | null>(null);
   const saving = useRef<Promise<boolean> | null>(null);
 
   useEffect(() => {
@@ -51,36 +57,53 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     return () => clearTimeout(t);
   }, [toast]);
 
-  /** Whether it's saved. */
-  const sendName = async () => {
-    const { error: text } = await saveName(called).catch(() => OFFLINE);
+  const sendName = async (next: string) => {
+    aim.current = next;
+    const { error: text } = await saveName(next).catch(() => OFFLINE);
     if (text) {
-      setError({ at: "name", text });
+      // Typing it again, or leaving, tries once more.
+      if (aim.current === next) aim.current = saved.current;
+      refused.current = next;
+      problemAt("name", text);
       return false;
     }
-    saved.current = called.trim();
-    setError(null);
+    saved.current = next;
+    if (aim.current !== next) return true; // changed again since
+    refused.current = null;
+    problemAt("name", null);
     setToast("Name saved");
     return true;
   };
   const keepName = () => {
-    if (called.trim() === saved.current) return setCalled(saved.current);
-    const sent = sendName();
+    const next = called.trim();
+    if (next === aim.current) return setCalled(next);
+    const sent = sendName(next);
     saving.current = sent;
     void sent.finally(() => {
       if (saving.current === sent) saving.current = null;
     });
   };
+  /* A swipe back or the browser's Back leaves without a tap elsewhere, so the name is saved on the way out. */
+  const typed = useRef(name);
+  useEffect(() => {
+    typed.current = called.trim();
+  }, [called]);
+  useEffect(
+    () => () => {
+      if (typed.current !== aim.current) void saveName(typed.current).catch(() => OFFLINE);
+    },
+    [],
+  );
 
   const go = async (work: () => Promise<{ error?: string } | void>) => {
     setBusy(true);
     const text = await leave(work);
     if (!text) return;
     setBusy(false);
-    setError({ at: "leave", text });
+    problemAt("leave", text);
   };
 
-  const problem = (at: Place) => error?.at === at && <p role="alert" className="mt-2 text-[13px] leading-5 text-warn">{error.text}</p>;
+  const problem = (at: Place) => errors[at] && <p role="alert" className="mt-2 text-[13px] leading-5 text-warn">{errors[at]}</p>;
 
   return (
     <div className="mx-auto max-w-md">
@@ -89,6 +112,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
         aria-label="Back to your profile"
         // Tapping this straight from the name is what saves it, so the profile waits to show the new one.
         onClick={async (e) => {
+          if (called.trim() !== aim.current && called.trim() !== refused.current) keepName();
           if (!saving.current) return;
           e.preventDefault();
           if (await saving.current) router.push("/profile");
@@ -98,7 +122,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
         <ChevronLeft size={20} strokeWidth={1.75} />
       </Link>
       <header className="mt-4 flex items-center gap-4">
-        <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => setError(text ? { at: "photo", text } : null)} />
+        <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => problemAt("photo", text)} />
         <div className="min-w-0 flex-1">
           <h1 className="sr-only">Edit profile</h1>
           <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
@@ -115,7 +139,8 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
 
       <section aria-labelledby="your-plate" className="mt-6">
         <h2 id="your-plate" className={fieldTitle}>Your plate</h2>
-        <div className="mt-1"><ProfilePlate onError={(text) => setError(text ? { at: "photo", text } : null)} /></div>
+        <div className="mt-1"><ProfilePlate onError={(text) => problemAt("plate", text)} /></div>
+        {problem("plate")}
       </section>
 
       <div className="mt-6">

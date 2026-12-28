@@ -189,7 +189,7 @@ export function WeekCheckin() {
             <button type="button" onClick={loadLast} className="min-h-11 rounded-btn px-3 font-medium text-ink">Try again</button>
           </p>
         ) : meals === null ? (
-          <p aria-hidden className="invisible text-[15px] leading-6">&nbsp;</p>
+          <p aria-hidden className={clsx(sheet, "invisible text-[15px] leading-6")}>&nbsp;</p>
         ) : kept.length ? (
           <>
             {/* Feedback r10: one short line, above the meals. */}
@@ -307,7 +307,7 @@ export function WeekCheckin() {
           />
 
           {parsed && !parsed.ok && (
-            <ul className="mt-3 space-y-1 text-[15px] leading-6 text-warn">
+            <ul className={clsx(sheet, "mt-3 space-y-1 text-[15px] leading-6 text-warn")}>
               {parsed.errors.map((e) => (
                 <li key={e}>{e}</li>
               ))}
