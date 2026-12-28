@@ -7,14 +7,14 @@ import { ChevronLeft, Pencil } from "lucide-react";
 import { AboutMe } from "@/components/week-checkin/about-me";
 import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
-import { ProfilePhoto, ProfilePlate } from "@/components/profile-photo";
+import { ProfileFigPicker, ProfilePhoto, ProfilePlate } from "@/components/profile-photo";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
 import { InviteCard, type Invited } from "./invite-card";
 import { OFFLINE } from "./offline";
 
-type Place = "photo" | "plate" | "name" | "leave";
+type Place = "photo" | "fig" | "plate" | "name" | "leave";
 
 /** The next person on this phone mustn't be shown this one's saved pages. */
 async function leave(work: () => Promise<{ error?: string } | void>) {
@@ -136,6 +136,11 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
       </header>
       {problem("photo")}
       {problem("name")}
+
+      <section aria-labelledby="your-fig" className="mt-4">
+        <ProfileFigPicker titleId="your-fig" title={fieldTitle} onError={(text) => problemAt("fig", text)} />
+        {problem("fig")}
+      </section>
 
       <section aria-labelledby="your-plate" className="mt-6">
         <h2 id="your-plate" className={fieldTitle}>Your plate</h2>

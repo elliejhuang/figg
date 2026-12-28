@@ -140,6 +140,8 @@ export const PHOTO_KEY = "recipe-box:profile-photo@1";
 export const PHOTO_SOURCE_KEY = "recipe-box:profile-photo-source@1";
 /** The plate her photo sits on, if she picked one. */
 export const PLATE_KEY = "recipe-box:profile-plate@1";
+/** The fig she coloured in to use instead of a photo. */
+export const FIG_KEY = "recipe-box:profile-fig@1";
 
 // Section ids the page used to store; anything else was a section she added herself.
 const BUILT_IN = ["last", "how", "leftovers", "this", "media"];
