@@ -130,14 +130,21 @@ body:has([data-reply-box]) [data-claude-return] {
 /* Feedback r9: "blurs at the top plus the blue cuts off". On the tinted page (Groceries) everything behind it is tinted too, it doesn't
    rubber-band past its edge, and the iPhone app's strip behind the clock (ios/MyTable/bridge.js) is solid, not frosted. */
 html:has([data-ground="sage"]) {
+  --ground: var(--color-sage);
+}
+/* Plan next week, in the purple of the plate that opens it (Ellie, Dec 27). */
+html:has([data-ground="lilac"]) {
+  --ground: var(--color-lilac);
+}
+html:has([data-ground]) {
   overscroll-behavior-y: none;
 }
-html:has([data-ground="sage"]),
-html:has([data-ground="sage"]) body {
-  background: var(--color-sage);
+html:has([data-ground]),
+html:has([data-ground]) body {
+  background: var(--ground);
 }
-html:has([data-ground="sage"])::before {
-  background: var(--color-sage) !important;
+html:has([data-ground])::before {
+  background: var(--ground) !important;
   -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
 }

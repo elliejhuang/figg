@@ -41,6 +41,12 @@ export async function me(): Promise<number> {
   return (await meOrNull()) ?? redirect("/sign-in");
 }
 
+/** What to call them, or "" until they've said. Works without accounts too, when it's the first person's. */
+export async function myName(): Promise<string> {
+  const [row] = await db.select({ name: people.name }).from(people).where(eq(people.id, await me()));
+  return row?.name ?? "";
+}
+
 /* Things without an owner of their own belong to whoever has what they hang off. Each of these is a list of ids for `inArray`. */
 export const recipesOf = (owner: number) => db.select({ id: recipes.id }).from(recipes).where(eq(recipes.ownerId, owner));
 export const weeksOf = (owner: number) => db.select({ id: planWeeks.id }).from(planWeeks).where(eq(planWeeks.ownerId, owner));

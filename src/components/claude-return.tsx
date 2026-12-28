@@ -149,7 +149,7 @@ function ReplySheet({ reply, saved, onChange, onClose, onAdded }: { reply: strin
               value={reply}
               onChange={(e) => onChange(e.target.value)}
               placeholder="Paste Claude's whole reply here"
-              className={clsx(soft, "mt-3 max-h-40 min-h-28")}
+              className={clsx(soft, "!bg-card mt-3 max-h-40 min-h-28")}
             />
           )}
           <WeekReview reply={reply} saved={saved} onAdded={onAdded} />

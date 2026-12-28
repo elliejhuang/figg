@@ -150,7 +150,8 @@ test("R7-7 Activity says 'Not selected' until something is, and can go back to i
   await about(page);
   const row = page.getByRole("button", { name: /^Activity/ });
   await expect(row.locator("[data-none]")).toHaveText("Not selected");
-  expect(await row.locator("[data-none]").evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(10);
+  // Only words since Dec 27, not a pill of its own.
+  expect(await row.locator("[data-none]").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe("rgba(0, 0, 0, 0)");
   await row.click();
   const active = page.getByRole("radio", { name: "Active", exact: true });
   await active.click();
@@ -163,14 +164,14 @@ test("R7-7 Activity says 'Not selected' until something is, and can go back to i
   await expect(row.locator("[data-none]")).toBeVisible();
 });
 
-test("R7-8 Recipes I've made shows low ratings with the rest, under All and New only, and Claude hears which she didn't like (PR 48)", async ({ page }) => {
+test("R7-8 Recipe history shows low ratings with the rest, under All and Recipes I've made only, and Claude hears which she didn't like (PR 48)", async ({ page }) => {
   sql("update plan_meals set status = 'done', rating = 1 where plan_key = 'mon-lunch'");
   sql("update plan_meals set status = 'done', rating = 5 where plan_key = 'mon-dinner'");
   await week(page);
   await about(page);
-  const row = page.getByRole("button", { name: /^Recipes I.ve made/ });
+  const row = page.getByRole("button", { name: /^Recipe history/ });
   await row.click();
-  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "New"]);
+  await expect(page.getByRole("group", { name: "Show" }).getByRole("button")).toHaveText(["All", "Recipes I’ve made"]);
   const card = (title: string) => page.locator("[data-history] li").filter({ hasText: title });
   await expect(card("Chicken, farro and cucumber salad").getByRole("img", { name: "1 out of 5 stars" })).toBeVisible();
   await expect(card("Black bean").getByRole("img", { name: "5 out of 5 stars" })).toBeVisible();
