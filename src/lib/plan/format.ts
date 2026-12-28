@@ -7,7 +7,8 @@
  * Runs in the browser (import preview) and on the server (the import itself).
  */
 import { z } from "zod";
-import { PLAN_PERIODS } from "./types";
+import { dishKey } from "@/lib/dish-key";
+import { PLAN_PERIODS, type SavedNumbers } from "./types";
 
 // A number, or a string of one ("460"). Not z.coerce on its own: that turns
 // null, "" and false into 0, so a field Claude left out read as "0 g protein".
@@ -177,6 +178,23 @@ export function parseWeek(text: string): ParseResult {
   // Feedback r7: the list fills itself from the reply, so say when the reply has nothing to fill it with.
   if (!week.groceries.length) warnings.push("This reply has no grocery list, so your current one stays. Ask Claude to add it.");
   return { ok: true, week, warnings };
+}
+
+/**
+ * The week with Figg's own numbers on every meal that reuses a saved recipe, so the preview adds up to what Plan will show.
+ * Follows importWeek: a dish she has goes by its card, and leftovers go by the meal they came from.
+ */
+export function withSavedNumbers(week: PlanWeek, saved: SavedNumbers[]): PlanWeek {
+  const byDish = new Map(saved.map((r) => [dishKey(r.title), r]));
+  const byId = new Map(week.meals.map((m) => [m.id, m]));
+  return {
+    ...week,
+    meals: week.meals.map((m) => {
+      const cooked = m.leftover_of ? byId.get(m.leftover_of) : undefined;
+      const r = byDish.get(dishKey((cooked ?? m).title));
+      return r ? { ...m, macros: { calories: r.calories, protein_g: r.proteinG, carbs_g: r.carbsG, fat_g: r.fatG, fiber_g: r.fiberG } } : m;
+    }),
+  };
 }
 
 /** Per-day totals of the planned meals, for the import preview. */
