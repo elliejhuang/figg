@@ -19,7 +19,7 @@ import { cookScreenShown, leaveForCard } from "@/lib/motion/card-reveal";
 import { PERIOD_COLOR } from "@/lib/plan/types";
 import { applyEffect, restoreIngredients, sameAmounts, interpret, isSettled, isUnfinished, recentForClaude, UNKNOWN_REPLY, type CookCtx } from "@/lib/voice/cook-engine";
 import { primeChime, ring } from "@/lib/voice/chime";
-import { forgetCook, loadCook, saveCook } from "@/lib/voice/cook-memory";
+import { forgetCook, loadCook, saveCook, stillRings } from "@/lib/voice/cook-memory";
 import { isNativeApp, useVoice, type VoiceState } from "@/lib/voice/use-voice";
 import css from "./cook.module.css";
 import { Offline } from "@/components/offline";
@@ -75,7 +75,9 @@ export function CookScreen({
   const [timerEnd, setTimerEnd] = useState<number | null>(null);
   const timerEndRef = useRef<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [timerDone, setTimerDone] = useState(false);
+  /** When the timer that has gone off ended, until she dismisses it. Saved like a running one, so a reload doesn't lose it. */
+  const [rang, setRang] = useState<number | null>(null);
+  const timerDone = rang !== null;
   const [timerOpen, setTimerOpen] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
@@ -248,11 +250,11 @@ export function CookScreen({
         timerEndRef.current = Date.now() + e.seconds * 1000;
         setTimerEnd(timerEndRef.current);
         setNow(Date.now());
-        setTimerDone(false);
+        setRang(null);
       } else if (e.type === "cancel-timer") {
         timerEndRef.current = null;
         setTimerEnd(null);
-        setTimerDone(false);
+        setRang(null);
       } else if (e.type === "check") {
         actions.checkGroceries(e.ids, e.checked).catch(() => setNote("Couldn't update the grocery list."));
       } else if (e.type === "finish") {
@@ -295,7 +297,7 @@ export function CookScreen({
         clearInterval(id);
         timerEndRef.current = null;
         setTimerEnd(null);
-        setTimerDone(true);
+        setRang(timerEnd);
         navigator.vibrate?.([200, 100, 200]);
         ring();
         // Said after the ring, not over it.
@@ -338,8 +340,8 @@ export function CookScreen({
           timerEndRef.current = m.timerEnd;
           setTimerEnd(m.timerEnd);
           setNow(Date.now());
-        } else {
-          setTimerDone(true);
+        } else if (stillRings(m.timerEnd)) {
+          setRang(m.timerEnd);
           ring();
         }
       }
@@ -351,8 +353,8 @@ export function CookScreen({
       remembered.current = true;
       return;
     }
-    if (!finishing) saveCook(data.mealId, { step: ctx.step, ingredients: ctx.ingredients, timerEnd, title: data.title, scale: ctx.recipeServings / data.recipeServings });
-  }, [ctx.step, ctx.ingredients, ctx.recipeServings, timerEnd, finishing, data.mealId, data.title, data.recipeServings]);
+    if (!finishing) saveCook(data.mealId, { step: ctx.step, ingredients: ctx.ingredients, timerEnd: timerEnd ?? rang, title: data.title, scale: ctx.recipeServings / data.recipeServings });
+  }, [ctx.step, ctx.ingredients, ctx.recipeServings, timerEnd, rang, finishing, data.mealId, data.title, data.recipeServings]);
 
   /* Keep the screen on while cooking. */
   useEffect(() => {
@@ -478,7 +480,7 @@ export function CookScreen({
                 type="button"
                 aria-label={timerDone ? "Dismiss timer" : "Timer, tap for options"}
                 onClick={() => {
-                  if (timerDone) setTimerDone(false);
+                  if (timerDone) setRang(null);
                   else setTimerOpen((o) => !o);
                 }}
                 className="h-11 rounded-btn bg-white/70 px-4 text-[15px] font-medium leading-5 tabular-nums"
