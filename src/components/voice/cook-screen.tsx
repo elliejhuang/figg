@@ -186,6 +186,7 @@ export function CookScreen({
         }),
       });
       if (res.status === 503) return no("Claude isn't set up yet. I can still help with steps, amounts and timers.");
+      if (res.status === 429) return no("You've used this month's questions. I can still help with steps, amounts and timers.");
       if (!res.ok) return no("Something went wrong with that one. Try again.");
       const body = (await res.json()) as { reply?: unknown };
       return typeof body.reply === "string" && body.reply ? { reply: body.reply, ok: true } : no("I didn't get an answer. Try again.");

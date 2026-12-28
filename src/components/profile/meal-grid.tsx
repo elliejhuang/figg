@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Settings2 } from "lucide-react";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
@@ -43,7 +43,7 @@ function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
  * Ellie, Dec 27: "a history of all the meals you've made. Like even if you've like remade a meal, like showing that again
  * and then just showing that in like a grid on your profile".
  */
-export function MealGrid({ meals, actions }: { meals: MadeTime[]; actions: CookedActions }) {
+export function MealGrid({ meals, account = false, actions }: { meals: MadeTime[]; account?: boolean; actions: CookedActions }) {
   const router = useRouter();
   const [open, setOpen] = useState<MadeTime | null>(null);
   const [count, setCount] = useState(PAGE);
@@ -58,9 +58,16 @@ export function MealGrid({ meals, actions }: { meals: MadeTime[]; actions: Cooke
 
   return (
     <div className="mx-auto max-w-md">
-      <Link href="/" aria-label="Back to meal plan" className="icon-btn">
-        <ChevronLeft size={20} strokeWidth={1.75} />
-      </Link>
+      <div className="flex justify-between">
+        <Link href="/" aria-label="Back to meal plan" className="icon-btn">
+          <ChevronLeft size={20} strokeWidth={1.75} />
+        </Link>
+        {account && (
+          <Link href="/account" aria-label="Account" className="icon-btn">
+            <Settings2 size={20} strokeWidth={1.75} />
+          </Link>
+        )}
+      </div>
       <header className="mt-4 flex items-center gap-4">
         <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={setError} />
         <div className="min-w-0">

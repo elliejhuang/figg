@@ -1,9 +1,10 @@
 "use server";
 
-import { asc, eq, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { planMeals } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
+import { mealOf } from "@/lib/auth/me";
 import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel } from "./server";
 import { listRecipes } from "@/lib/queries";
 import { dishKey } from "@/lib/dish-key";
@@ -42,7 +43,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
   const past = await db
     .select({ id: planMeals.id, title: planMeals.title, rating: planMeals.rating, date: planMeals.date, weekId: planMeals.weekId, period: planMeals.period, minutes: planMeals.minutes, note: planMeals.note, recipeId: planMeals.recipeId })
     .from(planMeals)
-    .where(or(eq(planMeals.status, "done"), isNotNull(planMeals.rating)));
+    .where(and(mealOf(week.ownerId), or(eq(planMeals.status, "done"), isNotNull(planMeals.rating))));
   const onWheel = await getOnWheel();
   const history = past.map(({ weekId, ...r }) => ({ ...r, period: periodOf(r.period), thisWeek: weekId === week.id, inRotation: onWheel(r.recipeId), ...look(r.recipeId) }));
   const titleOf = new Map(all.map((r) => [r.id, r.title]));

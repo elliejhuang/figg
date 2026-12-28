@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
+import { spendClaude } from "@/lib/auth/ai-use";
+import { meOrNull } from "@/lib/auth/me";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -46,11 +48,13 @@ export function GET(request: Request) {
  * Without ANTHROPIC_API_KEY this answers 503 and the screen says it can't help.
  */
 export async function POST(request: Request) {
+  if ((await meOrNull()) === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "Not set up." }, { status: 503 });
   }
   const parsed = Ask.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Bad request." }, { status: 400 });
+  if (!(await spendClaude("ask"))) return NextResponse.json({ error: "Used up for this month." }, { status: 429 });
   const a = parsed.data;
 
   const recipe = [

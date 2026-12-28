@@ -5,11 +5,26 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-27
-**Live version:** `main` after PR #48, deployed on Vercel.
+**Live version:** `main` after PR #52, deployed on Vercel.
 
 ## Now
 
-Live (PR #48, Ellie, Dec 27, "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"): `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
+Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
+
+- `ACCOUNTS=on` switches it on. Without it nothing changes: everything belongs to person 1 and nobody signs in.
+- Email, then a code sent to it, no password (Ellie). Supabase makes and emails the code; who's invited and staying signed in are our own tables (`people`, `sessions`). Code: `src/lib/auth/`, `/sign-in`, `/account`.
+- Recipes, lists, grocery lists, weeks and learned foods have an owner. Everything else belongs to whoever has what it hangs off. Every read and save goes through `me()`; a new action or read has to be added to `accounts-db.test.ts`, which fails until it is.
+- What's kept on the phone (check-in draft, profile photo, voice log) is put away and brought back when someone else signs in on it (`lib/auth/device.ts`).
+- A friend gets 40 recipe reads and 300 voice questions from Claude a month. Person 1 has no limit. These numbers are a guess.
+- `/sign-in` (Ellie, Dec 27, picked it: "I love the first one"): beige, and the big fig leaning in from the right with its foot out of sight (`peeking-fig.tsx`). No label over the field, the example text says what it's for.
+- `/account` (Ellie, Dec 27): the name is the heading and is edited in place. The About me fields sit under it with no label and no gray box, after one line saying Claude uses them. Goals shows the ones picked, and drops down for the rest. They're one saved copy, on the phone, shared with Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone. Inviting happens on a dark purple card, email and all, with two small figs hugging on top of the button; Sign out is under it.
+- With Apple Health on, weight and activity say "From Apple Health" on both pages (no lock icon, no explaining: Ellie). Tapping one offers "Fill it in myself", and "Use Apple Health" gives it back (`HealthLink.own`). Something typed over Health's value before this goes back to Health's.
+- To switch it on, in this order, each needing Ellie's yes (paused by Ellie on Dec 27, so wait for a go-ahead): run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- `0015_accounts.sql` ran on the live database on Dec 27, with Ellie's yes, after every table was copied.
+- Not tried yet: a real emailed code. The tests use a fixed one.
+- Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
+
+Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"). `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
 
 - The rating sheet (her second round, same evening): a round photo button, and purple stars. It has no note box (Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note"): "Any tweaks for next time?" opens the full recipe on its steps, and so does adding the meal to the wheel. Notes written there before are kept. A comment for friends can go on this sheet once there are accounts.
 - Notes live under the steps, never at the top (Ellie): the recipe's own (`recipes.notes`), then the newest note from a time it was made, by dish name. Same on the open Plan card.
@@ -17,7 +32,7 @@ Live (PR #48, Ellie, Dec 27, "notes for next time" and "a history of all the mea
 - `/profile`, from the round button on Plan: every meal made, by month, each on its plate. A remade meal is its own tile. Tap one for its rating, note, photo and recipe.
 - A photo added from the rating sheet belongs to that one meal (`photos.plan_meal_id`), so a remake doesn't change the older picture. Without one, a tile shows the recipe's photo.
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
-- "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. Locked `r7` R7-8 taps "Didn't like" and needs the separate checker. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.
+- "Recipes I've made" in About me (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". New is dishes she made that were added in the last 30 days (our reading of "new recipes you've made"). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, facts and stars in one column, beside the photo on its plate, or the fig without a photo.
 - New recipe page (Ellie, Dec 27: "it should be in a circle with the borders"): Add photo is an empty plate and Import recipe is a button in the top right corner. The page deals the plate (`dealPlate`), and saving keeps it, so the photo stays on the plate it was seen on.
 - Tests: `meal-history.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
 
@@ -57,7 +72,7 @@ Live (PR #49, round 15, Ellie, Dec 26: "I want the old recipe card to show up an
 
 Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cooking screen's Ingredients page only, for the meal being made. They're gone from the recipe sheet and the Plan card. Test: R15-7.
 
-Waiting for review (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
+Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
 
@@ -163,6 +178,6 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - For each change: write a failing test, lock it, build, then have a separate agent check it. Don't edit a locked test to make it pass.
 - Before merging: `npx tsc --noEmit`, `npx eslint src tests`, `npm test`, `npm run build`, then the browser tests.
 - When a merged design change breaks a locked test, update that test and its lock in the next pull request, checked by someone who didn't write it. Left alone, 18 piled up by Dec 27.
-- The nine database unit tests are skipped unless `SANDBOX_DB=recipes_d` is set before `npm run sandbox` and `source tests/sandbox/env.sh`.
+- The database unit tests for recipes are skipped unless `SANDBOX_DB=recipes_d` is set before `npm run sandbox` and `source tests/sandbox/env.sh`.
 - `groceries.spec.ts` S1 always fails on a production build, because the route it uses is development-only.
 - Keep `.claude/`, `results.json` and `src/app/recipes/.claude/` out of commits.

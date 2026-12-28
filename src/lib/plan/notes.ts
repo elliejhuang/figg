@@ -19,7 +19,7 @@ export async function buildWeekNotes(): Promise<string | null> {
   const rotation = await db
     .select({ recipeId: listMembers.recipeId })
     .from(listMembers)
-    .innerJoin(lists, and(eq(listMembers.listId, lists.id), eq(lists.name, ROTATION_LIST)));
+    .innerJoin(lists, and(eq(listMembers.listId, lists.id), eq(lists.ownerId, week.ownerId), eq(lists.name, ROTATION_LIST)));
   const rotIds = new Set(rotation.map((r) => r.recipeId));
   const byId = new Map(rows.map((r) => [r.id, r]));
 
