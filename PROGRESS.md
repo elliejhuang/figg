@@ -5,7 +5,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-27
-**Live version:** `main` after PR #50, deployed on Vercel.
+**Live version:** `main` after PR #48, deployed on Vercel.
 
 ## Now
 
@@ -19,12 +19,12 @@ Built, switched off, waiting for Ellie (Dec 27, "let's start building it" and "l
 - `/sign-in` (Ellie, Dec 27, picked it: "I love the first one"): beige, and the big fig leaning in from the right with its foot out of sight (`peeking-fig.tsx`). No label over the field, the example text says what it's for.
 - `/account` (Ellie, Dec 27): the name is the heading and is edited in place. The About me fields sit under it with no label and no gray box, after one line saying Claude uses them. Goals shows the ones picked, and drops down for the rest. They're one saved copy, on the phone, shared with Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone. Inviting happens on a dark purple card, email and all, with two small figs hugging on top of the button; Sign out is under it.
 - With Apple Health on, weight and activity say "From Apple Health" on both pages (no lock icon, no explaining: Ellie). Tapping one offers "Fill it in myself", and "Use Apple Health" gives it back (`HealthLink.own`). Something typed over Health's value before this goes back to Health's.
-- To switch it on, in this order, each needing Ellie's yes: merge PR #48, then #51; run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- To switch it on, in this order, each needing Ellie's yes: merge PR #51; run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
 - `0015_accounts.sql` ran on the live database on Dec 27, with Ellie's yes, after every table was copied.
 - Not tried yet: a real emailed code. The tests use a fixed one.
 - Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
 
-Waiting for Ellie (Dec 27, "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"): ready to merge. `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
+Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"). `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
 
 - The rating sheet (her second round, same evening): a round photo button, and purple stars. It has no note box (Ellie, Dec 27: "I'd rather see the full recipe in context than add a private note"): "Any tweaks for next time?" opens the full recipe on its steps, and so does adding the meal to the wheel. Notes written there before are kept. A comment for friends can go on this sheet once there are accounts.
 - Notes live under the steps, never at the top (Ellie): the recipe's own (`recipes.notes`), then the newest note from a time it was made, by dish name. Same on the open Plan card.
