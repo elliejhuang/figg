@@ -150,13 +150,13 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
 }
 
 /**
- * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Tap the photo to change it. Goals, activity, weight and
+ * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Her fig is beside it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
 export function AboutMe({ state, patch, bare = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
-  /** Only the fields, straight on the page for Account, under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
+  /** Only the fields, straight on the page for Account, under her fig and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
   bare?: boolean;
   /** "Recipe history", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };

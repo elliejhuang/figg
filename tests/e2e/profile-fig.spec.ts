@@ -78,8 +78,10 @@ test("there's no photo to add anywhere, and one saved before is neither shown no
     await wears(page, path === "/" || path === "/plan/import" ? "main" : "[data-profile-photo]", FIG_PARTS.skin.blue);
     await expect(page.getByRole("button", { name: /Change photo|Use my photo/ })).toHaveCount(0);
     await expect(page.locator(`img[src="${old}"]`)).toHaveCount(0);
+    // The picture is only to look at.
+    await expect(page.locator(":is(a, button, [role=button]):has([data-profile-photo])")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("recipe-box:profile-photo@1"))).toBe(old);
   }
-  expect(await page.evaluate(() => localStorage.getItem("recipe-box:profile-photo@1"))).toBe(old);
 });
 
 test("the picture sits half on the colour and half on the white, in the same place on both pages", async ({ page }) => {
@@ -106,7 +108,8 @@ test("the picture sits half on the colour and half on the white, in the same pla
   expect(edit.height).toBeGreaterThanOrEqual(44);
   expect(Math.round(edit.y)).toBe(Math.round(back.y));
   expect(Math.round(edit.x + edit.width)).toBe(370);
-  expect(name.y + name.height).toBeLessThan(white.y); // who she is stays on the colour
+  const count = (await page.getByText("1 meal", { exact: true }).boundingBox())!;
+  for (const b of [name, count]) expect(b.y + b.height).toBeLessThan(white.y); // who she is stays on the colour
   const month = (await page.getByRole("heading", { level: 2 }).first().boundingBox())!;
   const photo = (await page.locator("[data-profile-photo]").boundingBox())!;
   expect(month.y).toBeGreaterThan(photo.y + photo.height); // the month belongs to the meals
