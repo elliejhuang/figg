@@ -13,6 +13,8 @@ import { X } from "lucide-react";
 import { clsx } from "clsx";
 import { backFromTrip, endTrip, leaveOnTrip, tripStore } from "@/lib/plan/claude-trip";
 import { COPY_TITLE } from "@/lib/plan/checkin";
+import { lastWeekAction } from "@/lib/plan/checkin-actions";
+import type { SavedNumbers } from "@/lib/plan/types";
 import { useFocusTrap } from "./deck/use-focus-trap";
 import { soft } from "./week-checkin/styles";
 import { WeekReview } from "./week-checkin/week-review";
@@ -24,6 +26,9 @@ export function ClaudeReturn() {
   const [hint, setHint] = useState<string | null>(null);
   /** What was pasted, while its sheet is open. "" is a sheet with an empty box, for when the clipboard couldn't be read. */
   const [reply, setReply] = useState<string | null>(null);
+
+  /** Figg's own numbers for the pasted week's totals, fetched while the card waits so they're there when it opens. */
+  const [saved, setSaved] = useState<SavedNumbers[] | null>(null);
 
   useEffect(() => {
     const look = () => {
@@ -37,6 +42,18 @@ export function ClaudeReturn() {
     // Again on each page, since a copy or a paste may have happened since.
   }, [pathname]);
 
+  const plan = pathname === "/" && !recipes;
+  const shown = back && (plan || pathname === "/plan/import");
+  useEffect(() => {
+    if (!shown) return;
+    let on = true;
+    // Without them the totals are Claude's own.
+    lastWeekAction().then((w) => w.saved ?? [], () => []).then((s) => on && setSaved(s));
+    return () => {
+      on = false;
+    };
+  }, [shown]);
+
   async function paste() {
     let text = "";
     try {
@@ -47,6 +64,7 @@ export function ClaudeReturn() {
     }
     // Her own message is still there when she came back without copying the reply.
     if (text.startsWith(COPY_TITLE)) return setHint("Copy Claude's reply first");
+    if (text.trim() && !text.includes('"meals"')) return setHint("Copy Claude's whole reply");
     setHint(null);
     setReply(text);
   }
@@ -59,6 +77,7 @@ export function ClaudeReturn() {
     return (
       <ReplySheet
         reply={reply}
+        saved={saved}
         onChange={setReply}
         onClose={() => setReply(null)}
         onAdded={() => {
@@ -68,14 +87,13 @@ export function ClaudeReturn() {
       />
     );
   }
-  const plan = pathname === "/" && !recipes;
-  if (!back || !(plan || pathname === "/plan/import")) return null;
+  if (!shown) return null;
   return (
     <section
       aria-label="Back from Claude"
       data-claude-return
       className={clsx(
-        "sheet-up fixed inset-x-4 z-30 mx-auto flex max-w-md items-center gap-1 rounded-[20px] bg-white py-2.5 pr-1 pl-4 shadow-[0_8px_32px_rgba(0,0,0,0.16)]",
+        "sheet-up fixed inset-x-4 z-30 mx-auto flex max-w-md items-center gap-1 rounded-[20px] border border-black/[0.06] bg-white py-2.5 pr-1 pl-4 shadow-[0_8px_32px_rgba(0,0,0,0.16)]",
         plan ? "bottom-[calc(108px+env(safe-area-inset-bottom))]" : "bottom-[calc(1rem+env(safe-area-inset-bottom))]",
       )}
     >
@@ -93,10 +111,10 @@ export function ClaudeReturn() {
   );
 }
 
-function ReplySheet({ reply, onChange, onClose, onAdded }: { reply: string; onChange(v: string): void; onClose(): void; onAdded(): void }) {
+function ReplySheet({ reply, saved, onChange, onClose, onAdded }: { reply: string; saved: SavedNumbers[] | null; onChange(v: string): void; onClose(): void; onAdded(): void }) {
   const panel = useRef<HTMLDivElement>(null);
-  /** The box shows only when the clipboard had no usable week, and then stays while she fixes it. */
-  const [box] = useState(() => !reply.includes('"meals"'));
+  /** The box shows only when nothing could be read, and then stays. */
+  const [box] = useState(() => reply.trim() === "");
   useFocusTrap(panel);
   useEffect(() => {
     panel.current?.focus();
@@ -134,7 +152,7 @@ function ReplySheet({ reply, onChange, onClose, onAdded }: { reply: string; onCh
               className={clsx(soft, "mt-3 max-h-40 min-h-28")}
             />
           )}
-          <WeekReview reply={reply} onAdded={onAdded} />
+          <WeekReview reply={reply} saved={saved} onAdded={onAdded} />
           {/* The review's own button brings its room below; without one the sheet needs some. */}
           <div className="h-6 [div:has(.sticky)+&]:hidden" />
         </div>

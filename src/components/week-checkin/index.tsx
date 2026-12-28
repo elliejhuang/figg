@@ -285,9 +285,9 @@ export function WeekCheckin() {
             onChange={(e) => setReply(e.target.value)}
             rows={8}
             placeholder="Paste Claude's whole reply here"
-            className={clsx(soft, "min-h-[186px] resize-y font-mono !text-[13px] leading-5")}
+            className={clsx(soft, "max-h-[186px] min-h-[186px] font-mono !text-[13px] leading-5")}
           />
-          <WeekReview reply={reply} />
+          <WeekReview reply={reply} saved={rest.saved ?? []} />
         </div>
       )}
       {recipe && (

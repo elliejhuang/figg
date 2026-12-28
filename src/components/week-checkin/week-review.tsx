@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { importWeekAction } from "@/lib/plan/actions";
 import { endTrip, tripStore } from "@/lib/plan/claude-trip";
-import { dayTotals, parseWeek } from "@/lib/plan/format";
-import { PERIOD_LABEL } from "@/lib/plan/types";
+import { dayTotals, parseWeek, withSavedNumbers } from "@/lib/plan/format";
+import { PERIOD_LABEL, type SavedNumbers } from "@/lib/plan/types";
 
 function weekday(date: string) {
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
@@ -18,9 +18,9 @@ function within(value: number, target: number | undefined, tolerance: number) {
 
 /**
  * What's in Claude's reply, and Add to plan. The button stays in sight at the bottom of whatever scrolls, so a long week
- * never has to be scrolled past.
+ * never has to be scrolled past. `saved` is Figg's own numbers for the day totals; null while they load.
  */
-export function WeekReview({ reply, onAdded }: { reply: string; onAdded?(): void }) {
+export function WeekReview({ reply, saved, onAdded }: { reply: string; saved: SavedNumbers[] | null; onAdded?(): void }) {
   const router = useRouter();
   const parsed = useMemo(() => (reply.trim() ? parseWeek(reply) : null), [reply]);
   const [failed, setFailed] = useState<string[]>([]);
@@ -50,8 +50,9 @@ export function WeekReview({ reply, onAdded }: { reply: string; onAdded?(): void
   }
 
   return (
-    <div className="mt-5">
-      <h2 className="text-[15px] leading-6 font-medium">
+    // No box of its own, so the button below sticks for as long as anything around it is on screen, the paste box included.
+    <div className="contents">
+      <h2 className="mt-5 text-[15px] leading-6 font-medium">
         Week of {weekday(week.week_of)} · {week.meals.length} meals
       </h2>
       {week.notes && <p className="mt-1 text-[15px] leading-6 text-secondary">{week.notes}</p>}
@@ -63,17 +64,16 @@ export function WeekReview({ reply, onAdded }: { reply: string; onAdded?(): void
         </ul>
       )}
       <ul className="mt-3 divide-y divide-rule">
-        {dayTotals(week).map((d) => {
+        {dayTotals(withSavedNumbers(week, saved ?? [])).map((d) => {
           const dayMeals = week.meals.filter((m) => m.date === d.date);
           const onTarget = within(d.calories, week.targets.calories, 0.1) && (week.targets.protein_g === undefined || d.protein >= week.targets.protein_g * 0.95);
           return (
             <li key={d.date} className="py-3">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[15px] leading-6 font-medium">{weekday(d.date)}</span>
-                <span className={clsx("text-[13px] leading-5 tabular-nums", onTarget ? "text-secondary" : "text-warn")}>
-                  {Math.round(d.calories)} kcal · {Math.round(d.protein)} g protein · {Math.round(d.fat)} g fat · {Math.round(d.fiber)} g fiber
-                </span>
-              </div>
+              <p className="text-[15px] leading-6 font-medium">{weekday(d.date)}</p>
+              {/* On its own line: beside the day, neither fits on a phone. */}
+              <p className={clsx("text-[13px] leading-5 tabular-nums", onTarget ? "text-secondary" : "text-warn", saved === null && "invisible")}>
+                {Math.round(d.calories)} kcal · {Math.round(d.protein)} g protein · {Math.round(d.fat)} g fat · {Math.round(d.fiber)} g fiber
+              </p>
               <p className="mt-1 text-[13px] leading-5 text-secondary">{dayMeals.map((m) => `${PERIOD_LABEL[m.period]}: ${m.title}`).join(" · ")}</p>
             </li>
           );

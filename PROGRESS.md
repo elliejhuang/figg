@@ -4,7 +4,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-27
+**Last updated:** 2026-12-28
 **Live version:** `main` after PR #52, deployed on Vercel.
 
 ## Now
@@ -74,6 +74,8 @@ Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cookin
 
 Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
 
+Waiting for review (Dec 28, Ellie: "make the paste into Claude flow easier, can u detect when u copy the Claude prompt and then leave the app?"): after Copy for Claude there's an Open Claude button, and coming back brings up a small "Got Claude's reply?" card. Paste opens the week in a sheet with Add to plan always in sight. The card is on Plan too, in case iOS closed Figg meanwhile. Code: `claude-return.tsx`, `lib/plan/claude-trip.ts`. Tests: `claude-return.spec.ts` (not locked). Not tried on an iPhone: the paste, and whether Open Claude opens the Claude app. Builds on PR #56, so merge that first.
+
 Waiting for review (Dec 27): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
 
 Silent mode: Safari speaks on an audio session the page can't control, so replies there can't be made to ignore the switch without playing them as audio files. The iPhone app's own fix (PR #21) is in `ios/` and needs a reinstall; `/cook/log` says whether the installed app has it.
@@ -113,6 +115,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 **Product**
 - Claude writes the week and the app is where you act on it. It is a planner, not a calorie tracker: no daily totals, no rings, just numbers.
 - Copy for Claude puts the words first, then each photo as its own clipboard item, so the app pasted into needn't pick one. Browsers that can't do that get the words alone. "Copy only the words" shows after a copy with photos.
+- Figg can't paste Claude's reply by itself: iOS lets a page read the clipboard only during a tap, then asks with its own Paste bubble. So it's Paste, iOS's Paste, Add to plan. The message isn't put in the link to Claude, because it holds personal details and can't carry photos. Not now, or a day passing, ends the wait.
 - Plan next week is one editable page with a single Copy for Claude. Low ratings fill "Recipes I don't like" and go to Claude.
 - Lunch and dinner are separate labels over one shared set of recipes.
 
@@ -124,7 +127,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - "Make again" adds a copy of the meal to today, so the old one keeps its day and rating. Swapped-out meals from earlier weeks aren't listed, only made and skipped ones.
 - Macros on a card are four bold numbers with their names under them (Ellie, Dec 26: the single small line was hard to see). Still no rings.
 - One dish is one recipe. `savedDishes` in `plan/server.ts` is the only place that decides what counts as a repeat, by name through `dishKey`: capitals, accents, punctuation, "&" and a plural "s" don't count, a different word does. Names aren't unique in the database on purpose, because with accounts two people can each have the same dish.
-- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. Editing a recipe changes it on every day it's planned.
+- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. The copy for Claude lists her saved recipes with their numbers per serving (`reusable` in `checkin.ts`: on the wheel or made before, not disliked or deleted, 80 at most), and the import preview's day totals use the saved numbers too (`withSavedNumbers`), so a plan adds up the same in Claude, the preview and Plan (Ellie, Dec 28). It doesn't list ingredients, to keep the message short. Editing a recipe changes it on every day it's planned.
 - Each time a meal is made is still its own row in History. Old plans have copies of the same dish, so "already on the wheel" and a swap's photo go by name too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
 - "Make today" adds a skipped or swapped-out meal to today and leaves the rest of the plan alone. "Undo skip" shows only while its day is still ahead, and "Undo swap" only while the meal that replaced it hasn't been made or skipped.
 - Renaming a recipe renames its planned meals, unless Claude gave the meal a different name.

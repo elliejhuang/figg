@@ -7,7 +7,7 @@ import { DS, pinClock, reseed, sandboxQuery } from "./helpers";
 
 test.beforeEach(() => reseed());
 const SHOTS = process.env.CLAUDE_SHOTS;
-const shot = (page: Page, name: string) => SHOTS && page.waitForTimeout(500).then(() => page.screenshot({ path: `${SHOTS}/${name}.png` }));
+const shot = (page: Page, name: string) => SHOTS && page.addStyleTag({ content: "nextjs-portal{display:none}" }).then(() => page.waitForTimeout(500)).then(() => page.screenshot({ path: `${SHOTS}/${name}.png` }));
 
 const macros = { calories: 480, protein_g: 38, carbs_g: 40, fat_g: 15, fiber_g: 9 };
 const DINNERS = ["Lemon chicken orzo", "Miso salmon bowl", "Turkey chili", "Tofu peanut noodles", "Sheet-pan sausage and peppers", "Shrimp tacos", "Roast chicken and squash"];
@@ -96,8 +96,9 @@ test("if iOS closed Figg meanwhile, Plan offers it too, above the tab bar, and s
   await away(page);
   await page.goto(`/?${DS}`);
   await expect(card(page)).toBeVisible();
-  const [c, nav] = [await card(page).boundingBox(), await page.locator("[data-tab-bar] > div > div").boundingBox()];
-  expect(c!.y + c!.height).toBeLessThan(nav!.y);
+  const nav = (await page.locator("[data-tab-bar] > div > div").boundingBox())!;
+  // Once it has finished sliding up.
+  await expect.poll(async () => { const c = (await card(page).boundingBox())!; return c.y + c.height; }).toBeLessThan(nav.y);
   await shot(page, "4-on-plan");
   await page.evaluate((r) => void ((window as any).__clip = r), REPLY);
   await card(page).getByRole("button", { name: "Paste" }).click();
@@ -121,21 +122,33 @@ test("coming back too early says to copy the reply, and doesn't open anything", 
   await expect(sheet(page)).toBeVisible();
 });
 
-test("a refused clipboard, or the wrong thing on it, leaves a box to paste into", async ({ page }) => {
+test("the wrong thing on the clipboard says so, and a refused clipboard leaves a box to paste into", async ({ page }) => {
   await open(page);
   await copy(page);
+  await away(page, "see you at 7");
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  await expect(card(page)).toContainText("Copy Claude's whole reply");
+  await expect(sheet(page)).toHaveCount(0);
   await away(page, null);
   await card(page).getByRole("button", { name: "Paste" }).click();
   const box = sheet(page).getByRole("textbox", { name: "Claude's reply" });
   await expect(box).toHaveValue("");
+  await shot(page, "5-box");
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toHaveCount(0);
-  await away(page, "see you at 7");
   await card(page).getByRole("button", { name: "Paste" }).click();
-  await expect(sheet(page)).toContainText("Paste Claude's whole reply");
-  await shot(page, "5-wrong-thing");
   await box.fill(REPLY);
   await expect(sheet(page).getByRole("button", { name: "Add to plan" })).toBeInViewport({ ratio: 1 });
+});
+
+test("day totals in the sheet use Figg's own numbers for a saved recipe", async ({ page }) => {
+  const title = sandboxQuery("select r.title from recipes r join plan_meals m on m.recipe_id = r.id where m.plan_key = 'wed-dinner' limit 1");
+  sandboxQuery("update recipes set calories = 777 where id = (select recipe_id from plan_meals where plan_key = 'wed-dinner' limit 1)");
+  await open(page);
+  await copy(page);
+  await away(page, "```json\n" + JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", meals: [{ ...meals[2], title }], groceries: [] }) + "\n```");
+  await card(page).getByRole("button", { name: "Paste" }).click();
+  await expect(sheet(page)).toContainText("777 kcal");
 });
 
 test("Not now ends it, until the next copy", async ({ page }) => {
