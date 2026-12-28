@@ -186,7 +186,7 @@ export function ProfileTop({ back, edit, children }: { back: React.ReactNode; ed
       data-profile-card
       data-page-color
       // Up over the page's top padding. The colour fades in once it can be read, rather than starting as someone else's.
-      className="relative -mx-5 -mt-[calc(1.25rem+env(safe-area-inset-top))] pt-[calc(1.25rem+env(safe-area-inset-top))] transition-colors duration-200 [--pic:clamp(128px,42vw,164px)] motion-reduce:transition-none sm:mt-0 sm:rounded-t-[28px] sm:pt-5"
+      className="relative -mx-5 -mt-[calc(1.25rem+env(safe-area-inset-top))] pt-[calc(1.25rem+env(safe-area-inset-top))] transition-colors duration-200 [--pic:clamp(128px,42vw,164px)] sm:mt-0 sm:rounded-t-[28px] sm:pt-5"
       style={known ? { backgroundColor: pageColor(fig) } : undefined}
     >
       <div className="flex items-center justify-between px-5">
@@ -195,8 +195,8 @@ export function ProfileTop({ back, edit, children }: { back: React.ReactNode; ed
       </div>
       <div className="flex min-h-[calc(var(--pic)/2+4px)] flex-col justify-end pt-3 pr-5 pb-3 pl-[calc(var(--pic)+36px)]">{children}</div>
       <div data-profile-sheet className="relative h-[calc(var(--pic)/2)] rounded-t-[28px] bg-white">
-        <span aria-hidden data-profile-photo className="absolute -top-[calc(var(--pic)/2)] left-5 size-(--pic) rounded-full bg-white p-[5px]">
-          <span className={clsx("relative isolate flex size-full items-center justify-center overflow-hidden rounded-full transition-opacity duration-200 motion-reduce:transition-none", !known && "opacity-0")}>
+        <span aria-hidden data-profile-photo className="absolute -top-[calc(var(--pic)/2)] left-5 size-(--pic) rounded-full bg-white p-1">
+          <span className={clsx("relative isolate flex size-full items-center justify-center overflow-hidden rounded-full transition-opacity duration-200", !known && "opacity-0")}>
             <Face peeking />
           </span>
         </span>
