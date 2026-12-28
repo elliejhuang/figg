@@ -74,7 +74,9 @@ Live (PR #50, round 15, Ellie, Dec 26): ½×, 1×, 2× and 4× are on the cookin
 
 Live (PR #52, round 16, Ellie, Dec 27, picked from pictures): Plan next week on Plan is a small fig plate with a plus instead of grey words. From the plan's last day a bigger purple button takes its place: "Your week is almost over. Let's make next week delicious" ("Your week is over" once the last day has passed). It goes by the phone's date only, so it never flashes up a day early. Tests: `feedback-r16-plan-next-week.spec.ts`.
 
-Waiting for review (Dec 27): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
+Live (PR #54): a cooking timer that has gone off stays until it's dismissed, through a reload or leaving for another screen, for half an hour. Before, a reload lost it. The moment it ended is saved with her place in the recipe (`rang` in `cook-screen.tsx`). Tests: `timer-kept.spec.ts`.
+
+Waiting for review (Dec 28): "cancel the timer" stops one that has gone off, here or for another meal; marking the meal made from Plan clears its alert but leaves a running one; another meal's alert shows under the recipe's name while cooking (`cook-timer.tsx`); an open cooking screen lets go after half an hour too. Tests: `timer-leftovers.spec.ts`. Things removed while the message is up share one Undo, on a recipe, groceries and skipped meals; swaps on Plan still undo one at a time. Tests: `undo-all.spec.ts`.
 
 Waiting for review (Dec 27): Plan next week is lilac, like the plate that opens it, with each section on a white card (`data-ground` in `globals.css` tints a page). About me follows the iPhone's own grouped lists: dark medium titles on one left edge, what's filled in under them, hairlines between, and "From Apple Health" under the value it's about. The Health heart uses the colours of Apple's own icon. Chosen goals are rounded rectangles, and Last week's cards leave out the meal and minutes. "Recipes for" shows the meal's icon. Words on lilac are fig or ink, since the hint grey is too faint there. Tests: `about-me-sections.spec.ts`.
 
@@ -90,9 +92,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 
 ### Known small issues
 
-- Undo only covers the last thing removed.
 - An ingredient choice's name can only be changed in the full editor.
-- "1 14-oz can" is read as amount "1 14".
 - Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
