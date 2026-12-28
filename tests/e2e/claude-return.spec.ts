@@ -1,6 +1,7 @@
 /**
  * Copy for Claude, leave, come back, paste (Ellie, Dec 27: "make the paste into Claude flow easier, can u detect when u
- * copy the Claude prompt and then leave the app?").
+ * copy the Claude prompt and then leave the app?"). Dec 28: a paste box opens under the button once it's copied, and coming
+ * back brings up "a purple bottom sheet that says like paste here".
  */
 import { expect, test, type Page } from "@playwright/test";
 import { DS, pinClock, reseed, sandboxQuery } from "./helpers";
@@ -56,7 +57,7 @@ async function away(page: Page, clip?: string | null) {
     see("visible");
   }, clip);
 }
-const card = (page: Page) => page.getByRole("region", { name: "Back from Claude" });
+const card = (page: Page) => page.getByRole("dialog", { name: "Paste Claude's reply" });
 const sheet = (page: Page) => page.getByRole("dialog", { name: "Next week from Claude" });
 const weeks = () => sandboxQuery("select count(*) from plan_weeks");
 
@@ -64,13 +65,14 @@ test("copy, leave, come back: Paste, then Add to plan, and the week is in", asyn
   await open(page);
   await copy(page);
   await expect(page.getByRole("link", { name: "Open Claude" })).toHaveAttribute("href", "https://claude.ai/new");
-  await page.getByRole("link", { name: "Open Claude" }).scrollIntoViewIfNeeded();
+  await page.getByRole("textbox", { name: "Claude's reply" }).scrollIntoViewIfNeeded();
   await shot(page, "1-copied");
   await expect(card(page), "not before leaving").toHaveCount(0);
   await away(page, REPLY);
   await expect(card(page)).toBeVisible();
+  await expect(card(page)).toHaveCSS("background-color", "rgb(93, 59, 102)");
   await shot(page, "2-back");
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   expect(await page.evaluate(() => (window as any).__active), "read inside the tap").toBe(true);
   const add = sheet(page).getByRole("button", { name: "Add to plan" });
   await expect(add, "in sight without scrolling, however long the week").toBeInViewport({ ratio: 1 });
@@ -83,6 +85,15 @@ test("copy, leave, come back: Paste, then Add to plan, and the week is in", asyn
   expect(weeks()).toBe("2");
 });
 
+test("loading the page again isn't leaving", async ({ page }) => {
+  await open(page);
+  await copy(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
+  await page.waitForTimeout(500);
+  await expect(card(page)).toHaveCount(0);
+});
+
 test("leaving without copying brings up nothing", async ({ page }) => {
   await open(page);
   await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
@@ -90,18 +101,15 @@ test("leaving without copying brings up nothing", async ({ page }) => {
   await expect(card(page)).toHaveCount(0);
 });
 
-test("if iOS closed Figg meanwhile, Plan offers it too, above the tab bar, and shows the new week once added", async ({ page }) => {
+test("if iOS closed Figg meanwhile, Plan offers it too, and shows the new week once added", async ({ page }) => {
   await open(page);
   await copy(page);
   await away(page);
   await page.goto(`/?${DS}`);
   await expect(card(page)).toBeVisible();
-  const nav = (await page.locator("[data-tab-bar] > div > div").boundingBox())!;
-  // Once it has finished sliding up.
-  await expect.poll(async () => { const c = (await card(page).boundingBox())!; return c.y + c.height; }).toBeLessThan(nav.y);
   await shot(page, "4-on-plan");
   await page.evaluate((r) => void ((window as any).__clip = r), REPLY);
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   await sheet(page).getByRole("button", { name: "Add to plan" }).click();
   await expect(sheet(page)).toHaveCount(0);
   await expect(page.getByText("Lemon chicken orzo").first()).toBeVisible();
@@ -113,12 +121,12 @@ test("coming back too early says to copy the reply, and doesn't open anything", 
   await open(page);
   await copy(page);
   await away(page);
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   await expect(card(page)).toContainText("Copy Claude's reply first");
   await expect(sheet(page)).toHaveCount(0);
   await away(page, REPLY);
   await expect(card(page)).not.toContainText("first");
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   await expect(sheet(page)).toBeVisible();
 });
 
@@ -126,17 +134,18 @@ test("the wrong thing on the clipboard says so, and a refused clipboard leaves a
   await open(page);
   await copy(page);
   await away(page, "see you at 7");
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   await expect(card(page)).toContainText("Copy Claude's whole reply");
   await expect(sheet(page)).toHaveCount(0);
   await away(page, null);
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   const box = sheet(page).getByRole("textbox", { name: "Claude's reply" });
   await expect(box).toHaveValue("");
   await shot(page, "5-box");
   await page.keyboard.press("Escape");
   await expect(sheet(page)).toHaveCount(0);
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await away(page);
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   await box.fill(REPLY);
   await expect(sheet(page).getByRole("button", { name: "Add to plan" })).toBeInViewport({ ratio: 1 });
 });
@@ -147,30 +156,34 @@ test("day totals in the sheet use Figg's own numbers for a saved recipe", async 
   await open(page);
   await copy(page);
   await away(page, "```json\n" + JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", meals: [{ ...meals[2], title }], groceries: [] }) + "\n```");
-  await card(page).getByRole("button", { name: "Paste" }).click();
+  await card(page).getByRole("button", { name: "Paste here" }).click();
   await expect(sheet(page)).toContainText("777 kcal");
 });
 
-test("Not now ends it, until the next copy", async ({ page }) => {
+test("closing it waits for the next time she's away, not the next page", async ({ page }) => {
   await open(page);
   await copy(page);
   await away(page);
-  await card(page).getByRole("button", { name: "Not now" }).click();
+  await card(page).getByRole("button", { name: "Close" }).click();
   await expect(card(page)).toHaveCount(0);
-  await away(page);
+  await page.getByRole("link", { name: "Back to meal plan" }).click();
+  await expect(page.getByRole("tab", { name: /^Make/ })).toBeVisible();
   await expect(card(page)).toHaveCount(0);
-  await copy(page);
   await away(page);
   await expect(card(page)).toBeVisible();
 });
 
-test("pasting by hand on the page hides the card, and its Add to plan stays in sight", async ({ page }) => {
+test("copying opens a paste box under the button; once it's used, the sheet doesn't ask", async ({ page }) => {
   await open(page);
+  const box = page.getByRole("textbox", { name: "Claude's reply" });
+  await expect(box).toHaveCount(0);
   await copy(page);
-  await away(page);
-  await page.getByRole("button", { name: "Paste Claude's reply" }).click();
-  await expect(card(page)).toBeHidden();
-  await page.getByRole("textbox", { name: "Claude's reply" }).fill(REPLY);
+  await expect(box).toBeVisible();
+  const [b, c] = [(await box.boundingBox())!, (await page.getByRole("button", { name: "Copy for Claude" }).boundingBox())!];
+  expect(b.y).toBeGreaterThan(c.y + c.height);
+  await box.fill(REPLY);
   await expect(page.getByRole("button", { name: "Add to plan" })).toBeInViewport({ ratio: 1 });
   await shot(page, "6-by-hand");
+  await away(page);
+  await expect(card(page)).toHaveCount(0);
 });

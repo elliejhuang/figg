@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TRIP_KEY, backFromTrip, endTrip, leaveOnTrip, startTrip } from "./claude-trip";
+import { TRIP_KEY, backFromTrip, endTrip, leaveOnTrip, startTrip, stayOnTrip } from "./claude-trip";
 
 const HOUR = 3_600_000;
 function phone(saved: Record<string, string> = {}) {
@@ -29,12 +29,26 @@ test("copying again starts over, and ending it forgets it", () => {
   assert.equal(backFromTrip(s, 4), false);
 });
 
-test("a day later it's over", () => {
+test("closing the sheet waits for the next time she's away", () => {
   const s = phone();
   startTrip(s, 0);
   leaveOnTrip(s, 1);
-  assert.equal(backFromTrip(s, 23 * HOUR), true);
-  assert.equal(backFromTrip(s, 24 * HOUR), false);
+  stayOnTrip(s, 2);
+  assert.equal(backFromTrip(s, 3), false);
+  leaveOnTrip(s, 4);
+  assert.equal(backFromTrip(s, 5), true);
+  endTrip(s);
+  stayOnTrip(s, 6);
+  leaveOnTrip(s, 7);
+  assert.equal(backFromTrip(s, 8), false);
+});
+
+test("three hours later it's over", () => {
+  const s = phone();
+  startTrip(s, 0);
+  leaveOnTrip(s, 1);
+  assert.equal(backFromTrip(s, 2.9 * HOUR), true);
+  assert.equal(backFromTrip(s, 3 * HOUR), false);
 });
 
 test("nonsense in storage, or none at all, is no trip", () => {

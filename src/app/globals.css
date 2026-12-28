@@ -57,13 +57,6 @@
   body:has([data-tab-bar]) {
     --page-bottom: calc(8rem + env(safe-area-inset-bottom));
   }
-  /* The card that waits for Claude's reply floats at the bottom, so the last item needs room above it. */
-  body:has([data-claude-return]) {
-    --page-bottom: calc(6.5rem + env(safe-area-inset-bottom));
-  }
-  body:has([data-tab-bar]):has([data-claude-return]) {
-    --page-bottom: calc(13rem + env(safe-area-inset-bottom));
-  }
 
   html {
     -webkit-text-size-adjust: 100%;
@@ -120,11 +113,6 @@
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
   }
-}
-
-/* She's already pasting by hand on the page, and its Add to plan sits where the card would. */
-body:has([data-reply-box]) [data-claude-return] {
-  display: none;
 }
 
 /* Feedback r9: "blurs at the top plus the blue cuts off". On the tinted page (Groceries) everything behind it is tinted too, it doesn't

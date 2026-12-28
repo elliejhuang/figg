@@ -7,8 +7,8 @@ export const TRIP_KEY = "recipe-box:claude-trip@1";
 export const CLAUDE_URL = "https://claude.ai/new";
 /** The first line of what's copied for Claude, so it can be told from Claude's reply. */
 export const COPY_TITLE = "My week check-in from Figg";
-/** After a day it's an old errand, not one she's in the middle of. */
-const LASTS_MS = 24 * 60 * 60 * 1000;
+/** After this it's an old errand, and opening Figg shouldn't bring up a sheet about it. The box on Plan next week still works. */
+const LASTS_MS = 3 * 60 * 60 * 1000;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 /** This phone's storage. Just asking for it throws where it's blocked, and then there's simply no trip. */
@@ -44,7 +44,13 @@ export function leaveOnTrip(store: Store, now: number) {
   if (trip && !trip.left) write(store, { ...trip, left: true });
 }
 
-/** Whether she has copied, left, and hasn't pasted a reply or waved it away since. */
+/** She closed the sheet, maybe because Claude is still writing. It asks again only once she has been away again. */
+export function stayOnTrip(store: Store, now: number) {
+  const trip = read(store, now);
+  if (trip) write(store, { ...trip, left: false });
+}
+
+/** Whether she has copied, left, and hasn't pasted a reply or closed the sheet since. */
 export const backFromTrip = (store: Store, now: number) => read(store, now)?.left === true;
 
 export function endTrip(store: Store) {

@@ -211,7 +211,6 @@ test("R15-9 Claude hears Figg's numbers, and the preview adds up with them, not 
   await page.goto(`/plan/import?${DS}`);
   await page.getByRole("button", { name: "Copy for Claude" }).click();
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/- Black bean and sweet potato tacos: 777 \/ 55 \/ .* makes \d/);
-  await page.getByRole("button", { name: /paste/i }).first().click();
   const reply = JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", meals: [meal("mon-dinner", "dinner", "Black Bean & Sweet-Potato Taco")], groceries: [] });
   await page.getByRole("textbox", { name: "Claude's reply" }).fill(reply);
   await expect(page.getByText(/777 kcal · 55 g protein/)).toBeVisible();

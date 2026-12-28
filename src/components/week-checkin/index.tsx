@@ -12,7 +12,7 @@ import { clsx } from "clsx";
 import { copyMessage } from "@/lib/copy-message";
 import { rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
-import { CLAUDE_URL, startTrip, tripStore } from "@/lib/plan/claude-trip";
+import { CLAUDE_URL, endTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
   AUTO, CYCLE, SEASONS, buildCopyText, ratingsOf, seasonOf, weekWords,
   type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WheelRecipe,
@@ -138,6 +138,8 @@ export function WeekCheckin() {
     setCopied(true);
     setReady(true);
     startTrip(tripStore(), Date.now());
+    // Ellie, Dec 28: once it's copied, "a paste box should open underneath it".
+    setPasteOpen(true);
     setTimeout(() => setCopied(false), 1800);
   }
 
@@ -317,11 +319,15 @@ export function WeekCheckin() {
       </button>
 
       {pasteOpen && (
-        <div data-reply-box className="mt-2">
+        <div className="mt-2">
           <textarea
             aria-label="Claude's reply"
             value={reply}
-            onChange={(e) => setReply(e.target.value)}
+            onChange={(e) => {
+              setReply(e.target.value);
+              // It's here, so there's nothing left to ask for when she comes back.
+              if (e.target.value.trim()) endTrip(tripStore());
+            }}
             rows={8}
             placeholder="Paste Claude's whole reply here"
             className={clsx(soft, "max-h-[186px] min-h-[186px] font-mono !text-[13px] leading-5")}
