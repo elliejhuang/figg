@@ -27,7 +27,7 @@ Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do i
 Waiting to merge (Ellie, Dec 27, 11:43 PM: "clicking on the recipe should pull up the recipe first not ur rating"; and "we should keep a history of those jic"):
 
 - A made meal opens its recipe first, in Your meals, Last week and Recipe history, as it already did in Plan's History. The recipe shows "Made Dec 14" with that time's stars; tapping that opens the rating sheet. Stars on the cards aren't a button of their own: they sit in the middle, where a tap for the recipe lands. A recipe opened from a made meal can't be deleted there, because every time it was made would go with it.
-- The three boxes on Plan next week are kept each time they're copied for Claude, one entry per day (`week_notes`), with "Past notes" under Additional notes to look back. What was on the phone before this goes in first. The boxes still keep their words from week to week.
+- The three boxes on Plan next week are kept each time they're copied for Claude, one entry per day (`week_notes`), and each box has its own "Past notes" inside it, showing only what was in that box (Ellie, Dec 28: "separated by input field and should be near the input fields"). What was on the phone before this goes in first. The boxes still keep their words from week to week.
 - `drizzle/0017_week_notes.sql` (one empty table) ran on the live database on Dec 28, with Ellie's yes. `0016` stays unrun.
 
 Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"). `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.

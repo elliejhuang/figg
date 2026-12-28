@@ -305,9 +305,18 @@ test("what was written each week is kept, and last week's words from the phone g
   await page.getByRole("textbox", { name: "Additional notes" }).fill("");
   await page.getByRole("button", { name: "Copy for Claude" }).click();
   await expect.poll(() => sql("select string_agg(how, '|' order by written_on) from week_notes")).toBe("Too much chicken|Loved the tacos");
-  await page.getByRole("button", { name: "Past notes" }).click();
-  const sheet = page.getByRole("dialog", { name: "Past notes" });
-  await expect(sheet.getByRole("listitem")).toHaveText([/December 13, 2026\s*How last week went\s*Too much chicken\s*Additional notes\s*Away Friday/]);
-  await page.keyboard.press("Escape");
-  await expect(sheet).toHaveCount(0);
+  // Ellie, Dec 28: "separated by input field and should be near the input fields". Nothing was ever left over, so that box has none.
+  const past = page.getByRole("button", { name: /^Past notes/ });
+  await expect(past).toHaveCount(2);
+  for (const [label, words] of [["How last week went", "Too much chicken"], ["Additional notes", "Away Friday"]]) {
+    const button = page.getByRole("button", { name: `Past notes: ${label}` });
+    const [b, field] = [(await button.boundingBox())!, (await page.getByRole("textbox", { name: label }).boundingBox())!];
+    expect(b.y).toBeGreaterThan(field.y);
+    expect(b.y + b.height).toBeLessThanOrEqual(field.y + field.height);
+    await button.click();
+    const sheet = page.getByRole("dialog", { name: label });
+    await expect(sheet.getByRole("listitem")).toHaveText([new RegExp(`December 13, 2026\\s*${words}$`)]);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
 });
