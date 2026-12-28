@@ -330,7 +330,7 @@ test("R8-16 About me is roomy like the reference: label above value, 72px a fiel
   await week(page, ALL);
   const about = page.locator("[data-about]");
   const a = await box(about);
-  const names = ["Goals", "Activity", "Weight", "Food I like", "Food I avoid", "Recipes I’ve made"];
+  const names = ["Goals", "Activity", "Weight", "Food I like", "Food I avoid", "Recipe history"];
   const labels = await Promise.all(names.map((n) => box(about.getByText(n, { exact: true }).first())));
   for (let i = 1; i < labels.length; i++) expect(labels[i].y - labels[i - 1].y, `${names[i - 1]} to ${names[i]}`).toBeGreaterThanOrEqual(72);
   for (const l of labels) expect(l.x - a.x).toBeGreaterThanOrEqual(20);
@@ -359,7 +359,7 @@ test("R8-17 closed points down, open points up", async ({ page }) => {
 test("R8-18 'more like a recipe card': recipes she doesn't like are cards in the meal's colour, in dark text", async ({ page }) => {
   sql("update plan_meals set status = 'done', rating = 1 where plan_key = 'mon-lunch'");
   await week(page);
-  await page.getByRole("button", { name: /^Recipes I.ve made/ }).click();
+  await page.getByRole("button", { name: /^Recipe history/ }).click();
   await page.waitForTimeout(400);
   const card = page.locator("[data-history] li").first();
   await expect(card).toContainText("Chicken, farro and cucumber salad");

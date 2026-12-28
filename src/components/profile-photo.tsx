@@ -4,8 +4,11 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Camera, User } from "lucide-react";
 import { clsx } from "clsx";
-import { PHOTO_KEY, PHOTO_SOURCE_KEY } from "@/lib/plan/checkin";
+import { PHOTO_KEY, PHOTO_SOURCE_KEY, PLATE_KEY } from "@/lib/plan/checkin";
+import { isPlate, type PlateName } from "@/lib/plates";
 import { CENTRED } from "@/lib/photo-crop";
+import { Plate } from "./plate";
+import { PlatePicker } from "./plate-picker";
 import { PhotoSheet, readPhoto, type PhotoSource } from "./week-checkin/photo-sheet";
 
 /** What the sheet opens on: the uncropped photo if it was kept, else the round one itself. */
@@ -15,6 +18,49 @@ function savedSource(photo: string): PhotoSource {
     if (o.src.startsWith("data:image/") && [o.crop.x, o.crop.y, o.crop.zoom].every(Number.isFinite)) return o;
   } catch {}
   return { src: photo, crop: CENTRED };
+}
+
+/* The plate her photo sits on, kept on this device like the photo. */
+const watching = new Set<() => void>();
+const watch = (changed: () => void) => {
+  watching.add(changed);
+  return () => void watching.delete(changed);
+};
+const readPlate = (): PlateName | null => {
+  try {
+    const saved = window.localStorage.getItem(PLATE_KEY);
+    return isPlate(saved) ? saved : null;
+  } catch {
+    return null;
+  }
+};
+const usePlate = () => useSyncExternalStore(watch, readPlate, () => null);
+
+/** A photo on her plate, or just the photo while she has none. Fills its round, positioned box. */
+function OnPlate({ children }: { children: React.ReactNode }) {
+  const plate = usePlate();
+  return plate ? <Plate name={plate}><span className="flex size-full items-center justify-center bg-lilac">{children}</span></Plate> : children;
+}
+
+/** Ellie, Dec 27: "I kind of want to be able to add a little plate to your own profile". */
+export function ProfilePlate({ onError }: { onError(message: string): void }) {
+  const plate = usePlate();
+  return (
+    <PlatePicker<PlateName | null>
+      none
+      value={plate}
+      onChange={(next) => {
+        try {
+          if (next) window.localStorage.setItem(PLATE_KEY, next);
+          else window.localStorage.removeItem(PLATE_KEY);
+          onError("");
+        } catch {
+          onError("There isn't room on this device to keep the plate.");
+        }
+        watching.forEach((changed) => changed());
+      }}
+    />
+  );
 }
 
 /** Her round photo, kept on this device. Tap it to add, change or re-crop it. `hint` shows a small camera on it. */
@@ -77,13 +123,15 @@ export function ProfilePhoto({ className, hint, onError }: { className: string; 
         onClick={() => (photo ? setAdjusting(savedSource(photo)) : input.current?.click())}
         className={clsx("relative shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink", className)}
       >
-        <span data-profile-photo className="flex size-full items-center justify-center overflow-hidden rounded-full bg-lilac text-fig">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
-            <img src={photo} alt="" className="size-full object-cover" />
-          ) : (
-            <User aria-hidden size={20} strokeWidth={1.75} />
-          )}
+        <span data-profile-photo className="relative isolate flex size-full items-center justify-center overflow-hidden rounded-full bg-lilac text-fig">
+          <OnPlate>
+            {photo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
+              <img src={photo} alt="" className="size-full object-cover" />
+            ) : (
+              <User aria-hidden size={20} strokeWidth={1.75} />
+            )}
+          </OnPlate>
         </span>
         <span aria-hidden className={clsx("absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full bg-fig text-white transition-opacity duration-200", hint ? "opacity-100" : "opacity-0")}>
           <Camera size={12} strokeWidth={1.75} />
@@ -104,16 +152,20 @@ const readSaved = () => {
   }
 };
 
-const face = "flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-fig/25 bg-lilac text-fig";
+const face = "relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-fig/25 bg-lilac text-fig";
 
 /** Her photo to look at, or a plain person until she adds one. */
 function Face({ icon }: { icon: number }) {
   const photo = useSyncExternalStore(none, readSaved, () => "");
-  return photo ? (
-    // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
-    <img src={photo} alt="" className="size-full object-cover" />
-  ) : (
-    <User aria-hidden size={icon} strokeWidth={1.75} />
+  return (
+    <OnPlate>
+      {photo ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a data URL kept on this device
+        <img src={photo} alt="" className="size-full object-cover" />
+      ) : (
+        <User aria-hidden size={icon} strokeWidth={1.75} />
+      )}
+    </OnPlate>
   );
 }
 

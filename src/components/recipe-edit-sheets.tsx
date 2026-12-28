@@ -9,12 +9,12 @@ import { Camera, Loader2, X } from "lucide-react";
 import { clsx } from "clsx";
 import { setPhotoCrop, setPlate, type PhotoCrop } from "@/lib/actions";
 import { uploadCoverPhoto } from "@/lib/photo-upload";
-import { PLATES, PLATE_LABEL, type PlateName } from "@/lib/plates";
+import type { PlateName } from "@/lib/plates";
 import { turnCrop, turnPhoto } from "@/lib/turn-photo";
 import { useFocusTrap } from "./deck/use-focus-trap";
 import { FoodIcon } from "./food-icons";
 import { CENTRE, PhotoCropper } from "./photo-crop";
-import { Rim } from "./plate";
+import { PlatePicker } from "./plate-picker";
 
 /** Fills the sheet it opens over (which is transformed, so `absolute` is all it needs). */
 function EditSheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
@@ -47,33 +47,6 @@ function EditSheet({ title, onClose, children }: { title: string; onClose(): voi
         </div>
         {children}
       </div>
-    </div>
-  );
-}
-
-/** The nine plates, small, in a row that scrolls sideways. */
-function PlatePicker({ value, onChange }: { value: PlateName; onChange(plate: PlateName): void }) {
-  const row = useRef<HTMLDivElement>(null);
-  // Opens with the plate it's on in view. The row itself is scrolled, so the sheet stays where it is.
-  useEffect(() => {
-    const on = row.current?.querySelector<HTMLElement>('[aria-checked="true"]');
-    if (row.current && on) row.current.scrollLeft = on.offsetLeft - (row.current.clientWidth - on.offsetWidth) / 2;
-  }, []);
-  return (
-    <div ref={row} role="radiogroup" aria-label="Plate" className="relative -mx-5 flex gap-3 self-stretch overflow-x-auto px-5 py-1.5 [scrollbar-width:none]">
-      {PLATES.map((name) => (
-        <button
-          key={name}
-          type="button"
-          role="radio"
-          aria-checked={name === value}
-          aria-label={PLATE_LABEL[name]}
-          onClick={() => onChange(name)}
-          className={clsx("relative size-14 shrink-0 rounded-full", name === value ? "shadow-[0_0_0_2px_white,0_0_0_4px_var(--color-ink)]" : "shadow-[0_0_0_1px_var(--color-rule)]")}
-        >
-          <Rim name={name} />
-        </button>
-      ))}
     </div>
   );
 }
@@ -130,7 +103,7 @@ export function PhotoSheet({ recipeId, src, crop, plate, uploads, onSaved, onClo
     <EditSheet title="Photo" onClose={onClose}>
       <div className="flex flex-col items-center gap-3 pt-4">
         {shown && <PhotoCropper src={shown} crop={at} onChange={setAt} size={186} plate={on} onTurn={uploads ? () => void turn() : undefined} turning={turning || saving} />}
-        <PlatePicker value={on} onChange={setOn} />
+        <PlatePicker<PlateName> value={on} onChange={setOn} />
         {uploads && (
           <>
             <button type="button" onClick={() => input.current?.click()} disabled={saving} className="btn w-full border-transparent bg-stone">

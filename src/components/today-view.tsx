@@ -117,6 +117,8 @@ function MealPicker({ value, onChange }: { value: MealWord; onChange: (w: MealWo
         // Feedback r1: a flat pale pill, no border, outline or shadow.
         className="inline-flex items-center gap-1 rounded-xl border-0 bg-blush py-0.5 pr-2 pl-2.5 text-ink shadow-none outline-none hover:bg-blush-deep focus-visible:ring-2 focus-visible:ring-ink"
       >
+        {/* The same icon as in the menu (Ellie, Dec 27). */}
+        <FoodIcon name={current.key} size={26} className="shrink-0" />
         {current.inline}
         <ChevronDown aria-hidden className={clsx("size-5 text-fig transition-transform duration-150", open && "rotate-180")} strokeWidth={2.25} />
       </button>

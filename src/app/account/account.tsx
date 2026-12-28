@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Pencil } from "lucide-react";
 import { AboutMe } from "@/components/week-checkin/about-me";
+import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
-import { ProfilePhoto } from "@/components/profile-photo";
+import { ProfilePhoto, ProfilePlate } from "@/components/profile-photo";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
@@ -112,7 +113,12 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
       {problem("photo")}
       {problem("name")}
 
-      <div className="mt-4">
+      <section aria-labelledby="your-plate" className="mt-6">
+        <h2 id="your-plate" className={fieldTitle}>Your plate</h2>
+        <div className="mt-1"><ProfilePlate onError={(text) => setError(text ? { at: "photo", text } : null)} /></div>
+      </section>
+
+      <div className="mt-6">
         {/* Above the fields, so it's plainly about all of them. */}
         <p className="mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
         <AboutMe state={checkin.state} patch={checkin.patch} bare />

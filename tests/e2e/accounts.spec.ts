@@ -119,7 +119,7 @@ test("the photo and About me on the account page are the ones Plan next week use
   await signIn(page, "ana@example.com");
   await expect(page.getByRole("heading", { name: "Edit profile" })).toBeVisible();
 
-  await expect(page.getByRole("button", { name: "Recipes I’ve made" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Recipe history/ })).toHaveCount(0);
   await page.getByLabel("Name").fill("Ana Maria");
   await page.getByLabel("Name").press("Enter");
   await expect(page.getByText("Name saved")).toBeVisible();
