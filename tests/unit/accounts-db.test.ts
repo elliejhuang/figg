@@ -228,7 +228,6 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
     saveToWheel: (h) => plan.saveToWheel(h.meals[0]),
   },
   checkin: {
-    lastWeekAction: () => checkin.lastWeekAction(),
     pastWeekNotes: () => checkin.pastWeekNotes(),
     keepWeekNotes: () => checkin.keepWeekNotes({ how: "stolen", leftovers: "", notes: "" }, DAY),
   },
@@ -268,6 +267,8 @@ const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
     getGroceriesHref: () => server.getGroceriesHref(),
   },
   notes: { buildWeekNotes: () => notes.buildWeekNotes() },
+  // Read before Ben imports a week with Ana's dish names: its list of saved recipes would then rightly show his own copies.
+  checkin: { lastWeekAction: () => checkin.lastWeekAction() },
   cookServer: { getCookData: (h) => cookServer.getCookData(h.meals[1]) },
 };
 // These are reached only through the actions above, which are all called.

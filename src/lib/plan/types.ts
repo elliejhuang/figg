@@ -180,3 +180,6 @@ export type MadeTime = CookedMeal & {
   plate: string | null;
   crop: { x: number; y: number; zoom: number } | null;
 };
+
+/** A saved recipe's own numbers, per serving, as the check-in sends them to Claude. */
+export type SavedNumbers = { title: string; servings: number; calories: number; proteinG: number; carbsG: number | null; fatG: number; fiberG: number | null; /** On the wheel or made before, not just an option Claude once offered. */ known: boolean };

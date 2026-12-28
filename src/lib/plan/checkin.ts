@@ -4,7 +4,7 @@
  */
 import { dishKey } from "@/lib/dish-key";
 import { CLAUDE_PROMPT } from "./prompt";
-import { PERIOD_LABEL, type PlanPeriod } from "./types";
+import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
 
 /** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
 type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; };
@@ -18,7 +18,7 @@ export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: 
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[] };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[] };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -206,6 +206,28 @@ const missedLine = (m: MissedMeal) =>
   `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : "skipped"}`;
 
 
+/** A long list would bury the rest of the message. */
+const MAX_SAVED = 80;
+/**
+ * The recipes Claude can reuse, with Figg's own numbers so it doesn't guess them (Ellie, Dec 28). Not the ones she
+ * dislikes, deleted, or left out every time she made them.
+ */
+export function reusable(s: Pick<CheckinState, "deleted" | "leftOut">, saved: SavedNumbers[], history: HistoryMeal[], ratings: Rated[]): SavedNumbers[] {
+  const bad = new Set(disliked(ratings, s.leftOut).map((r) => dishKey(r.title)));
+  const lastMade = new Map<string, string>();
+  for (const h of history) if (h.date > (lastMade.get(dishKey(h.title)) ?? "")) lastMade.set(dishKey(h.title), h.date);
+  return saved
+    .filter(({ title, known }) => {
+      const key = dishKey(title);
+      const meals = mealsOf(history, key);
+      const leftOut = meals.every((id) => s.leftOut.includes(id));
+      return known && !bad.has(key) && !(leftOut && (meals.length > 0 || s.deleted.includes(key)));
+    })
+    .sort((a, b) => (lastMade.get(dishKey(b.title)) ?? "").localeCompare(lastMade.get(dishKey(a.title)) ?? "") || a.title.localeCompare(b.title))
+    .slice(0, MAX_SAVED);
+}
+const savedLine = (r: SavedNumbers) => `- ${oneLine(r.title)}: ${[r.calories, r.proteinG, r.carbsG, r.fatG, r.fiberG].map((n) => (n === null ? "?" : Math.round(n))).join(" / ")}, makes ${r.servings}`;
+
 /** Everything Claude gets: each filled field on its own line, the ratings, then the reply-format instructions. */
 export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: Date, photos: number, rest: Omit<LastWeek, "made"> = { missed: [], targets: "" }): string {
   const out: string[] = ["My week check-in from Figg", ""];
@@ -228,6 +250,8 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
     field("Recipes I don't like", line(rated.filter((r) => r.rating <= 2))),
     field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek).slice(0, 40))),
   );
+  const mine = reusable(s, rest.saved ?? [], rest.history ?? [], rest.ratings ?? []);
+  if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g):", ...mine.map(savedLine));
   const meaning = ACTIVITY_MEANS[s.activity as (typeof ACTIVITY)[number]];
   const about = [
     field("Goals", [...s.goals, s.otherGoal.trim()].filter(Boolean).join(", ")),
