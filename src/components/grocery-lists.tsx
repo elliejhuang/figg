@@ -18,6 +18,7 @@ import { restoreGroceryItem, type RestoredItem } from "@/lib/grocery-actions";
 import { humanListName } from "@/components/deck/format";
 import type { GroceryListWithItems } from "@/lib/queries";
 import { TOAST_MS, TRY_AGAIN_MS } from "@/lib/toast";
+import { buyable, renamed } from "@/lib/buyable";
 import { formatMeasure } from "@/lib/units";
 
 type Item = GroceryListWithItems["items"][number];
@@ -162,9 +163,12 @@ function inOrder(items: Item[]) {
 /** Everything Claude lists has an aisle (importWeek); what she types never does. */
 const isOwn = (i: Item) => !i.detail;
 
+/** What a row says. The plan's items as they're bought (Ellie, Dec 29); her own the way she typed them. */
+const shown = (i: Item) => (isOwn(i) ? { name: i.name, amount: formatMeasure(i.quantity, i.unit) } : buyable(i));
+
 /** `gone`: whether it really left the database. */
-type TakenOff = { id: number; row: RestoredItem; gone: Promise<boolean> };
-const removedText = (removed: TakenOff[]) => (removed.length === 1 ? `Removed ${removed[0].row.name}` : `Removed ${removed.length} items`);
+type TakenOff = { id: number; name: string; row: RestoredItem; gone: Promise<boolean> };
+const removedText = (removed: TakenOff[]) => (removed.length === 1 ? `Removed ${removed[0].name}` : `Removed ${removed.length} items`);
 
 function SingleList({
   list,
@@ -240,7 +244,7 @@ function SingleList({
   /** Everything removed while the message is up shares its one Undo. */
   const takeOff = (taken: Item[], text: string) => {
     setGone((g) => new Set([...g, ...taken.map((i) => i.id)]));
-    const now = taken.map((i): TakenOff => ({ id: i.id, row: asRestored(i), gone: actions.remove(i.id).then(() => true, () => false) }));
+    const now = taken.map((i): TakenOff => ({ id: i.id, name: shown(i).name, row: asRestored(i), gone: actions.remove(i.id).then(() => true, () => false) }));
     // What couldn't be removed shows again, and the rest keeps its Undo.
     void Promise.all(now.map((n) => n.gone)).then((ok) => {
       const stuck = new Set(now.filter((_, i) => !ok[i]).map((n) => n.id));
@@ -278,12 +282,12 @@ function SingleList({
         const removed = [...out, ...(t?.removed ?? [])];
         // Something else was removed meanwhile: it keeps its Undo, which now covers these too.
         if (t?.removed && !t.again) return { id, text: `Didn’t save. ${removedText(removed)}`, removed };
-        return { id, text: removed.length === 1 ? `Couldn’t put back ${removed[0].row.name}` : `Couldn’t put back ${removed.length}`, removed, again: true };
+        return { id, text: removed.length === 1 ? `Couldn’t put back ${removed[0].name}` : `Couldn’t put back ${removed.length}`, removed, again: true };
       });
     })();
   };
 
-  const remove = (item: Item) => takeOff([item], `Removed ${item.name}`);
+  const remove = (item: Item) => takeOff([item], `Removed ${shown(item).name}`);
 
   // Feedback r1: Clear empties the list (replaces the More menu); Undo in the toast puts everything back.
   // Feedback r8: on this week's list that means Claude's items; hers stay.
@@ -429,13 +433,12 @@ function Row({
   onRemove(): void;
   onRename(name: string): void;
 }) {
-  const [name, setName] = useState(item.name);
+  // "butter (¾ cup)": the thing you're looking for on the shelf leads, the amount follows.
+  const { name: itemName, amount } = shown(item);
+  const [name, setName] = useState(itemName);
   const [dx, setDx] = useState(0);
   const swipe = useRef<{ id: number; x: number; y: number; live: boolean } | null>(null);
   const swiped = useRef(false);
-
-  // "butter (¾ cup)": the thing you're looking for on the shelf leads, the amount follows.
-  const amount = formatMeasure(item.quantity, item.unit);
 
   return (
     <li
@@ -488,7 +491,7 @@ function Row({
           type="button"
           role="checkbox"
           aria-checked={checked}
-          aria-label={item.name}
+          aria-label={isOwn(item) || !amount ? itemName : `${itemName}, ${amount}`}
           onClick={() => {
             if (swiped.current) return;
             onToggle();
@@ -513,8 +516,8 @@ function Row({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onBlur={() => {
-            if (!name.trim()) setName(item.name);
-            else if (name !== item.name) onRename(name);
+            if (!name.trim()) setName(itemName);
+            else if (name !== itemName) onRename(isOwn(item) ? name : renamed(item, name));
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") e.currentTarget.blur();
