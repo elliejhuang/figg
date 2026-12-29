@@ -4,7 +4,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 **Live version:** `main` after PR #66, deployed on Vercel.
 
 ## Now
@@ -19,6 +19,13 @@ Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is fil
 - Both pages share one top, `ProfileTop` in `profile-picture.tsx`, so the picture doesn't move between them. The color fades in once the phone's copy can be read, so it never starts as another color.
 - A long name wraps and pushes the fig and the meals down (Ellie: "fine for long names for now").
 - Tests: `profile-fig.spec.ts`, `profile-card.spec.ts`. The locked tests about the photo were changed or taken out with it.
+
+In review (branch `claude/project-thread-13onyr`; Ellie, Dec 29: "a slider of like showing how much new recipes you want to try versus old ones", "make it like a fun interaction", "what percent you want to be like new things"): "Try something new?" on Plan next week, above "Anything coming up?".
+
+- Figg walks along ten plain plates, one for every ten percent, and each one it passes turns over to a painted plate. It leans as it's dragged, sleepy at Old favorites and wide-eyed at All new. A tap sends it there; keys and VoiceOver use the range input underneath. Scrolling the page past it doesn't move it.
+- What it shows is always what Claude is told, so it starts at a real number: 30%, a guess of ours. Putting it on Plan next week was our guess too. It counts different recipes, not meals, and leaves out alternates. If there aren't enough old recipes, Claude fills in with new ones.
+- The goal Try new foods now asks for new ingredients only, because the slider says how many recipes are new.
+- Kept on the phone with the rest of the check-in (`newShare`). Code: `lib/plan/new-share.ts`, `week-checkin/new-share.tsx`. Tests: `new-share.test.ts`, `new-share.spec.ts` (not locked). Not tried on an iPhone.
 
 Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
 
