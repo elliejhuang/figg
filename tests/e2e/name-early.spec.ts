@@ -64,7 +64,7 @@ test("left alone, nothing is saved", async ({ page }) => {
   page.on("request", (r) => void (r.method() === "POST" && r.url().includes("/account") && posts++));
   const wake = await asleep(page);
   await wake();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1500);
   await expect(nameBox(page)).toHaveValue("Ana");
   expect(posts).toBe(0);
 });
@@ -85,7 +85,7 @@ for (const way of ["reload", "back"] as const)
       await page.goBack();
     }
     await profileReady(page);
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(1500);
     expect(kept()).toBe("Bea");
     await expect(nameBox(page)).toHaveValue("Bea");
   });
@@ -99,10 +99,10 @@ test("one typed early isn't saved again on a later visit", async ({ page }) => {
   sql("update people set name = 'Bea' where id = 1");
   await page.getByRole("link", { name: "Edit profile" }).click();
   await expect(nameBox(page)).toBeVisible();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1500);
   await page.getByRole("link", { name: "Back to your profile" }).click();
   await expect(page.locator("[data-profile-card] h1")).toBeVisible();
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(1500);
   expect(kept()).toBe("Bea");
 });
 
@@ -119,11 +119,41 @@ test("typing is saved at each pause, and says so only once it's finished", async
   await expect(page.getByText("Name saved")).toBeVisible();
 });
 
+// Not every tap on Back takes the focus out of the box first.
+const tapBack = (page: Page) => page.getByRole("link", { name: "Back to your profile" }).evaluate((e: HTMLElement) => e.click());
+for (const when of ["after", "during"] as const)
+  test(`Back ${when} a save that fails at a pause says so before leaving`, async ({ page }) => {
+    await page.goto(`/account?${DS}`);
+    await profileReady(page);
+    let fail = () => {};
+    const tried = new Promise<void>((asked) =>
+      page.route("**/account*", async (r) => {
+        if (r.request().method() !== "POST") return r.continue();
+        if (when === "during") await new Promise<void>((f) => { fail = f; asked(); });
+        await r.abort();
+        asked();
+      }),
+    );
+    await nameBox(page).fill("Ana Lopez");
+    await tried;
+    const warning = page.getByRole("main").getByRole("alert");
+    if (when === "after") {
+      await page.waitForTimeout(300);
+      await expect(warning, "nothing is said in the middle of typing").toHaveCount(0);
+    }
+    await expect(nameBox(page)).toBeFocused();
+    await tapBack(page);
+    fail();
+    await expect(warning).toContainText("That didn’t go through");
+    await expect(page).toHaveURL(/\/account/);
+    await expect(nameBox(page)).toHaveValue("Ana Lopez");
+  });
+
 test("a pause with the box empty saves nothing and complains about nothing", async ({ page }) => {
   await page.goto(`/account?${DS}`);
   await profileReady(page);
   await nameBox(page).fill("");
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1500);
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
   expect(kept()).toBe("Ana");
 });

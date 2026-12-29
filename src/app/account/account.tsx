@@ -130,10 +130,10 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     [],
   );
   // After a reload, Back closes the whole page instead, and so does closing the app. Anything not known to be saved is sent:
-  // one still waiting behind an earlier save never leaves a page that's gone.
+  // one still waiting behind an earlier save never leaves a page that's gone, and an earlier one mustn't win over it.
   useEffect(() => {
     const closing = () => {
-      if (typed.current && typed.current !== saved.current) sendNameOnTheWayOut(typed.current);
+      if (typed.current && (typed.current !== saved.current || saving.current)) sendNameOnTheWayOut(typed.current);
     };
     window.addEventListener("pagehide", closing);
     return () => window.removeEventListener("pagehide", closing);
@@ -158,6 +158,8 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
             aria-label="Back to your profile"
             // Tapping this straight from the name is what saves it, so the profile waits to show the new one.
             onClick={async (e) => {
+              // Not every tap takes the box's focus, and nothing is said about a failed save until it's left.
+              nameBox.current?.blur();
               if (called.trim() !== aim.current && called.trim() !== refused.current) keepName();
               if (!saving.current) return;
               e.preventDefault();
