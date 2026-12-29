@@ -5,7 +5,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-28
-**Live version:** `main` after PR #57, deployed on Vercel.
+**Live version:** `main` after PR #63, deployed on Vercel.
 
 ## Now
 
@@ -92,7 +92,7 @@ Live (PR #57, Dec 27): Plan next week is lilac, like the plate that opens it, wi
 
 Live (PR #57, Dec 28, Ellie: "a few more goal options that aren't weight loss focused"): Eat more plants, Sleep better, Gut health and Try new foods, on Edit profile and Plan next week. Copy for Claude says what each asks of the meals (`GOAL_MEANS` in `checkin.ts`). When goals are picked and Lose fat isn't one, it also says not to plan a calorie deficit, since last week's targets otherwise carry over; an Other goal in her own words turns that line off. Every goal, Other too, has its own colour (Ellie: "make sure each is a diff color but still in color scheme"): plum, bloom, peach and fern join the fig palette in `globals.css`. Tests: `goals.test.ts`, `goal-colors.spec.ts`.
 
-Waiting for Ellie to look (PR #63): "Anything coming up?" on Plan next week (Ellie, Dec 28: "a calendar view of the next week", with a way to say "I'm getting coffee this day, or this is going to be a really busy day").
+Live (PR #63, Dec 28): "Anything coming up?" on Plan next week (Ellie, Dec 28: "a calendar view of the next week", with a way to say "I'm getting coffee this day, or this is going to be a really busy day").
 
 - Seven days to tap. A day takes Super busy, Coffee, Breakfast, Lunch or Dinner out with one tap and nothing more asked. Other opens a note for that day. Copy for Claude sends each by date with what it asks of the meals. Saved on the phone by date, so one week's marks never show up in the next. Code: `lib/plan/coming-up.ts`, `week-checkin/coming-up.tsx`.
 - The week shown is the coming Monday's (today, on a Monday), or the one after a plan that already covers it.
@@ -197,6 +197,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 ## How we work
 
 - No Vercel test versions (Ellie, Dec 26): `vercel.json` builds only `main`, because the daily build limit is shared by every project in the account. Show pictures before merging, and group small changes into one pull request. The branch pattern is `**` because a single `*` doesn't match names with a slash. A branch made before this change still builds until `main` is merged into it.
+- In a Linux container: link `/opt/homebrew/opt/postgresql@16/bin` to `/usr/lib/postgresql/16/bin`, start Postgres as the `postgres` user on port 54329 with a superuser called `sandbox`, and make an empty `.sandbox/pg` so the script skips its own setup. If the pinned Playwright has no browser there, use an uncommitted config that spreads `playwright.config.ts` and sets `launchOptions.executablePath`. The whole browser suite takes over 10 minutes, so run it in parts, one part at a time.
 - Run `npm run sandbox`, then `source tests/sandbox/env.sh`. It uses a local database. Treat the live database as read-only.
 - For each change: write a failing test, lock it, build, then have a separate agent check it. Don't edit a locked test to make it pass.
 - Before merging: `npx tsc --noEmit`, `npx eslint src tests`, `npm test`, `npm run build`, then the browser tests.
