@@ -61,6 +61,7 @@ test("picking a plate doesn't hide that the name wasn't saved", async ({ page })
 
 test("leaving with the browser's Back while still typing keeps the name", async ({ page }) => {
   await page.goto(`/profile?${DS}`);
+  await profileReady(page);
   await page.getByRole("link", { name: "Edit profile" }).click();
   await nameBox(page).click();
   await nameBox(page).fill("Ana Lopez");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Pencil } from "lucide-react";
@@ -13,6 +13,7 @@ import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, 
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
+import { NAME_BOX, typedEarly } from "@/lib/typed-early";
 import { InviteCard, type Invited } from "./invite-card";
 import { OFFLINE } from "./offline";
 
@@ -32,6 +33,9 @@ async function forgetAndDelete() {
   if (done.error) forgetOnLeave(false);
   return done;
 }
+
+/** Still one name, however many lines it takes. */
+const oneLine = (text: string) => text.replace(/[\r\n]+/g, " ");
 
 type SignedIn = { email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] };
 
@@ -77,8 +81,8 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     setToast("Name saved");
     return true;
   };
-  const keepName = () => {
-    const next = called.trim();
+  const keepName = (text = called) => {
+    const next = text.trim();
     if (next === aim.current) return setCalled(next);
     const sent = sendName(next);
     saving.current = sent;
@@ -86,6 +90,15 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
       if (saving.current === sent) saving.current = null;
     });
   };
+  /* The page can be seen and typed in before it wakes up. A name typed by then stays, and one already finished is saved. */
+  const nameBox = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const early = typedEarly(nameBox.current);
+    if (early === undefined || oneLine(early) === name) return;
+    setCalled(oneLine(early));
+    if (document.activeElement !== nameBox.current) keepName(oneLine(early));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page wakes
+  }, []);
   /* A swipe back or the browser's Back leaves without a tap elsewhere, so the name is saved on the way out. */
   const typed = useRef(name);
   useEffect(() => {
@@ -139,20 +152,22 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
               </span>
             </span>
             <textarea
+              ref={nameBox}
+              id={NAME_BOX}
               aria-label="Name"
               autoComplete="name"
               placeholder="Your name"
               maxLength={40}
               rows={1}
               value={called}
-              // Still one name, however many lines it takes: Return finishes it, and a pasted line break is a space.
-              onChange={(e) => setCalled(e.target.value.replace(/[\r\n]+/g, " "))}
+              // Return finishes it, and a pasted line break is a space.
+              onChange={(e) => setCalled(oneLine(e.target.value))}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                 e.preventDefault();
                 e.currentTarget.blur();
               }}
-              onBlur={keepName}
+              onBlur={() => keepName()}
               enterKeyHint="done"
               className="absolute inset-0 size-full resize-none overflow-hidden rounded-sm border-0 bg-transparent p-0 pr-3 [overflow-wrap:anywhere] placeholder:text-fig focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
             />

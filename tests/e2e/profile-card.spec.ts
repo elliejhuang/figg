@@ -49,6 +49,7 @@ test("one meal is a meal, and with none made there's no count", async ({ page })
 test("a name typed and left with Back is on the card, and still there later", async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto(`/profile?${DS}`);
+  await profileReady(page);
   // Nobody has said their name yet.
   await expect(card(page).getByRole("heading", { level: 1, name: "Your profile" })).toBeVisible();
   await card(page).getByRole("link", { name: "Edit profile" }).click();
