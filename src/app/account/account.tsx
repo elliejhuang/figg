@@ -4,17 +4,18 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Pencil } from "lucide-react";
+import { clsx } from "clsx";
 import { AboutMe } from "@/components/week-checkin/about-me";
 import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
-import { ProfilePhoto, ProfilePlate } from "@/components/profile-photo";
+import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor } from "@/components/profile-picture";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
 import { InviteCard, type Invited } from "./invite-card";
 import { OFFLINE } from "./offline";
 
-type Place = "photo" | "plate" | "name" | "leave";
+type Place = "fig" | "plate" | "page" | "name" | "leave";
 
 /** The next person on this phone mustn't be shown this one's saved pages. */
 async function leave(work: () => Promise<{ error?: string } | void>) {
@@ -33,7 +34,7 @@ async function forgetAndDelete() {
 
 type SignedIn = { email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] };
 
-/** Edit profile: her photo, name and About me, and the account itself when there is one. */
+/** Edit profile: her fig, name and About me, and the account itself when there is one. */
 export function Account({ name, signedIn }: { name: string; signedIn: SignedIn | null }) {
   const router = useRouter();
   const [called, setCalled] = useState(name);
@@ -107,40 +108,50 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
 
   return (
     <div className="mx-auto max-w-md">
-      <Link
-        href="/profile"
-        aria-label="Back to your profile"
-        // Tapping this straight from the name is what saves it, so the profile waits to show the new one.
-        onClick={async (e) => {
-          if (called.trim() !== aim.current && called.trim() !== refused.current) keepName();
-          if (!saving.current) return;
-          e.preventDefault();
-          if (await saving.current) router.push("/profile");
-        }}
-        className="icon-btn"
+      <ProfileTop
+        back={
+          <Link
+            href="/profile"
+            aria-label="Back to your profile"
+            // Tapping this straight from the name is what saves it, so the profile waits to show the new one.
+            onClick={async (e) => {
+              if (called.trim() !== aim.current && called.trim() !== refused.current) keepName();
+              if (!saving.current) return;
+              e.preventDefault();
+              if (await saving.current) router.push("/profile");
+            }}
+            className={clsx("icon-btn", onColor)}
+          >
+            <ChevronLeft size={20} strokeWidth={1.75} />
+          </Link>
+        }
       >
-        <ChevronLeft size={20} strokeWidth={1.75} />
-      </Link>
-      <header className="mt-4 flex items-center gap-4">
-        <ProfilePhoto className="size-[72px] rounded-full border border-fig/25" hint onError={(text) => problemAt("photo", text)} />
-        <div className="min-w-0 flex-1">
-          <h1 className="sr-only">Edit profile</h1>
-          <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
-            <label className="flex min-h-11 cursor-text items-center gap-2">
-              <input aria-label="Name" autoComplete="name" placeholder="Your name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} className="max-w-full min-w-[2ch] rounded-sm border-0 bg-transparent p-0 text-[28px] leading-9 font-medium tracking-[-0.02em] [field-sizing:content] placeholder:text-secondary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink" />
-              <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-secondary" />
-            </label>
-          </form>
-          {signedIn && <p className="text-[15px] leading-5 text-secondary [overflow-wrap:anywhere]">{signedIn.email}</p>}
-        </div>
-      </header>
-      {problem("photo")}
+        <h1 className="sr-only">Edit profile</h1>
+        <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
+          <label className="flex min-h-11 cursor-text items-center gap-2">
+            <input aria-label="Name" autoComplete="name" placeholder="Your name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} className={clsx("max-w-full min-w-[2ch] rounded-sm border-0 bg-transparent p-0 [field-sizing:content] placeholder:text-fig focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink", nameText)} />
+            <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-fig" />
+          </label>
+        </form>
+        {signedIn && <p className="text-[13px] leading-[18px] text-fig [overflow-wrap:anywhere]">{signedIn.email}</p>}
+      </ProfileTop>
       {problem("name")}
+
+      <section aria-labelledby="your-fig" className="mt-5">
+        <h2 id="your-fig" className={fieldTitle}>Your fig</h2>
+        <div className="mt-2"><ProfileFigPicker onError={(text) => problemAt("fig", text)} /></div>
+        {problem("fig")}
+      </section>
 
       <section aria-labelledby="your-plate" className="mt-6">
         <h2 id="your-plate" className={fieldTitle}>Your plate</h2>
         <div className="mt-1"><ProfilePlate onError={(text) => problemAt("plate", text)} /></div>
         {problem("plate")}
+      </section>
+
+      <section aria-labelledby="page-color" className="mt-3">
+        <PageColorPicker titleId="page-color" onError={(text) => problemAt("page", text)} />
+        {problem("page")}
       </section>
 
       <div className="mt-6">

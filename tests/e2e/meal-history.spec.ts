@@ -103,7 +103,15 @@ test("the profile shows every time a meal was made, each with its own photo", as
   await expect(tiles(page).nth(0).locator("img")).toHaveAttribute("src", "/vercel.svg");
   await expect(tiles(page).nth(2).locator("img")).toHaveAttribute("src", "/next.svg");
 
+  // Ellie, Dec 27: "clicking on the recipe should pull up the recipe first not ur rating".
   await tiles(page).nth(0).click();
+  const recipe = page.getByRole("dialog", { name: "Cottage cheese and pear" });
+  await expect(recipe.getByRole("tab", { name: "Ingredients" })).toHaveAttribute("aria-selected", "true");
+  await expect(recipe.getByRole("button", { name: "Delete recipe" })).toHaveCount(0);
+  const rate = recipe.getByRole("button", { name: "Rate: Cottage cheese and pear" });
+  await expect(rate).toHaveText(/Made Dec 16\s*Rate/);
+  await rate.click();
+  await expect(recipe).toHaveCount(0);
   await page.getByRole("radio", { name: "2 stars" }).click();
   await page.getByRole("button", { name: "Done" }).click();
   await expect(tiles(page).nth(0).getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
@@ -121,6 +129,8 @@ test("a photo added in the grid is sent with the meal it's of", async ({ page })
   });
   await page.goto(`/profile?${DS}`);
   await tiles(page).first().click();
+  await page.getByRole("button", { name: /^Rate:/ }).click();
+  await expect(page.getByRole("dialog", { name: "Cooked" })).toBeVisible();
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   await page.getByRole("dialog").locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
   await expect(page.getByRole("dialog").getByRole("button", { name: "Change photo" })).toBeVisible();
@@ -257,4 +267,56 @@ test("a new recipe's photo sits on a plate before it's saved, and stays on that 
   await expect.poll(() => sql("select plate is not null from recipes where title = 'Miso eggplant'")).toBe("t");
   await page.waitForURL(/\/recipes\/\d+$/);
   await expect.poll(() => page.locator("svg").evaluateAll((all, saved) => all.some((s) => s.innerHTML === saved), rim)).toBe(true);
+});
+
+test("last week and Recipe history: a tap opens the recipe, and the rating is in it", async ({ page }) => {
+  made("mon-snack", ", rating = 4");
+  await page.goto(`/plan/import?${DS}`);
+  const card = page.getByRole("article", { name: /Cottage cheese and pear/ });
+  await card.getByRole("button", { name: "Open Cottage cheese and pear" }).click();
+  const recipe = page.getByRole("dialog", { name: "Cottage cheese and pear" });
+  await expect(recipe.getByRole("button", { name: "Change rating: Cottage cheese and pear" })).toHaveText(/Made Dec 14/);
+  await page.keyboard.press("Escape");
+  await expect(recipe).toHaveCount(0);
+
+  await card.getByRole("button", { name: "Open Cottage cheese and pear" }).click();
+  await recipe.getByRole("button", { name: /^Change rating/ }).click();
+  await page.getByRole("radio", { name: "2 stars" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(card.getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
+
+  await page.reload();
+  const cards = await recipesMade(page);
+  await cards.first().getByRole("button", { name: "Open Cottage cheese and pear" }).click();
+  await expect(recipe.getByRole("tab", { name: "Ingredients" })).toBeVisible();
+});
+
+test("what was written each week is kept, and last week's words from the phone go in first", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
+    if (!localStorage.getItem("recipe-box:week-checkin@1")) localStorage.setItem("recipe-box:week-checkin@1", JSON.stringify({ text: { how: "Too much chicken" }, notes: "Away Friday" }));
+  });
+  sql("update plan_weeks set created_at = '2026-12-13 12:00'");
+  await page.goto(`/plan/import?${DS}`);
+  await expect.poll(() => sql("select written_on || how || notes from week_notes")).toBe("2026-12-13Too much chickenAway Friday");
+  // Still in the boxes, to write over.
+  await expect(page.getByRole("textbox", { name: "How last week went" })).toHaveValue("Too much chicken");
+  await page.getByRole("textbox", { name: "How last week went" }).fill("Loved the tacos");
+  await page.getByRole("textbox", { name: "Additional notes" }).fill("");
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
+  await expect.poll(() => sql("select string_agg(how, '|' order by written_on) from week_notes")).toBe("Too much chicken|Loved the tacos");
+  // Ellie, Dec 28: "separated by input field and should be near the input fields". Nothing was ever left over, so that box has none.
+  const past = page.getByRole("button", { name: /^Past notes/ });
+  await expect(past).toHaveCount(2);
+  for (const [label, words] of [["How last week went", "Too much chicken"], ["Additional notes", "Away Friday"]]) {
+    const button = page.getByRole("button", { name: `Past notes: ${label}` });
+    const [b, field] = [(await button.boundingBox())!, (await page.getByRole("textbox", { name: label }).boundingBox())!];
+    expect(b.y).toBeGreaterThan(field.y);
+    expect(b.y + b.height).toBeLessThanOrEqual(field.y + field.height);
+    await button.click();
+    const sheet = page.getByRole("dialog", { name: label });
+    await expect(sheet.getByRole("listitem")).toHaveText([new RegExp(`December 13, 2026\\s*${words}$`)]);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
+  }
 });

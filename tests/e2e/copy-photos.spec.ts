@@ -36,6 +36,7 @@ async function open(page: Page, write: "ok" | "reject" | "missing", writeText: "
     });
   }, { write, writeText });
   await page.goto("/plan/import");
+  await page.addStyleTag({ content: "#markbot-root { display: none }" }); // the development-only toolbar covers the end of the page
   await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
 }
 

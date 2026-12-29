@@ -4,14 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
+import { clsx } from "clsx";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
-import { ProfileCard } from "@/components/profile-photo";
+import { ProfileTop, nameText, onColor } from "@/components/profile-picture";
 import { RecipeImage } from "@/components/recipe-image";
+import { RecipeSheet } from "@/components/recipe-sheet";
 import { Stars } from "@/components/week-checkin/made-card";
 import { plateFor } from "@/lib/plates";
-import type { MadeTime } from "@/lib/plan/types";
+import { PERIOD_COLOR, type MadeTime } from "@/lib/plan/types";
 
 const PAGE = 60; // plates drawn at a time: each is a detailed drawing, and a year of meals is a lot of them
 
@@ -19,7 +21,7 @@ const words = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T1
 const month = (iso: string) => words(iso, { month: "long", year: "numeric" });
 const day = (iso: string) => words(iso, { month: "short", day: "numeric" });
 
-/** One time she made something: its plate, its name and the day. Tap it for the rating, the note and the recipe. */
+/** One time she made something: its plate, its name and the day. Tap it for the recipe, which has the rating in it. */
 function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
   const src = meal.photoUrl ?? meal.imageUrl;
   return (
@@ -46,6 +48,7 @@ function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
 export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: string; actions: CookedActions }) {
   const router = useRouter();
   const [open, setOpen] = useState<MadeTime | null>(null);
+  const [rating, setRating] = useState<MadeTime | null>(null);
   const [count, setCount] = useState(PAGE);
 
   const months: { name: string; meals: MadeTime[] }[] = [];
@@ -57,14 +60,21 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
 
   return (
     <div className="mx-auto max-w-md">
-      <Link href="/" aria-label="Back to meal plan" className="icon-btn">
-        <ChevronLeft size={20} strokeWidth={1.75} />
-      </Link>
-      <ProfileCard name={name} made={meals.length} />
+      <ProfileTop
+        back={
+          <Link href="/" aria-label="Back to meal plan" className={clsx("icon-btn", onColor)}>
+            <ChevronLeft size={20} strokeWidth={1.75} />
+          </Link>
+        }
+        edit={<Link href="/account" className={clsx("inline-flex min-h-11 items-center rounded-btn px-4 text-[15px] leading-5 font-medium text-ink focus-visible:outline-ink", onColor)}>Edit profile</Link>}
+      >
+        <h1 className={clsx(nameText, "[overflow-wrap:anywhere]")}>{name || "Your profile"}</h1>
+        {meals.length > 0 && <p className="mt-0.5 text-[15px] leading-5 text-fig tabular-nums">{meals.length} {meals.length === 1 ? "meal" : "meals"}</p>}
+      </ProfileTop>
 
       {!meals.length && <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary">Nothing here yet. Meals you make show up here.</p>}
       {months.map(({ name: of, meals: made }) => (
-        <section key={of} aria-label={of} className="mt-6">
+        <section key={of} aria-label={of} className="mt-6 first-of-type:mt-2.5">
           <h2 className="mb-2 text-[13px] leading-5 font-medium text-secondary">{of}</h2>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5">
             {made.map((m) => (
@@ -80,9 +90,22 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
       )}
 
       {open && (
-        <CookedSheet
+        <RecipeSheet
           key={open.mealId}
-          meal={open}
+          recipe={{ id: open.recipeId, title: open.title, imageUrl: open.imageUrl ?? null, plate: open.plate }}
+          color={open.period ? PERIOD_COLOR[open.period] : "var(--color-card)"}
+          made={{ date: open.date, rating: open.rating, onRate: () => setRating(open) }}
+          onClose={() => {
+            setOpen(null);
+            // Its photo or plate may have changed in there.
+            router.refresh();
+          }}
+        />
+      )}
+      {rating && (
+        <CookedSheet
+          key={rating.mealId}
+          meal={rating}
           actions={{
             ...actions,
             async uploadPhoto(...upload) {
@@ -92,7 +115,7 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
               return url;
             },
           }}
-          onClose={() => setOpen(null)}
+          onClose={() => setRating(null)}
         />
       )}
     </div>

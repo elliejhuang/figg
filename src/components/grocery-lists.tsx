@@ -17,7 +17,7 @@ import {
 import { restoreGroceryItem, type RestoredItem } from "@/lib/grocery-actions";
 import { humanListName } from "@/components/deck/format";
 import type { GroceryListWithItems } from "@/lib/queries";
-import { TOAST_MS } from "@/lib/toast";
+import { TOAST_MS, TRY_AGAIN_MS } from "@/lib/toast";
 import { formatMeasure } from "@/lib/units";
 
 type Item = GroceryListWithItems["items"][number];
@@ -162,6 +162,10 @@ function inOrder(items: Item[]) {
 /** Everything Claude lists has an aisle (importWeek); what she types never does. */
 const isOwn = (i: Item) => !i.detail;
 
+/** `gone`: whether it really left the database. */
+type TakenOff = { id: number; row: RestoredItem; gone: Promise<boolean> };
+const removedText = (removed: TakenOff[]) => (removed.length === 1 ? `Removed ${removed[0].row.name}` : `Removed ${removed.length} items`);
+
 function SingleList({
   list,
   planned,
@@ -179,14 +183,14 @@ function SingleList({
   const [gone, setGone] = useState<Set<number>>(new Set());
   const [ticks, setTicks] = useState<Record<number, boolean>>({});
   const [added, setAdded] = useState<string[]>([]);
-  const [toast, setToast] = useState<{ id: number; text: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; removed?: TakenOff[]; again?: boolean } | null>(null);
   const toastSeq = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast((c) => (c?.id === toast.id ? null : c)), TOAST_MS);
+    const t = setTimeout(() => setToast((c) => (c?.id === toast.id ? null : c)), toast.again ? TRY_AGAIN_MS : TOAST_MS);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -217,6 +221,7 @@ function SingleList({
   };
 
   const asRestored = (item: Item): RestoredItem => ({
+    id: item.id,
     name: item.name,
     quantity: item.quantity,
     unit: item.unit,
@@ -232,37 +237,58 @@ function SingleList({
       return n;
     });
 
-  const remove = (item: Item) => {
-    setGone((g) => new Set(g).add(item.id));
-    startTransition(() => void actions.remove(item.id));
-    setToast({
-      id: ++toastSeq.current,
-      text: `Removed ${item.name}`,
-      undo: () => {
-        setToast(null);
-        unhide([item.id]);
-        // Back in the database as a new row; the old one is gone for good.
-        startTransition(() => void actions.restore(list.id, asRestored(item)));
-      },
+  /** Everything removed while the message is up shares its one Undo. */
+  const takeOff = (taken: Item[], text: string) => {
+    setGone((g) => new Set([...g, ...taken.map((i) => i.id)]));
+    const now = taken.map((i): TakenOff => ({ id: i.id, row: asRestored(i), gone: actions.remove(i.id).then(() => true, () => false) }));
+    // What couldn't be removed shows again, and the rest keeps its Undo.
+    void Promise.all(now.map((n) => n.gone)).then((ok) => {
+      const stuck = new Set(now.filter((_, i) => !ok[i]).map((n) => n.id));
+      if (!stuck.size) return;
+      unhide([...stuck]);
+      const id = ++toastSeq.current;
+      setToast((t) => {
+        const removed = (t?.removed ?? []).filter((r) => !stuck.has(r.id));
+        return removed.length ? { id, text: `Didn’t save. ${removedText(removed)}`, removed } : { id, text: "Couldn’t save that. Try again." };
+      });
+    });
+    const id = ++toastSeq.current;
+    setToast((t) => {
+      const removed = [...(t?.removed ?? []), ...now];
+      return { id, text: t?.removed ? removedText(removed) : text, removed };
     });
   };
+  const undo = () => {
+    const back = toast?.removed;
+    if (!back) return;
+    setToast(null);
+    unhide(back.map((b) => b.id));
+    void (async () => {
+      const out: TakenOff[] = [];
+      for (const b of back) {
+        if (!(await b.gone)) continue;
+        // One that won't come back doesn't keep the others out, and can be tried again.
+        const ok = await actions.restore(list.id, b.row).then(() => true, () => false);
+        if (!ok) out.push(b);
+      }
+      if (!out.length) return;
+      setGone((g) => new Set([...g, ...out.map((b) => b.id)]));
+      const id = ++toastSeq.current;
+      setToast((t) => {
+        const removed = [...out, ...(t?.removed ?? [])];
+        // Something else was removed meanwhile: it keeps its Undo, which now covers these too.
+        if (t?.removed && !t.again) return { id, text: `Didn’t save. ${removedText(removed)}`, removed };
+        return { id, text: removed.length === 1 ? `Couldn’t put back ${removed[0].row.name}` : `Couldn’t put back ${removed.length}`, removed, again: true };
+      });
+    })();
+  };
+
+  const remove = (item: Item) => takeOff([item], `Removed ${item.name}`);
 
   // Feedback r1: Clear empties the list (replaces the More menu); Undo in the toast puts everything back.
   // Feedback r8: on this week's list that means Claude's items; hers stay.
   const clearAll = () => {
-    if (!clearable.length) return;
-    const gone1 = clearable;
-    setGone((g) => new Set([...g, ...gone1.map((i) => i.id)]));
-    startTransition(() => void Promise.all(gone1.map((i) => actions.remove(i.id))));
-    setToast({
-      id: ++toastSeq.current,
-      text: `Cleared ${gone1.length} item${gone1.length === 1 ? "" : "s"}`,
-      undo: () => {
-        setToast(null);
-        unhide(gone1.map((i) => i.id));
-        startTransition(() => void (async () => { for (const i of gone1) await actions.restore(list.id, asRestored(i)); })());
-      },
-    });
+    if (clearable.length) takeOff(clearable, `Cleared ${clearable.length} item${clearable.length === 1 ? "" : "s"}`);
   };
 
   const rowProps = { isChecked, onToggle: toggle, onRemove: remove, onRename: (i: Item, n: string) => startTransition(() => void actions.rename(i.id, n)) };
@@ -353,14 +379,14 @@ function SingleList({
             className="wheel-fade pointer-events-auto flex max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white shadow-[0_8px_32px_rgba(0,0,0,0.16)]"
           >
             <span className="truncate text-[15px] leading-5">{toast.text}</span>
-            {toast.undo && (
+            {toast.removed && (
               <button
                 type="button"
                 data-undo
-                onClick={toast.undo}
+                onClick={undo}
                 className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15"
               >
-                Undo
+                {toast.again ? "Try again" : "Undo"}
               </button>
             )}
           </div>

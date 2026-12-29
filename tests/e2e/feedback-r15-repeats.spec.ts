@@ -21,7 +21,7 @@ async function paste(page: Page, meals: unknown[]) {
   await page.goto(`/plan/import?${DS}`);
   const box = page.getByRole("textbox", { name: "Claude's reply" });
   await expect(async () => {
-    if (!(await box.isVisible())) await page.getByRole("button", { name: /paste/i }).first().click();
+    if (!(await box.isVisible())) await page.getByRole("button", { name: "Copy for Claude" }).click({ timeout: 2000 });
     await expect(box).toBeVisible({ timeout: 500 });
   }).toPass();
   await box.fill(reply);
@@ -199,4 +199,20 @@ test("R15-8 on the smallest phone the sizes fit, and a long list still scrolls a
   const [box, list] = [(await sizes.boundingBox())!, page.getByRole("region", { name: "Ingredients" })];
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight && e.getBoundingClientRect().height > 100)).toBe(true);
+});
+
+test("R15-9 Claude hears Figg's numbers, and the preview adds up with them, not with Claude's guesses", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const tacos = recipeOf("wed-dinner");
+  sql(`update recipes set calories = 777, protein_g = 55 where id = ${tacos}`);
+  sql("update plan_meals set status = 'done' where plan_key = 'wed-dinner'");
+  sql(`insert into cooks (recipe_id) values (${tacos})`);
+  await pinClock(page);
+  await page.goto(`/plan/import?${DS}`);
+  await page.getByRole("button", { name: "Copy for Claude" }).click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/- Black bean and sweet potato tacos: 777 \/ 55 \/ .* makes \d/);
+  const reply = JSON.stringify({ format: "recipe-box/week@1", week_of: "2026-12-21", meals: [meal("mon-dinner", "dinner", "Black Bean & Sweet-Potato Taco")], groceries: [] });
+  await page.getByRole("textbox", { name: "Claude's reply" }).fill(reply);
+  await expect(page.getByText(/777 kcal · 55 g protein/)).toBeVisible();
+  await expect(page.getByText(/999 kcal/)).toHaveCount(0);
 });

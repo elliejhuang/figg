@@ -48,14 +48,14 @@ export function MealBody({ meal, rate = true }: {
 }
 
 /**
- * One made meal as a compact card in the front page's colours. Tap it to change its rating or photo. Swipe it left, like an
- * iOS list row, to leave it out.
+ * One made meal as a compact card in the front page's colours. Tap it for the recipe, which has the rating in it. Swipe it
+ * left, like an iOS list row, to leave it out.
  */
 export function MadeCard({ meal, onOpen, onRemove }: { meal: MadeMeal; onOpen(): void; onRemove(): void }) {
   return (
     <SwipeCard
       label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`}
-      openLabel={`Edit ${meal.title}`}
+      openLabel={`Open ${meal.title}`}
       color={PERIOD_COLOR[meal.period]}
       end={{ label: "Remove", danger: true, onPress: onRemove }}
       className="py-3 pr-5 pl-4"

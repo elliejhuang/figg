@@ -14,7 +14,7 @@
  *  Your week (/plan/import): button "Profile" (aria-expanded) at the top. h2 order: Last week, How last week went,
  *   What do you have left over that you want to use next week?, Other factors, Media, Additional notes.
  *   Other factors: switches "Include season", "Include cycle phase"; selects "Season", "Cycle phase".
- *   Profile, open: button "Change photo", goals, activity, weight, textboxes "Food preferences" and "Foods to avoid".
+ *   Profile, open: goals, activity, weight, textboxes "Food preferences" and "Foods to avoid".
  *  Recipe sheet: [data-recipe-photo] is the round photo; tags are lowercase; nothing in it edits except Edit.
  *  Voice: Steps page is a list; the current step has aria-current="step".
  */
@@ -246,7 +246,7 @@ test("R5-9 'The undo should only appear after you do something', and goes away w
 const LEFT = "Leftover ingredients"; // round 6: "Ingredients for next week or like leftover ingredients"
 const OLD_LEFT = "What do you have left over that you want to use next week?";
 // Round 6: How / Leftover / Notes are the boxes' filler text now, and "Media" says "Additional media".
-const HEADS = ["Last week", "Other factors", "Additional media"];
+const HEADS = ["Last week", "Anything coming up?", "Other factors", "Additional media"];
 const KEY = "recipe-box:week-checkin@1";
 
 async function week(page: Page, saved?: unknown) {
@@ -298,7 +298,6 @@ test("R5-11 'It doesn't have to say goals, weight, and activity before you tap i
   await openRows(page);
   await expect(page.getByRole("group", { name: "Goals" })).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Activity" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
   await page.getByRole("spinbutton", { name: "Weight" }).fill("138");
   await page.getByRole("textbox", { name: "Food I like" }).fill("Loves lemony salads");
   await page.getByRole("textbox", { name: "Food I avoid" }).fill("Cilantro");
@@ -309,30 +308,6 @@ test("R5-11 'It doesn't have to say goals, weight, and activity before you tap i
   await expect(page.getByRole("textbox", { name: "Food I like" })).toHaveValue("Loves lemony salads");
   const text = await copied(page);
   for (const v of ["138", "Loves lemony salads", "Cilantro"]) expect(text).toContain(v);
-});
-
-test("R5-12 the profile photo is picked on the phone, shown in the header, and kept", async ({ page }) => {
-  await week(page);
-  await profile(page).click();
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Change photo" }).click();
-  // A big photo: it must be shrunk before it's stored.
-  const big = await page.evaluate(() => {
-    const c = document.createElement("canvas");
-    c.width = c.height = 3000;
-    const x = c.getContext("2d")!;
-    for (let i = 0; i < 400; i++) { x.fillStyle = `hsl(${i * 37} 80% 50%)`; x.fillRect((i * 151) % 3000, (i * 211) % 3000, 260, 260); }
-    return c.toDataURL("image/png").split(",")[1];
-  });
-  await (await chooser).setFiles({ name: "me.png", mimeType: "image/png", buffer: Buffer.from(big, "base64") });
-  await page.getByRole("button", { name: "Save photo" }).click();
-  const img = page.locator("[data-profile-photo] img");
-  await expect(img).toBeVisible();
-  await page.waitForTimeout(1200);
-  await page.reload();
-  await expect(img).toBeVisible();
-  expect(await img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
-  expect(await page.evaluate(() => Object.values(localStorage).reduce((n, v) => n + v.length, 0)), "stored small").toBeLessThan(200_000);
 });
 
 test("R5-13 'Other factors': season and cycle are dropdowns you can turn on and off", async ({ page }) => {

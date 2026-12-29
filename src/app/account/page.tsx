@@ -6,7 +6,7 @@ import { Account } from "./account";
 
 export const dynamic = "force-dynamic";
 
-/** Edit profile. Without accounts there's nobody signed in, so it's only the photo, the name and About me. */
+/** Edit profile. Without accounts there's nobody signed in, so it's only the fig, its plate, the page's colour, the name and About me. */
 export default async function AccountPage() {
   await me();
   const person = await signedIn();

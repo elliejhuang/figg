@@ -3,8 +3,10 @@
  * Pure and framework-free, so it can be unit-tested.
  */
 import { dishKey } from "@/lib/dish-key";
+import { COPY_TITLE } from "./claude-trip";
+import { comingUpLines, reviveDays, weekAhead, type Days } from "./coming-up";
 import { CLAUDE_PROMPT } from "./prompt";
-import { PERIOD_LABEL, type PlanPeriod } from "./types";
+import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
 
 /** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
 type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; };
@@ -18,7 +20,7 @@ export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: 
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[] };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** The Monday of the newest plan. */ weekOf?: string };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -97,13 +99,37 @@ export type CheckinState = {
   seasonOn: boolean;
   cycle: string;
   cycleOn: boolean;
+  /** What she knows about the days ahead. */
+  days: Days;
+  /** Asks Claude to look at her calendar itself, through its own connector. Figg never sees it. */
+  calendar: boolean;
   /** Meals she swiped out of the copy, by id, so they stay out. */
   leftOut: number[];
   /** Dishes she deleted from "Recipes I've made", by dish key. They stay on the wheel. */
   deleted: string[];
 };
 
-export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain"] as const;
+/** The boxes about the week itself, as they're named on the page. The history keeps these. */
+export const WEEK_WORDS = [["how", "How last week went"], ["leftovers", "Leftover ingredients"], ["notes", "Additional notes"]] as const;
+export type WeekWords = Record<(typeof WEEK_WORDS)[number][0], string>;
+/** What she wrote one week, and the day (YYYY-MM-DD) she copied it for Claude. */
+export type WeekNote = WeekWords & { day: string };
+export const weekWords = (s: CheckinState): WeekWords => ({ how: (s.text.how ?? "").trim(), leftovers: (s.text.leftovers ?? "").trim(), notes: s.notes.trim() });
+
+/** What was in one box on earlier days, newest first. Words left in it for several weeks show once, under the last of them. */
+export function pastWords(all: WeekNote[], key: keyof WeekWords, today: string): { day: string; words: string }[] {
+  const filled = all.filter((n) => n.day !== today && n[key]).map((n) => ({ day: n.day, words: n[key] }));
+  return filled.filter((n, i) => n.words !== filled[i - 1]?.words);
+}
+
+export const GOALS = ["Lose fat", "Build muscle", "More energy", "Maintain", "Eat more plants", "Sleep better", "Gut health", "Try new foods"] as const;
+/** What a goal asks of the week's meals, sent to Claude with it, for the ones whose name doesn't say. */
+const GOAL_MEANS: Partial<Record<string, string>> = {
+  "Eat more plants": "more vegetables, beans, whole grains, nuts and seeds; meat is still fine",
+  "Sleep better": "lighter dinners, and no caffeine after lunch",
+  "Gut health": "plenty of fiber from different plants, and fermented foods like yogurt or kimchi",
+  "Try new foods": "one or two dishes or ingredients I haven't had lately",
+};
 export const ACTIVITY = ["Light", "Moderate", "Active", "Intense"] as const;
 /** What each level means, shown beside it and sent to Claude with it. */
 export const ACTIVITY_MEANS: Record<(typeof ACTIVITY)[number], string> = {
@@ -118,15 +144,14 @@ export const AUTO = "auto";
 
 export const EMPTY_STATE: CheckinState = {
   text: {}, notes: "", prefs: "", avoid: "", goals: [], otherGoal: "", activity: "", weight: "",
-  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, leftOut: [], deleted: [],
+  season: AUTO, seasonOn: true, cycle: CYCLE[0].toLowerCase(), cycleOn: false, days: {}, calendar: false, leftOut: [], deleted: [],
 };
 
 export const STORAGE_KEY = "recipe-box:week-checkin@1";
-export const PHOTO_KEY = "recipe-box:profile-photo@1";
-/** The uncropped photo and where its circle sits, so it can be adjusted again later. */
-export const PHOTO_SOURCE_KEY = "recipe-box:profile-photo-source@1";
-/** The plate her photo sits on, if she picked one. */
+/** The plate her fig sits on, if she picked one. */
 export const PLATE_KEY = "recipe-box:profile-plate@1";
+/** The fig she coloured in, and the colour behind her profile. */
+export const FIG_KEY = "recipe-box:profile-fig@1";
 
 // Section ids the page used to store; anything else was a section she added herself.
 const BUILT_IN = ["last", "how", "leftovers", "this", "media"];
@@ -165,6 +190,8 @@ export function reviveState(raw: string | null): CheckinState {
       seasonOn: typeof o.seasonOn === "boolean" ? o.seasonOn : true,
       cycle: phase ?? EMPTY_STATE.cycle,
       cycleOn: typeof o.cycleOn === "boolean" ? o.cycleOn : phase !== undefined,
+      days: reviveDays(o.days),
+      calendar: o.calendar === true,
       leftOut: Array.isArray(o.leftOut) ? o.leftOut.filter((x): x is number => Number.isInteger(x)) : [],
       deleted: Array.isArray(o.deleted) ? o.deleted.filter((x): x is string => typeof x === "string") : [],
     };
@@ -181,6 +208,9 @@ export function seasonOf(d: Date): string {
 
 export const cycleLabel = (value: string) => CYCLE.find((c) => c.toLowerCase() === value) ?? CYCLE[0];
 
+/** The date where she is, YYYY-MM-DD. */
+export const localDay = (d: Date) => d.toLocaleDateString("en-CA");
+
 const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { weekday: "long" });
 
 const oneLine = (v: string | undefined) => (v ?? "").trim().replace(/\n+/g, " / ");
@@ -193,9 +223,31 @@ const missedLine = (m: MissedMeal) =>
   `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : "skipped"}`;
 
 
+/** A long list would bury the rest of the message. */
+const MAX_SAVED = 80;
+/**
+ * The recipes Claude can reuse, with Figg's own numbers so it doesn't guess them (Ellie, Dec 28). Not the ones she
+ * dislikes, deleted, or left out every time she made them.
+ */
+export function reusable(s: Pick<CheckinState, "deleted" | "leftOut">, saved: SavedNumbers[], history: HistoryMeal[], ratings: Rated[]): SavedNumbers[] {
+  const bad = new Set(disliked(ratings, s.leftOut).map((r) => dishKey(r.title)));
+  const lastMade = new Map<string, string>();
+  for (const h of history) if (h.date > (lastMade.get(dishKey(h.title)) ?? "")) lastMade.set(dishKey(h.title), h.date);
+  return saved
+    .filter(({ title, known }) => {
+      const key = dishKey(title);
+      const meals = mealsOf(history, key);
+      const leftOut = meals.every((id) => s.leftOut.includes(id));
+      return known && !bad.has(key) && !(leftOut && (meals.length > 0 || s.deleted.includes(key)));
+    })
+    .sort((a, b) => (lastMade.get(dishKey(b.title)) ?? "").localeCompare(lastMade.get(dishKey(a.title)) ?? "") || a.title.localeCompare(b.title))
+    .slice(0, MAX_SAVED);
+}
+const savedLine = (r: SavedNumbers) => `- ${oneLine(r.title)}: ${[r.calories, r.proteinG, r.carbsG, r.fatG, r.fiberG].map((n) => (n === null ? "?" : Math.round(n))).join(" / ")}, makes ${r.servings}`;
+
 /** Everything Claude gets: each filled field on its own line, the ratings, then the reply-format instructions. */
 export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: Date, photos: number, rest: Omit<LastWeek, "made"> = { missed: [], targets: "" }): string {
-  const out: string[] = ["My week check-in from Figg", ""];
+  const out: string[] = [COPY_TITLE, ""];
   const block = (...lines: (string | false)[]) => {
     const filled = lines.filter((l): l is string => Boolean(l));
     if (filled.length) out.push(...filled, "");
@@ -207,6 +259,7 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   block(field("Last week's daily targets", rest.targets));
   block(field("How last week went", s.text.how));
   block(field("Leftovers to use", s.text.leftovers));
+  block(...comingUpLines(s.days, weekAhead(localDay(today), rest.weekOf), s.calendar));
   // A meal of this week's that she swiped out of the copy stays out of the history too.
   const told = new Set((meals ?? []).map((m) => dishKey(m.title)));
   const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(dishKey(r.title)));
@@ -215,9 +268,13 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
     field("Recipes I don't like", line(rated.filter((r) => r.rating <= 2))),
     field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek).slice(0, 40))),
   );
+  const mine = reusable(s, rest.saved ?? [], rest.history ?? [], rest.ratings ?? []);
+  if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g):", ...mine.map(savedLine));
   const meaning = ACTIVITY_MEANS[s.activity as (typeof ACTIVITY)[number]];
   const about = [
-    field("Goals", [...s.goals, s.otherGoal.trim()].filter(Boolean).join(", ")),
+    field("Goals", [...s.goals.map((g) => (GOAL_MEANS[g] ? `${g} (${GOAL_MEANS[g]})` : g)), s.otherGoal.trim()].filter(Boolean).join(", ")),
+    // Last week's targets carry over, so without this an old calorie cut would outlive the goal it was for.
+    s.goals.length > 0 && !s.goals.includes("Lose fat") && !s.otherGoal.trim() && "I'm not trying to lose weight: don't plan a calorie deficit, even if last week's targets had one",
     field("Activity level", s.activity && `${s.activity}${meaning ? ` (${meaning.toLowerCase()})` : ""}`),
     s.weight.trim() !== "" && `Weight: ${s.weight.trim()} lb`,
     field("Food preferences", s.prefs),

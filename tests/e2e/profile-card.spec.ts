@@ -25,13 +25,13 @@ test("the profile opens on a card with the name, the meals made and Edit profile
   await page.getByRole("link", { name: "Your profile" }).click();
   await expect(card(page).getByRole("heading", { level: 1, name: "Ana Lopez" })).toBeVisible();
   await expect(card(page).getByText("2 meals", { exact: true })).toBeVisible();
-  // Looking and editing are apart: nothing on this page changes the photo.
-  await expect(page.getByRole("button", { name: "Change photo" })).toHaveCount(0);
+  // Looking and editing are apart: nothing on this page changes the fig.
+  await expect(page.getByRole("radiogroup")).toHaveCount(0);
   await card(page).getByRole("link", { name: "Edit profile" }).click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { level: 1, name: "Edit profile" })).toBeAttached();
   await expect(nameBox(page)).toHaveValue("Ana Lopez");
-  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Skin" })).toBeVisible();
   for (const field of ["Weight", "Food I like", "Food I avoid"]) await expect(page.getByLabel(field)).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Activity" })).toBeVisible();
 });
@@ -76,16 +76,13 @@ test("a name that can't be saved says so and stays, and Back still works after t
   await expect(page).toHaveURL(/\/profile/);
 });
 
-test("the photo and About me are edited there, and the card shows the photo", async ({ page }) => {
+test("the fig and About me are edited there, and the card shows the fig", async ({ page }) => {
   await page.goto(`/account?${DS}`);
   await page.getByLabel("Food I avoid").fill("cilantro");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Change photo" }).click();
-  await (await chooser).setFiles({ name: "me.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#dde8d0"/></svg>') });
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("[data-profile-photo] img")).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { name: "Blue" }).click();
   await page.getByRole("link", { name: "Back to your profile" }).click();
-  await expect(card(page).locator("img")).toBeVisible();
+  await expect(page).toHaveURL(/\/profile/);
+  await expect(card(page).locator('[data-fig="face"] [fill="#3f5a86"]').first()).toBeVisible();
   await page.goto(`/plan/import?${DS}`);
   await page.getByRole("button", { name: "About me", exact: true }).click();
   await expect(page.getByLabel("Food I avoid")).toHaveValue("cilantro");
@@ -95,7 +92,7 @@ test("without accounts there's no email, invite, sign out or delete", async ({ p
   const html = await (await page.request.get("/account")).text();
   expect(html).not.toContain("private@example.com");
   await page.goto(`/account?${DS}`);
-  await expect(page.getByRole("button", { name: "Change photo" })).toBeVisible();
+  await expect(page.getByRole("radiogroup", { name: "Skin" })).toBeVisible();
   await expect(page.getByLabel("Their email")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Sign out|Delete account|^Invite/ })).toHaveCount(0);
 });

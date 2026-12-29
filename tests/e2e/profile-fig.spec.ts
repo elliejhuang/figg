@@ -1,0 +1,126 @@
+/**
+ * Ellie, Dec 28: "I like this idea that u customize a figg as ur pfp instead of a real photo", then "Get rid of the
+ * option to add a photo ... we'll just all have Figg things", and a page colour that can be changed "on top of changing
+ * the background color of the Figg specifically". The layout is the one she picked in Paper (J1).
+ */
+import { expect, test, type Page } from "@playwright/test";
+import { DS, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
+import { FIG_COLOR } from "../../src/lib/app-icon";
+import { FIG_PARTS } from "../../src/lib/profile-fig";
+
+test.use({ viewport: { width: 390, height: 844 } });
+test.beforeEach(async ({ page }) => {
+  reseed();
+  await pinClock(page);
+});
+
+const pick = (page: Page, part: string, name: string) => page.getByRole("radiogroup", { name: part }).getByRole("radio", { name });
+const wears = (page: Page, where: string, color: string) => expect(page.locator(`${where} [data-fig="face"] [fill="${color}"]`).first()).toBeAttached();
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
+const pageIs = (page: Page, color: string) => expect(page.locator("[data-page-color]")).toHaveCSS("background-color", rgb(color));
+const { background } = FIG_PARTS;
+
+test("she starts as Figg, and each colour picked shows at once, everywhere, and stays", async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto(`/account?${DS}`);
+  for (const c of [FIG_COLOR.skin, FIG_COLOR.flesh, FIG_COLOR.ground]) await wears(page, "[data-profile-photo]", c);
+  await pick(page, "Skin", "Green").click();
+  await pick(page, "Inside", "Pink").click();
+  await pick(page, "Background", "Sky").click();
+  const mine = [FIG_PARTS.skin.green, FIG_PARTS.inside.pink, background.sky];
+  for (const c of mine) await wears(page, "[data-profile-photo]", c);
+  await page.reload();
+  await expect(pick(page, "Skin", "Green")).toBeChecked();
+  await page.getByRole("link", { name: "Back to your profile" }).click();
+  for (const c of mine) await wears(page, "[data-profile-card]", c);
+  await page.goto(`/?${DS}`);
+  for (const c of mine) await wears(page, 'a[aria-label="Your profile"]', c);
+  expect(errors).toEqual([]);
+});
+
+test("the page is the fig's background until another colour is picked, and Match my fig goes back", async ({ page }) => {
+  await page.goto(`/account?${DS}`);
+  await pageIs(page, background.rose);
+  const match = page.getByRole("button", { name: "Match my fig" });
+  await expect(match).toHaveCount(0);
+  await pick(page, "Background", "Honey").click();
+  await pageIs(page, background.honey);
+  await expect(pick(page, "Page color", "Honey")).toBeChecked();
+
+  await pick(page, "Page color", "Lilac").click();
+  await pageIs(page, background.lilac);
+  await wears(page, "[data-profile-photo]", background.honey); // the fig keeps its own
+  await pick(page, "Background", "Sage").click();
+  await pageIs(page, background.lilac);
+  await page.reload();
+  await pageIs(page, background.lilac);
+  await page.getByRole("link", { name: "Back to your profile" }).click();
+  await expect(page).toHaveURL(/\/profile/);
+  await pageIs(page, background.lilac);
+
+  await page.getByRole("link", { name: "Edit profile" }).click();
+  await match.click();
+  await pageIs(page, background.sage);
+  await expect(match).toHaveCount(0);
+  await expect(pick(page, "Page color", "Sage")).toBeFocused(); // the button has gone, so focus isn't lost with it
+  await pick(page, "Background", "Peach").click();
+  await pageIs(page, background.peach);
+});
+
+test("there's no photo to add anywhere, and one saved before is neither shown nor thrown away", async ({ page }) => {
+  const old = "data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=";
+  await page.addInitScript((src) => {
+    localStorage.setItem("recipe-box:profile-photo@1", src);
+    localStorage.setItem("recipe-box:profile-fig@1", JSON.stringify({ skin: "blue", inside: "orange", background: "sky", on: false }));
+  }, old);
+  for (const path of ["/account", "/profile", "/plan/import", "/"]) {
+    await page.goto(`${path}?${DS}`);
+    await wears(page, path === "/" || path === "/plan/import" ? "main" : "[data-profile-photo]", FIG_PARTS.skin.blue);
+    await expect(page.getByRole("button", { name: /Change photo|Use my photo/ })).toHaveCount(0);
+    await expect(page.locator(`img[src="${old}"]`)).toHaveCount(0);
+    // The picture is only to look at.
+    await expect(page.locator(":is(a, button, [role=button]):has([data-profile-photo])")).toHaveCount(0);
+    expect(await page.evaluate(() => localStorage.getItem("recipe-box:profile-photo@1"))).toBe(old);
+  }
+});
+
+test("the picture sits half on the colour and half on the white, in the same place on both pages", async ({ page }) => {
+  sql("update people set name = 'Ana' where id = 1");
+  sql("update plan_meals set status = 'done' where plan_key = 'mon-snack'");
+  const spots = [];
+  for (const path of ["/profile", "/account"]) {
+    await page.goto(`${path}?${DS}`);
+    const photo = (await page.locator("[data-profile-photo]").boundingBox())!;
+    const white = (await page.locator("[data-profile-sheet]").boundingBox())!;
+    expect(Math.abs(photo.y + photo.height / 2 - white.y)).toBeLessThanOrEqual(1);
+    expect(Math.round(photo.width)).toBe(164);
+    // The colour runs to the top and both sides of the screen.
+    const color = (await page.locator("[data-page-color]").boundingBox())!;
+    expect([color.x, color.y, color.width]).toEqual([0, 0, 390]);
+    spots.push([photo.x, photo.y].map(Math.round));
+  }
+  expect(spots[0]).toEqual(spots[1]);
+  await page.goto(`/profile?${DS}`);
+  const edit = (await page.getByRole("link", { name: "Edit profile" }).boundingBox())!;
+  const back = (await page.getByRole("link", { name: "Back to meal plan" }).boundingBox())!;
+  const name = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const white = (await page.locator("[data-profile-sheet]").boundingBox())!;
+  expect(edit.height).toBeGreaterThanOrEqual(44);
+  expect(Math.round(edit.y)).toBe(Math.round(back.y));
+  expect(Math.round(edit.x + edit.width)).toBe(370);
+  const count = (await page.getByText("1 meal", { exact: true }).boundingBox())!;
+  for (const b of [name, count]) expect(b.y + b.height).toBeLessThan(white.y); // who she is stays on the colour
+  const month = (await page.getByRole("heading", { level: 2 }).first().boundingBox())!;
+  const photo = (await page.locator("[data-profile-photo]").boundingBox())!;
+  expect(month.y).toBeGreaterThan(photo.y + photo.height); // the month belongs to the meals
+});
+
+test("nothing on either page is wider than a small phone", async ({ page }) => {
+  sql("update people set name = 'Alexandria Montgomery' where id = 1");
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const path of ["/profile", "/account"]) {
+    await page.goto(`${path}?${DS}`);
+    await expect(page.locator("[data-profile-photo]")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+});

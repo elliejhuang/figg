@@ -1,13 +1,14 @@
 "use server";
 
-import { and, asc, eq, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { planMeals } from "@/db/schema";
+import { planMeals, weekNotes } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
-import { mealOf } from "@/lib/auth/me";
-import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel } from "./server";
+import { me, mealOf } from "@/lib/auth/me";
+import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel, savedDishes } from "./server";
 import { listRecipes } from "@/lib/queries";
-import type { LastWeek } from "./checkin";
+import { WEEK_WORDS, type LastWeek, type WeekNote, type WeekWords } from "./checkin";
+import type { SavedNumbers } from "./types";
 
 const periodOf = (p: string) => ((PLAN_PERIODS as readonly string[]).includes(p) ? (p as PlanPeriod) : "dinner");
 
@@ -21,11 +22,18 @@ async function recipeBook() {
   return { look: (id: number) => looks.get(id) ?? { photoUrl: null }, wheel };
 }
 
+/** Figg's own numbers for every saved dish, from the same recipe an imported plan would use. */
+async function savedNumbers(): Promise<SavedNumbers[]> {
+  return [...(await savedDishes(await me())).values()].flatMap(({ title, servings, macros, shown, made }) =>
+    macros ? [{ title, servings: servings ?? 1, ...macros, known: !!shown || !!made }] : [],
+  );
+}
+
 /** Last week's check-in input: what she made on the newest imported week (rating, note, photo), what she skipped or swapped, and every recipe she has. */
 export async function lastWeekAction(): Promise<LastWeek> {
   const week = await getCurrentWeek();
-  const { look, wheel } = await recipeBook();
-  if (!week) return { made: [], missed: [], targets: "", history: [], wheel };
+  const [{ look, wheel }, saved] = await Promise.all([recipeBook(), savedNumbers()]);
+  if (!week) return { made: [], missed: [], targets: "", history: [], wheel, saved };
   const all = await db
     .select()
     .from(planMeals)
@@ -57,5 +65,37 @@ export async function lastWeekAction(): Promise<LastWeek> {
     recipeId: r.recipeId,
     inRotation: onWheel(r.recipeId),
   }));
-  return { made, missed, targets, history, wheel };
+  return { made, missed, targets, history, wheel, saved, weekOf: week.weekOf };
+}
+
+/** What she wrote in earlier weeks, newest first. */
+export async function pastWeekNotes(): Promise<WeekNote[]> {
+  const owner = await me();
+  return db
+    .select({ day: weekNotes.writtenOn, how: weekNotes.how, leftovers: weekNotes.leftovers, notes: weekNotes.notes })
+    .from(weekNotes)
+    .where(eq(weekNotes.ownerId, owner))
+    .orderBy(desc(weekNotes.writtenOn));
+}
+
+/**
+ * Keeps what she wrote. Copying twice in a day keeps the later words, and words that haven't changed since last time aren't
+ * kept again. `day` is hers (YYYY-MM-DD), or null for words from before there was a history: those go under the day the
+ * latest week was added, which is when she last sent them.
+ */
+export async function keepWeekNotes(words: WeekWords, day: string | null): Promise<void> {
+  const owner = await me();
+  const kept = Object.fromEntries(WEEK_WORDS.map(([key]) => [key, String(words[key] ?? "").trim().slice(0, 5000)])) as WeekWords;
+  const same = (a: WeekWords) => WEEK_WORDS.every(([key]) => a[key] === kept[key]);
+  if (same({ how: "", leftovers: "", notes: "" })) return;
+  if (day !== null && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return;
+  const [last] = await pastWeekNotes();
+  if (last && (day === null || same(last))) return;
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  const sent = (await getCurrentWeek())?.createdAt.toISOString().slice(0, 10) ?? yesterday;
+  const writtenOn = day ?? (sent < yesterday ? sent : yesterday);
+  await db
+    .insert(weekNotes)
+    .values({ ownerId: owner, writtenOn, ...kept })
+    .onConflictDoUpdate({ target: [weekNotes.ownerId, weekNotes.writtenOn], set: kept });
 }

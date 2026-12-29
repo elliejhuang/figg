@@ -1,25 +1,30 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
-import { Activity, Bike, ChevronDown, Dumbbell, Flame, Footprints, Mountain, Pencil, Scale, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Bean, Bike, ChevronDown, Dumbbell, Flame, Footprints, Leaf, Moon, Mountain, Pencil, Scale, Soup, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
 import { History } from "./history";
-import { ProfilePhoto } from "../profile-photo";
+import { ProfilePicture } from "../profile-picture";
 import { HealthRow, SyncedRow, UseHealth, useHealth } from "./health-row";
 import { fieldTitle } from "./styles";
 
-const BLUSH = "bg-blush", SAGE = "bg-sage", LILAC = "bg-lilac";
+const SAGE = "bg-sage";
 
 type Look = { Icon: LucideIcon; color: string };
+/** Every goal has its own colour (Ellie, Dec 28: "make sure each is a diff color but still in color scheme"). */
 const GOAL_LOOK: Record<(typeof GOALS)[number], Look> = {
-  "Lose fat": { Icon: Flame, color: BLUSH },
-  "Build muscle": { Icon: Dumbbell, color: SAGE },
-  "More energy": { Icon: Zap, color: LILAC },
-  Maintain: { Icon: Scale, color: BLUSH },
+  "Lose fat": { Icon: Flame, color: "bg-blush" },
+  "Build muscle": { Icon: Dumbbell, color: "bg-plum" },
+  "More energy": { Icon: Zap, color: "bg-honey" },
+  Maintain: { Icon: Scale, color: "bg-bloom" },
+  "Eat more plants": { Icon: Leaf, color: "bg-sage" },
+  "Sleep better": { Icon: Moon, color: "bg-lilac" },
+  "Gut health": { Icon: Bean, color: "bg-peach" },
+  "Try new foods": { Icon: Soup, color: "bg-rose" },
 };
-const OTHER: Look = { Icon: Pencil, color: LILAC };
+const OTHER: Look = { Icon: Pencil, color: "bg-fern" };
 const ACTIVITY_LOOK: Record<(typeof ACTIVITY)[number], Look> = {
   Light: { Icon: Footprints, color: SAGE },
   Moderate: { Icon: Bike, color: SAGE },
@@ -145,19 +150,18 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
 }
 
 /**
- * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Tap the photo to change it. Goals, activity, weight and
+ * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Her fig is beside it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
 export function AboutMe({ state, patch, bare = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
-  /** Only the fields, straight on the page for Account, under her photo and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
+  /** Only the fields, straight on the page for Account, under her fig and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
   bare?: boolean;
   /** "Recipe history", which only Plan next week shows. */
-  made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: WheelRecipe): void };
+  made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
-  const [error, setError] = useState("");
   const [moreGoals, setMoreGoals] = useState(false);
   const health = useHealth(patch);
   // Just taken over from Health, so it opens ready to change.
@@ -200,7 +204,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
       <Fold id="more-goals" open={moreGoals}>
         <div className="flex flex-wrap gap-2 pt-2">
           {GOALS.filter((g) => !state.goals.includes(g)).map((g) => <Chip key={g} look={GOAL_LOOK[g]} on={false} aria-pressed={false} onClick={() => toggleGoal(g)}>{g}</Chip>)}
-          <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [LILAC, "font-medium"] : "bg-card text-secondary")}>
+          <label className={clsx(chip, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? [OTHER.color, "font-medium"] : "bg-card text-secondary")}>
             <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0" />
             <input
               aria-label="Other goal"
@@ -235,7 +239,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
             />
           );
         })}
-        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? LILAC : "bg-card")}>
+        <label data-other-goal className={clsx(tile, "cursor-text focus-within:outline-2 focus-within:outline-ink", other ? OTHER.color : "bg-card")}>
           <Pencil aria-hidden size={20} strokeWidth={1.75} className="shrink-0" />
           <input
             aria-label="Other goal"
@@ -336,8 +340,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
   return (
     <div data-about className="mt-4 rounded-[24px] bg-white px-5">
       <div className="flex min-h-20 items-center gap-4">
-        {/* Only while the box is open: a small hint that the photo can be tapped. */}
-        <ProfilePhoto className="size-12" hint={open} onError={setError} />
+        <ProfilePicture className="size-12" />
         <button
           type="button"
           aria-expanded={open}
@@ -349,8 +352,6 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
           <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
         </button>
       </div>
-      <p role="status" className={clsx("text-[13px] leading-5 text-warn", error && "pb-3")}>{error}</p>
-
       <Fold id="about-panel" open={open}>
         {fields}
       </Fold>

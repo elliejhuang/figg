@@ -3,13 +3,13 @@ import { FIG_COLOR, FIG_FLESH, FIG_SKIN, SEEDS } from "@/lib/app-icon";
 import { GLAZE } from "@/components/plate";
 
 /** The app icon's fig without its eyes, for a 100 by 100 drawing. */
-export function FigBody() {
+export function FigBody({ colors = FIG_COLOR }: { colors?: Pick<typeof FIG_COLOR, "skin" | "flesh" | "seed"> }) {
   return (
     <>
-      <path d={FIG_SKIN} fill={FIG_COLOR.skin} />
-      <path d={FIG_FLESH} fill={FIG_COLOR.flesh} />
+      <path d={FIG_SKIN} fill={colors.skin} />
+      <path d={FIG_FLESH} fill={colors.flesh} />
       {SEEDS.map(({ x, y, turn }) => (
-        <ellipse key={`${x} ${y}`} cx={x} cy={y} rx="1.4" ry="2.1" fill={FIG_COLOR.seed} transform={`rotate(${turn} ${x} ${y})`} />
+        <ellipse key={`${x} ${y}`} cx={x} cy={y} rx="1.4" ry="2.1" fill={colors.seed} transform={`rotate(${turn} ${x} ${y})`} />
       ))}
     </>
   );
@@ -36,6 +36,22 @@ export const FigSlice = memo(function FigSlice({ className }: { className?: stri
     </svg>
   );
 });
+
+/** The app icon's fig, eyes and all, in any colours. Fills its box. `peeking`: bigger, up from the bottom edge, and looking to the right. */
+export function FigFace({ colors, peeking = false }: { colors: typeof FIG_COLOR; peeking?: boolean }) {
+  const pupils = peeking ? [42.5, 64.5] : [35.5, 57.5];
+  return (
+    <svg aria-hidden data-fig="face" viewBox="0 0 100 100" className="size-full">
+      <rect width="100" height="100" fill={colors.ground} />
+      <g transform={peeking ? "translate(-5.1 7.4) scale(1.103)" : "translate(7 6) scale(0.86)"}>
+        <FigBody colors={colors} />
+        <circle cx="39" cy="64" r="9" fill="#fff" />
+        <circle cx="61" cy="64" r="9" fill="#fff" />
+        {pupils.map((x) => <circle key={x} cx={x} cy="64" r="5" fill={colors.pupil} />)}
+      </g>
+    </svg>
+  );
+}
 
 /** What a recipe without a photo shows: the app icon's fig, faded into the plate so it doesn't pass for a photo (Ellie, Dec 26). */
 export const FigPhoto = memo(function FigPhoto() {
