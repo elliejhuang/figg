@@ -141,6 +141,7 @@ test("the picture sits half on the colour and half on the white, in the same pla
   expect(edit.y).toBeGreaterThanOrEqual(white.y);
   expect(edit.y + edit.height).toBeLessThanOrEqual(white.y + white.height);
   expect(Math.round(edit.x)).toBe(Math.round(name.x));
+  await expect(page.getByRole("link", { name: "Edit profile" })).toHaveCSS("background-color", rgb("#e8e8ed")); // "make the grey slightly more visible"
   expect(Math.round(edit.x + edit.width)).toBe(370);
   const count = await place(page.getByText("1 meal", { exact: true }));
   for (const b of [name, count]) expect(b.y + b.height).toBeLessThan(white.y); // who she is stays on the colour

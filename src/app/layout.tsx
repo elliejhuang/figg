@@ -52,7 +52,7 @@ export default async function RootLayout({
           // First in the page, so what's kept on this phone is this person's before anything reads it.
           <script dangerouslySetInnerHTML={{ __html: `try{if((${swapDevice})(${JSON.stringify(String(person))},localStorage)&&self.caches)caches.delete("pages-1")}catch{}` }} />
         )}
-        <BottomNav />
+        <BottomNav friends={person !== null} />
 
         <main className="mx-auto max-w-5xl px-5 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-(--page-bottom) sm:pt-8">
           <Offline />
