@@ -14,6 +14,12 @@ import { hashToken, SESSION_COOKIE } from "./token";
 /** The person who had the app before there were accounts. */
 export const FIRST_PERSON = 1;
 
+/**
+ * Voice mode, which is the whole cooking screen, is only the first person's for now. Ellie, Dec 29: "the user flow isnt
+ * good yet so idk if i want to put it out there yet". To open it to everyone, return true.
+ */
+export const hasVoice = (personId: number) => personId === FIRST_PERSON;
+
 export const accountsOn = () => process.env.ACCOUNTS === "on";
 
 /** The signed-in person, or null. Read once per page, however many queries ask. */

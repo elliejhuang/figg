@@ -3,6 +3,7 @@ import { MealDeck } from "@/components/deck";
 import { TopBar } from "@/components/deck/top-bar";
 import { TodayView } from "@/components/today-view";
 import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel } from "@/lib/plan/actions";
+import { hasVoice, me } from "@/lib/auth/me";
 import { getCookedMeal, getDeckData, getRotationRecipeIds, isOnWheel } from "@/lib/plan/server";
 import { listRecipes } from "@/lib/queries";
 
@@ -62,6 +63,7 @@ export default async function HomePage({
       cookedActions={COOKED_ACTIONS}
       initialCooked={initialCooked}
       importHref="/plan/import"
+      voice={hasVoice(await me())}
     />
   );
 }
