@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { CookLive } from "@/components/voice/cook-live";
+import { hasVoice, me } from "@/lib/auth/me";
 import { closeHref } from "@/lib/cook/close-href";
 import { getCookData } from "@/lib/cook/server";
 
@@ -9,5 +10,5 @@ export default async function CookPage({ params, searchParams }: { params: Promi
   const [{ mealId }, { from }] = await Promise.all([params, searchParams]);
   const data = await getCookData(Number(mealId));
   if (!data) notFound();
-  return <CookLive data={data} closeHref={closeHref(from)} />;
+  return <CookLive data={data} closeHref={closeHref(from)} talk={hasVoice(await me())} />;
 }
