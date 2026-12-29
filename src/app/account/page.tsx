@@ -2,6 +2,8 @@ import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { people } from "@/db/schema";
 import { FIRST_PERSON, me, myName, signedIn } from "@/lib/auth/me";
+import { KeepFace } from "@/components/profile-picture";
+import { getMyFace } from "@/lib/friends/server";
 import { Account } from "./account";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +15,10 @@ export default async function AccountPage() {
   const invited = person?.canInvite
     ? await db.select({ id: people.id, email: people.email, name: people.name, joinedAt: people.joinedAt }).from(people).where(eq(people.invitedById, person.id)).orderBy(desc(people.id))
     : [];
+  const face = await getMyFace();
   return (
+    <>
+    {face && <KeepFace saved={face} />}
     <Account
       name={await myName()}
       signedIn={
@@ -25,5 +30,6 @@ export default async function AccountPage() {
         }
       }
     />
+    </>
   );
 }

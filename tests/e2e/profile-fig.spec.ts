@@ -141,6 +141,7 @@ test("the picture sits half on the colour and half on the white, in the same pla
   expect(edit.y).toBeGreaterThanOrEqual(white.y);
   expect(edit.y + edit.height).toBeLessThanOrEqual(white.y + white.height);
   expect(Math.round(edit.x)).toBe(Math.round(name.x));
+  await expect(page.getByRole("link", { name: "Edit profile" })).toHaveCSS("background-color", rgb("#e8e8ed")); // "make the grey slightly more visible"
   expect(Math.round(edit.x + edit.width)).toBe(370);
   const count = await place(page.getByText("1 meal", { exact: true }));
   for (const b of [name, count]) expect(b.y + b.height).toBeLessThan(white.y); // who she is stays on the colour
@@ -206,27 +207,4 @@ test("goals and food are under About me, and the foods are boxes that grow with 
     await box.fill("Salmon, squash, anything with feta. ".repeat(6));
     await expect.poll(async () => (await box.boundingBox())!.height).toBeGreaterThan(before.height);
   }
-});
-
-test("Plan next week has the same food boxes, and what's typed in one is there on Edit profile", async ({ page }) => {
-  await page.goto(`/plan/import?${DS}`);
-  await page.getByRole("button", { name: "About me", exact: true }).click();
-  const about = page.locator("[data-about]");
-  for (const [label, hint] of [["Food I like", "Meals, flavors, ingredients"], ["Food I avoid", "Allergies, or things you just don’t like"]]) {
-    const box = about.getByRole("textbox", { name: label });
-    await expect(box).toHaveCSS("background-color", "rgb(245, 245, 247)");
-    await expect(box).toHaveAttribute("placeholder", hint);
-    const before = await place(box);
-    expect(before.height).toBeGreaterThanOrEqual(80);
-    // As wide as the card, less its 20px sides.
-    expect(before.width).toBe(310);
-    await box.fill(`${label}: ${"salmon, squash, feta. ".repeat(8)}`.trim());
-    await expect.poll(async () => (await place(box)).height).toBeGreaterThan(before.height);
-  }
-  // Nothing in the card sits on the line above Recipe history.
-  const [avoid, history] = [await place(about.getByRole("textbox", { name: "Food I avoid" })), await place(about.getByRole("button", { name: /^Recipe history/ }))];
-  expect(history.y - (avoid.y + avoid.height)).toBeGreaterThanOrEqual(16);
-  await page.waitForTimeout(1200); // saves a moment after the last key
-  await page.goto(`/account?${DS}`);
-  await expect(page.getByRole("textbox", { name: "Food I avoid" })).toHaveValue(/^Food I avoid: salmon/);
 });

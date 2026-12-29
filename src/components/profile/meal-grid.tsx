@@ -8,7 +8,7 @@ import { clsx } from "clsx";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
-import { ProfileTop, nameText, onColor } from "@/components/profile-picture";
+import { ProfileTop, nameText, onColor, onWhite } from "@/components/profile-picture";
 import { RecipeImage } from "@/components/recipe-image";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { Stars } from "@/components/week-checkin/made-card";
@@ -21,8 +21,11 @@ const words = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T1
 const month = (iso: string) => words(iso, { month: "long", year: "numeric" });
 const day = (iso: string) => words(iso, { month: "short", day: "numeric" });
 
-/** One time she made something: its plate, its name and the day. Tap it for the recipe, which has the rating in it. */
-function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
+/** What a plate in the grid needs, whether it's hers or a friend's. */
+type Made = Pick<MadeTime, "mealId" | "recipeId" | "title" | "date" | "rating" | "plate" | "crop"> & Partial<Pick<MadeTime, "imageUrl" | "photoUrl">>;
+
+/** One time something was made: its plate, its name and the day. Tap it for the recipe. */
+function Tile({ meal, onOpen }: { meal: Made; onOpen(): void }) {
   const src = meal.photoUrl ?? meal.imageUrl;
   return (
     <li className="min-w-0">
@@ -41,44 +44,24 @@ function Tile({ meal, onOpen }: { meal: MadeTime; onOpen(): void }) {
   );
 }
 
-/**
- * Ellie, Dec 27: "a history of all the meals you've made. Like even if you've like remade a meal, like showing that again
- * and then just showing that in like a grid on your profile".
- */
-export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: string; actions: CookedActions }) {
-  const router = useRouter();
-  const [open, setOpen] = useState<MadeTime | null>(null);
-  const [rating, setRating] = useState<MadeTime | null>(null);
+/** Meals made, newest first, month by month. */
+export function MadeGrid<M extends Made>({ meals, onOpen, empty }: { meals: M[]; onOpen(meal: M): void; empty: string }) {
   const [count, setCount] = useState(PAGE);
-
-  const months: { name: string; meals: MadeTime[] }[] = [];
+  const months: { name: string; meals: M[] }[] = [];
   for (const m of meals.slice(0, count)) {
     const of = month(m.date);
     if (months.at(-1)?.name === of) months.at(-1)!.meals.push(m);
     else months.push({ name: of, meals: [m] });
   }
-
   return (
-    <div className="mx-auto max-w-md">
-      <ProfileTop
-        back={
-          <Link href="/" aria-label="Back to meal plan" className={clsx("icon-btn", onColor)}>
-            <ChevronLeft size={20} strokeWidth={1.75} />
-          </Link>
-        }
-        action={<Link href="/account" className="flex min-h-11 items-center justify-center rounded-btn bg-card px-4 text-[15px] leading-5 font-medium text-ink hover:bg-pill focus-visible:outline-ink">Edit profile</Link>}
-      >
-        <h1 className={clsx(nameText, "[overflow-wrap:anywhere]")}>{name || "Your profile"}</h1>
-        {meals.length > 0 && <p className="mt-0.5 text-[15px] leading-5 text-fig tabular-nums">{meals.length} {meals.length === 1 ? "meal" : "meals"}</p>}
-      </ProfileTop>
-
-      {!meals.length && <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary">Nothing here yet. Meals you make show up here.</p>}
+    <>
+      {!meals.length && <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary [overflow-wrap:anywhere]">{empty}</p>}
       {months.map(({ name: of, meals: made }) => (
         <section key={of} aria-label={of} className="mt-6 first-of-type:mt-2.5">
           <h2 className="mb-2 text-[13px] leading-5 font-medium text-secondary">{of}</h2>
           <ul className="grid grid-cols-3 gap-x-3 gap-y-5">
             {made.map((m) => (
-              <Tile key={m.mealId} meal={m} onOpen={() => setOpen(m)} />
+              <Tile key={m.mealId} meal={m} onOpen={() => onOpen(m)} />
             ))}
           </ul>
         </section>
@@ -88,6 +71,36 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
           Show more
         </button>
       )}
+    </>
+  );
+}
+
+export const mealCount = (n: number) => `${n} ${n === 1 ? "meal" : "meals"}`;
+
+/**
+ * Ellie, Dec 27: "a history of all the meals you've made. Like even if you've like remade a meal, like showing that again
+ * and then just showing that in like a grid on your profile".
+ */
+export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: string; actions: CookedActions }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<MadeTime | null>(null);
+  const [rating, setRating] = useState<MadeTime | null>(null);
+
+  return (
+    <div className="mx-auto max-w-md">
+      <ProfileTop
+        back={
+          <Link href="/" aria-label="Back to meal plan" className={clsx("icon-btn", onColor)}>
+            <ChevronLeft size={20} strokeWidth={1.75} />
+          </Link>
+        }
+        action={<Link href="/account" className={clsx("flex", onWhite)}>Edit profile</Link>}
+      >
+        <h1 className={clsx(nameText, "[overflow-wrap:anywhere]")}>{name || "Your profile"}</h1>
+        {meals.length > 0 && <p className="mt-0.5 text-[15px] leading-5 text-fig tabular-nums">{mealCount(meals.length)}</p>}
+      </ProfileTop>
+
+      <MadeGrid meals={meals} onOpen={(m) => setOpen(m)} empty="Nothing here yet. Meals you make show up here." />
 
       {open && (
         <RecipeSheet
