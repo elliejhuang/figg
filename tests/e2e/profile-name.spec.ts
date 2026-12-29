@@ -1,6 +1,6 @@
 /** Dec 28: what the separate check of the profile card found. A name is never lost, and Plan next week doesn't jump. */
 import { expect, test, type Page } from "@playwright/test";
-import { DS, openFig, pinClock, reseed, sandboxQuery as sql } from "./helpers";
+import { DS, openFig, pinClock, profileReady, reseed, sandboxQuery as sql } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 test.skip(process.env.ACCOUNTS === "on", "for a server with accounts off");
@@ -23,6 +23,7 @@ const saves = (page: Page, how: number | "fail") =>
 
 test("Back waits for a slow save, so the card shows the new name on arrival", async ({ page }) => {
   await page.goto(`/account?${DS}`);
+  await profileReady(page);
   await saves(page, 1500);
   await nameBox(page).fill("Ana Lopez");
   await page.getByRole("link", { name: "Back to your profile" }).click();
@@ -33,6 +34,7 @@ test("Back waits for a slow save, so the card shows the new name on arrival", as
 
 test("changed and changed back while the first save is on its way: the name on screen is the one that's kept", async ({ page }) => {
   await page.goto(`/account?${DS}`);
+  await profileReady(page);
   await saves(page, 1200);
   await nameBox(page).fill("Bea");
   await nameBox(page).blur();
@@ -45,6 +47,7 @@ test("changed and changed back while the first save is on its way: the name on s
 
 test("picking a plate doesn't hide that the name wasn't saved", async ({ page }) => {
   await page.goto(`/account?${DS}`);
+  await profileReady(page);
   await saves(page, "fail");
   await nameBox(page).fill("Ana Lopez");
   await nameBox(page).blur();
@@ -68,6 +71,7 @@ test("leaving with the browser's Back while still typing keeps the name", async 
 
 test("a Back tap that leaves the name box focused still saves it", async ({ page }) => {
   await page.goto(`/account?${DS}`);
+  await profileReady(page);
   await nameBox(page).click();
   await nameBox(page).fill("Ana Lopez");
   await page.getByRole("link", { name: "Back to your profile" }).evaluate((a: HTMLElement) => a.click());

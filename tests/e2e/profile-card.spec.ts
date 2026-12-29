@@ -4,7 +4,7 @@
  * edit stuff." This is how the app runs today, with accounts off; accounts.spec.ts covers them on.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { DS, openFig, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
+import { DS, openFig, pinClock, profileReady, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 test.skip(process.env.ACCOUNTS === "on", "for a server with accounts off");
@@ -68,6 +68,7 @@ test("a name typed and left with Back is on the card, and still there later", as
 test("a name that can't be saved says so and stays, and Back still works after that", async ({ page }) => {
   named("Ana");
   await page.goto(`/account?${DS}`);
+  await profileReady(page);
   await page.route("**/account*", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
   await nameBox(page).fill("Ana Lopez");
   await page.getByRole("link", { name: "Back to your profile" }).click();

@@ -66,3 +66,11 @@ export async function openFig(page: Page) {
     await expect(fig).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
   }).toPass();
 }
+
+/**
+ * Waits until Edit profile or Profile is listening. The page is drawn before that, and a name typed too soon lands in front of
+ * the old one. Its colour is the sign: only the phone knows it, so it's put on once the page has woken up.
+ */
+export async function profileReady(page: Page) {
+  await expect(page.locator("[data-profile-card]")).toHaveAttribute("style", /background-color/);
+}
