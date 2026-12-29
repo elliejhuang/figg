@@ -37,6 +37,9 @@ async function forgetAndDelete() {
 /** Still one name, however many lines it takes. */
 const oneLine = (text: string) => text.replace(/[\r\n]+/g, " ");
 
+/** How long after the last letter the name is saved. */
+const PAUSE_MS = 600;
+
 type SignedIn = { email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] };
 
 /** Edit profile: her fig, name and About me, and the account itself when there is one. */
@@ -57,6 +60,9 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
   /** One that couldn't be saved, so Back tries only once. */
   const refused = useRef<string | null>(null);
   const saving = useRef<Promise<boolean> | null>(null);
+  /** Saved while still being typed, so "Name saved" waits until it's finished. */
+  const untold = useRef(false);
+  const nameBox = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!toast) return;
@@ -64,34 +70,41 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     return () => clearTimeout(t);
   }, [toast]);
 
-  const sendName = async (next: string) => {
+  const sendName = async (next: string, paused: boolean) => {
     aim.current = next;
     const { error: text } = await saveName(next).catch(() => OFFLINE);
+    // Nothing is said in the middle of typing. Finishing it says so, or tries again.
+    const typing = paused && document.activeElement === nameBox.current;
     if (text) {
       // Typing it again, or leaving, tries once more.
       if (aim.current === next) aim.current = saved.current;
       refused.current = next;
-      problemAt("name", text);
+      if (!typing) problemAt("name", text);
       return false;
     }
     saved.current = next;
     if (aim.current !== next) return true; // changed again since
     refused.current = null;
     problemAt("name", null);
-    setToast("Name saved");
+    untold.current = typing;
+    if (!typing) setToast("Name saved");
     return true;
   };
-  const keepName = (text = called) => {
+  const keepName = (text = called, paused = false) => {
     const next = text.trim();
-    if (next === aim.current) return setCalled(next);
-    const sent = sendName(next);
+    if (paused && (!next || next === aim.current || next === refused.current)) return;
+    if (next === aim.current) {
+      if (untold.current) setToast("Name saved");
+      untold.current = false;
+      return setCalled(next);
+    }
+    const sent = sendName(next, paused);
     saving.current = sent;
     void sent.finally(() => {
       if (saving.current === sent) saving.current = null;
     });
   };
   /* The page can be seen and typed in before it wakes up. A name typed by then stays, and one already finished is saved. */
-  const nameBox = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const early = takeTypedEarly(nameBox.current);
     if (early === undefined || oneLine(early) === name) return;
@@ -99,6 +112,12 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     if (document.activeElement !== nameBox.current) keepName(oneLine(early));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the page wakes
   }, []);
+  /* Saved at each pause, while the page is still here to do it. The two ways out below are for what's typed after the last one. */
+  useEffect(() => {
+    const t = setTimeout(() => keepName(called, true), PAUSE_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the name changes
+  }, [called]);
   /* A swipe back or the browser's Back leaves without a tap elsewhere, so the name is saved on the way out. */
   const typed = useRef(name);
   useEffect(() => {
@@ -110,10 +129,11 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     },
     [],
   );
-  // After a reload, Back closes the whole page instead, and so does closing the app.
+  // After a reload, Back closes the whole page instead, and so does closing the app. Anything not known to be saved is sent:
+  // one still waiting behind an earlier save never leaves a page that's gone.
   useEffect(() => {
     const closing = () => {
-      if (typed.current !== aim.current && sendNameOnTheWayOut(typed.current)) aim.current = typed.current;
+      if (typed.current && typed.current !== saved.current) sendNameOnTheWayOut(typed.current);
     };
     window.addEventListener("pagehide", closing);
     return () => window.removeEventListener("pagehide", closing);

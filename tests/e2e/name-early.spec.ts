@@ -42,7 +42,6 @@ test("a name typed before the page wakes up stays, and more can be typed after i
   await wake();
   await expect(nameBox(page)).toHaveValue("Ana Lo");
   await expect(nameBox(page)).toBeFocused();
-  expect(kept(), "still being typed").toBe("Ana");
   await page.keyboard.type("pez");
   await expect(nameBox(page)).toHaveValue("Ana Lopez");
   await page.getByRole("link", { name: "Back to your profile" }).click();
@@ -107,36 +106,103 @@ test("one typed early isn't saved again on a later visit", async ({ page }) => {
   expect(kept()).toBe("Bea");
 });
 
-test("Back after a reload, while still typing, keeps the name", async ({ page }) => {
+test("typing is saved at each pause, and says so only once it's finished", async ({ page }) => {
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  await nameBox(page).fill("Ana Lopez ");
+  await expect.poll(kept).toBe("Ana Lopez");
+  await expect(nameBox(page), "the space she's about to type after").toHaveValue("Ana Lopez ");
+  await expect(nameBox(page)).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(page.getByText("Name saved")).toHaveCount(0);
+  await nameBox(page).blur();
+  await expect(page.getByText("Name saved")).toBeVisible();
+});
+
+test("a pause with the box empty saves nothing and complains about nothing", async ({ page }) => {
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  await nameBox(page).fill("");
+  await page.waitForTimeout(1200);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  expect(kept()).toBe("Ana");
+});
+
+test("Back after a reload, with the name still being typed, keeps it", async ({ page }) => {
   await page.goto(`/profile?${DS}`);
   await page.goto(`/account?${DS}`);
   await profileReady(page);
   await nameBox(page).click();
   await nameBox(page).fill("Ana Lopez");
+  await expect.poll(kept).toBe("Ana Lopez");
   await page.goBack();
-  await expect(page).toHaveURL(/\/profile/);
-  await expect.poll(kept).toBe("Ana Lopez");
+  await expect(page.locator("[data-profile-card] h1")).toHaveText("Ana Lopez");
+  expect(kept()).toBe("Ana Lopez");
 });
 
-test("leaving before the page wakes up keeps the name", async ({ page }) => {
-  await asleep(page);
-  await nameBox(page).fill("Ana Lopez");
-  // No waiting for the profile to load: its scripts are held back too.
-  await page.getByRole("link", { name: "Back to your profile" }).click({ noWaitAfter: true });
-  await expect.poll(kept).toBe("Ana Lopez");
-});
+/* What a page sends as it closes. A busy browser can drop it on the way, so these check that it's sent, and the route on its own. */
+const listen = (page: Page) =>
+  page.addInitScript(() => {
+    const send = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, body) => {
+      sessionStorage.setItem("sent", JSON.stringify([...JSON.parse(sessionStorage.getItem("sent") ?? "[]"), [String(url), body]]));
+      return send(url, body);
+    };
+  });
+const sent = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("sent") ?? "[]"));
 
-test("closing Edit profile untouched sends nothing, and other sites can't set the name", async ({ page, request, baseURL }) => {
-  const sent: string[] = [];
-  page.on("request", (r) => void (r.url().includes("/api/name") && sent.push(r.url())));
+test("closing right after the last letter sends the name", async ({ page }) => {
+  await listen(page);
   await page.goto(`/account?${DS}`);
   await profileReady(page);
-  await page.goto(`/profile?${DS}`);
-  await page.waitForTimeout(400);
-  expect(sent).toEqual([]);
-  for (const site of ["cross-site", "same-site", "none"]) {
-    const r = await request.post(`${baseURL}/api/name`, { data: "Mallory", headers: { "sec-fetch-site": site, "content-type": "text/plain" } });
-    expect(r.status()).toBe(403);
-  }
+  await nameBox(page).fill("Ana Lopez");
+  await page.goto(`/groceries?${DS}`);
+  expect(await sent(page)).toEqual([["/api/name", "Ana Lopez"]]);
+});
+
+test("closing with a second name waiting behind the first sends the second", async ({ page }) => {
+  await listen(page);
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  await page.route("**/account*", (r) => (r.request().method() === "POST" ? undefined : r.continue()));
+  await nameBox(page).fill("Bea");
+  await nameBox(page).blur();
+  await nameBox(page).fill("Cleo");
+  await nameBox(page).blur();
+  await page.goto(`/groceries?${DS}`);
+  expect(await sent(page)).toEqual([["/api/name", "Cleo"]]);
+});
+
+test("leaving before the page wakes up sends the name", async ({ page }) => {
+  await listen(page);
+  await asleep(page);
+  await nameBox(page).fill("Ana Lopez");
+  // Not waiting for the profile to load: its scripts are held back too.
+  await page.getByRole("link", { name: "Back to your profile" }).click({ noWaitAfter: true });
+  await page.waitForURL(/\/profile/, { waitUntil: "commit" });
+  expect(await sent(page)).toEqual([["/api/name", "Ana Lopez"]]);
+});
+
+test("closing it untouched, or once it's saved, sends nothing", async ({ page }) => {
+  await listen(page);
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  expect(await sent(page)).toEqual([]);
+  await nameBox(page).fill("Ana Lopez");
+  await nameBox(page).blur();
+  await expect(page.getByText("Name saved")).toBeVisible();
+  await page.goto(`/groceries?${DS}`);
+  expect(await sent(page)).toEqual([]);
+});
+
+test("what's sent is saved, and only from this site", async ({ request, baseURL }) => {
+  const post = (data: string, site: string) => request.post(`${baseURL}/api/name`, { data, headers: { "sec-fetch-site": site, "content-type": "text/plain" } });
+  for (const site of ["cross-site", "same-site", "none"]) expect((await post("Mallory", site)).status()).toBe(403);
   expect(kept()).toBe("Ana");
+  expect((await post("  ", "same-origin")).status()).toBe(400);
+  expect(kept()).toBe("Ana");
+  expect((await post(" Ana  Lopez ", "same-origin")).status()).toBe(204);
+  expect(kept()).toBe("Ana Lopez");
 });

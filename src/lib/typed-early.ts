@@ -18,5 +18,5 @@ export function takeTypedEarly(box: HTMLTextAreaElement | null) {
   return noted.typedEarly;
 }
 
-/** For a page that's closing, which is too late for anything that needs an answer. */
+/** For a page that's closing, which is too late for anything that needs an answer. A busy browser can still drop it, so it's only a backup. */
 export const sendNameOnTheWayOut = (name: string) => navigator.sendBeacon("/api/name", name);

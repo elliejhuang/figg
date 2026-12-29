@@ -17,7 +17,7 @@ Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is fil
 - Live (PR #66): the fig's colors, plate and page color are one gray card on Edit profile, "Your fig", closed on every visit and apart from About me (Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least"). Tests open it with `openFig` in `helpers.ts`.
 - Live (PR #66; Ellie, Dec 28, picked "version 1 for all of them" from mockups in Paper): Edit profile is a wide gray button on the white, beside the fig and in line with the name (`onWhite`: `#e8e8ed`, because Ellie wanted it "slightly more visible"; Follow is in the same spot on a friend's profile). On Edit profile a long name wraps instead of being cut off (a textarea that saves as one line), the inside colors have seeds (`FigInside`), goals and food sit under an "About me" heading with the Claude line under it, and the two foods are gray text boxes. In review (branch `plan-food-boxes`; Ellie: "do the text boxes on plan next week too"): the same boxes in Plan next week's About me.
 - Both pages share one top, `ProfileTop` in `profile-picture.tsx`, so the picture doesn't move between them. The color fades in once the phone's copy can be read, so it never starts as another color.
-- Edit profile is drawn before it wakes up, so a name can be typed before anything listens. `typed-early.ts` notes it as it's typed (React resets the box as it wakes, sometimes twice) and `account.tsx` keeps it. A page that's closing sends the name to `/api/name` with a beacon, the only thing that outlives it. Test: `name-early.spec.ts`.
+- Edit profile is drawn before it wakes up, so a name can be typed before anything listens. `typed-early.ts` notes it as it's typed (React resets the box as it wakes, sometimes twice) and `account.tsx` keeps it. The name is saved at each pause in typing; a page that's closing sends anything newer to `/api/name` with a beacon, but a busy browser can drop that (about 1 in 11 on a loaded Mac), so don't rely on it. Test: `name-early.spec.ts`.
 - A long name wraps and pushes the fig and the meals down (Ellie: "fine for long names for now").
 - Tests: `profile-fig.spec.ts`, `profile-card.spec.ts`. The locked tests about the photo were changed or taken out with it.
 
@@ -136,7 +136,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 ### Known small issues
 
 - An ingredient choice's name can only be changed in the full editor.
-- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
+- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, `r6c` V4 (its question can slip past the stand-in to the real server, which answers "Claude isn't set up yet"), the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
 
