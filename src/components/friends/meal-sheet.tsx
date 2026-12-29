@@ -79,7 +79,8 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
     // What was typed stays until it's saved.
     if (done.error || !done.comments) return onError(done.error ?? FAILED);
     const { comments: all } = done;
-    setText("");
+    // What was typed while it was on its way stays.
+    setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
     onComments(() => all);
     box.current?.focus({ preventScroll: true }); // Post goes with the text
   };
@@ -94,7 +95,8 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
     const { error } = await deleteComment(id).catch(() => ({ error: FAILED }));
     if (error) return onError(error);
     onComments((now) => now.filter((c) => c.id !== id));
-    onRemoved();
+    const at = document.activeElement;
+    if (!at || at === document.body || at.closest(`[data-comment="${id}"]`)) onRemoved(); // never away from something she's doing
   };
   return (
     <>

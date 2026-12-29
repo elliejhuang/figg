@@ -202,32 +202,45 @@ const put = (key: string, value: string | null) => (value === null ? window.loca
 /**
  * Keeps what others see the same as what's picked on this phone, and this phone the same as a newer pick on another one. Only
  * what was changed here since they last agreed is sent, so opening Figg on an old phone can't undo a new fig, and a change
- * that couldn't be saved is sent the next time. Only for someone signed in.
+ * that couldn't be saved is sent the next time. The first time they meet, the account's fig and plate win, but one that only
+ * this phone has is kept and sent. Only for someone signed in.
  */
 export function KeepFace({ saved }: { saved: SavedFace }) {
   const known = useKnown();
   const fig = useSyncExternalStore(watch, readFigText, () => null);
   const plate = usePlate();
   const waiting = useRef<(() => void) | null>(null);
+  /** For when the phone has no room left to write it down. */
+  const agreedHere = useRef<{ look: string; at: number } | null>(null);
   const { fig: theirFig, plate: theirPlate, at } = saved;
   useEffect(() => {
+    waiting.current = null; // whatever was waiting has been changed since
     if (!known) return;
     const here = lookOf(fig, plate);
-    const agreed = readAgreed();
-    if (at !== null && (!agreed || (at > agreed.at && here === agreed.look))) {
+    const agree = (look: string, at: number) => {
+      agreedHere.current = { look, at };
       try {
-        put(FIG_KEY, theirFig);
-        put(PLATE_KEY, isPlate(theirPlate) ? theirPlate : null);
-        put(AGREED_KEY, JSON.stringify({ look: lookOf(theirFig, theirPlate), at }));
+        put(AGREED_KEY, JSON.stringify(agreedHere.current));
+      } catch {}
+    };
+    let agreed = agreedHere.current ?? readAgreed();
+    if (at !== null && (!agreed || (at > agreed.at && here === agreed.look))) {
+      const plateThere = isPlate(theirPlate) ? theirPlate : null;
+      const next = agreed ? { fig: theirFig, plate: plateThere } : { fig: theirFig ?? fig, plate: plateThere ?? plate };
+      agree(lookOf(theirFig, theirPlate), at);
+      agreed = agreedHere.current;
+      try {
+        put(FIG_KEY, next.fig);
+        put(PLATE_KEY, next.plate);
       } catch {}
       watching.forEach((changed) => changed());
-      return;
+      if (lookOf(next.fig, next.plate) !== here) return; // changed, so this runs again
     }
     if (agreed ? here === agreed.look : fig === null && plate === null) return;
     const send = () => {
       waiting.current = null;
       saveFace({ fig, plate })
-        .then((r) => r.at && put(AGREED_KEY, JSON.stringify({ look: here, at: r.at })))
+        .then((r) => r.at && agree(here, r.at))
         .catch(() => {}); // not agreed, so it's sent again the next time this opens
     };
     waiting.current = send;

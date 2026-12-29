@@ -141,7 +141,7 @@ test.describe("with accounts on", () => {
     const s = sheet(page);
     await expect(s.locator("[data-comment]")).toHaveCount(3);
     await page.route("**/friends*", async (r) => { // a slow phone line
-      if (r.request().method() === "POST") await new Promise((go) => setTimeout(go, 900));
+      if (r.request().method() === "POST") await new Promise((go) => setTimeout(go, 3000));
       await r.continue();
     });
     for (const mine of ["First of mine", "Second of mine"]) {
@@ -150,8 +150,11 @@ test.describe("with accounts on", () => {
       await page.waitForTimeout(450);
       await c.getByRole("button", { name: "Tap again to delete" }).click();
     }
-    await expect.poll(() => sql("select count(*) from meal_comments")).toBe("1");
+    // Typing goes on while they finish, and none of it is lost.
+    await s.getByRole("textbox", { name: "Add a comment" }).pressSequentially("Typing while it's slow", { delay: 250 });
+    await expect.poll(() => sql("select count(*) from meal_comments"), { timeout: 15_000 }).toBe("1");
     await page.waitForTimeout(1200);
+    await expect(s.getByRole("textbox", { name: "Add a comment" })).toHaveValue("Typing while it's slow");
     await expect(s.locator("[data-comment]")).toHaveCount(1);
     await s.getByRole("button", { name: "Close" }).click();
     await expect(row(page, 901).getByRole("button", { name: /^Comments on/ })).toHaveText("1");
@@ -257,12 +260,24 @@ test.describe("with accounts on", () => {
     expect(sql("select fig from faces where person_id = 1")).toContain('"skin":"blue"');
   });
 
+  test("a fig made on this phone before accounts isn't lost to a plate picked on another", async ({ page }) => {
+    const saved = () => sql("select plate || ' ' || coalesce(fig, 'none') from faces where person_id = 1");
+    await page.evaluate(() => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith("recipe-box:profile-")) localStorage.removeItem(k);
+      localStorage.setItem("recipe-box:profile-fig@1", '{"skin":"berry","inside":"pink","background":"sky","page":null}');
+    });
+    sql("insert into faces (person_id, plate) values (1, 'checks') on conflict (person_id) do update set fig = null, plate = 'checks', updated_at = now()");
+    await page.goto(`/friends?${DS}`);
+    await expect.poll(saved).toMatch(/^checks .*"skin":"berry"/);
+    expect(await page.evaluate(() => [localStorage.getItem("recipe-box:profile-plate@1"), localStorage.getItem("recipe-box:profile-fig@1")])).toEqual(["checks", expect.stringContaining("berry")]);
+  });
+
   test("a plate taken off while it can't be saved stays off, and is saved the next time", async ({ page }) => {
     const plate = () => sql("select coalesce(plate, 'none') from faces where person_id = 1");
     await page.evaluate(() => localStorage.setItem("recipe-box:profile-plate@1", "vine"));
     await page.goto("/friends");
     await expect.poll(plate).toBe("vine");
-    await page.waitForTimeout(500); // the phone hears it was saved
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("recipe-box:profile-face-saved@1"))).toContain("vine"); // the phone has heard
     await page.route("**/friends*", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
     await page.evaluate(() => localStorage.removeItem("recipe-box:profile-plate@1"));
     await page.goto("/friends");
