@@ -28,10 +28,12 @@ import { when } from "./when";
 const EXIT_MS = 300;
 
 /** What was used, amounts in their own column, as on your own recipes but not editable. */
-function Ingredients({ rows }: { rows: SharedRecipe["ingredients"] }) {
+function Ingredients({ rows, servings }: { rows: SharedRecipe["ingredients"]; servings: number }) {
   const used = rows.filter((r) => r.selected);
   if (!used.length) return <p className="py-3 text-[15px] leading-5 text-ink/75">No ingredients yet.</p>;
   return (
+    <>
+    <p className="flex min-h-11 items-center justify-between text-[15px] leading-5">This recipe makes <span className="font-medium tabular-nums">{servings === 1 ? "1 serving" : `${servings} servings`}</span></p>
     <ul>
       {used.map((r) => {
         const { amount, rest } = splitAmount(r.raw);
@@ -43,6 +45,7 @@ function Ingredients({ rows }: { rows: SharedRecipe["ingredients"] }) {
         );
       })}
     </ul>
+    </>
   );
 }
 
@@ -61,11 +64,13 @@ function Steps({ method }: { method: string | null }) {
   );
 }
 
-function Comments({ mealId, comments, today, onComments, onRemoved, onError }: { mealId: number; comments: PostComment[]; today: string; onComments(next: PostComment[]): void; /** Its button is gone, so the focus needs somewhere to go. */ onRemoved(): void; onError(text: string): void }) {
+function Comments({ mealId, comments, today, onComments, onRemoved, onError }: { mealId: number; comments: PostComment[]; today: string; onComments(to: (now: PostComment[]) => PostComment[]): void; /** Its button is gone, so the focus needs somewhere to go. */ onRemoved(): void; onError(text: string): void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   /** Deleting can't be undone, so it takes a second tap. */
   const [asking, setAsking] = useState<number | null>(null);
+  const asked = useRef(0);
+  const box = useRef<HTMLInputElement>(null);
   const send = async () => {
     if (!text.trim() || busy) return;
     setBusy(true);
@@ -73,15 +78,22 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
     setBusy(false);
     // What was typed stays until it's saved.
     if (done.error || !done.comments) return onError(done.error ?? FAILED);
+    const { comments: all } = done;
     setText("");
-    onComments(done.comments);
+    onComments(() => all);
+    box.current?.focus({ preventScroll: true }); // Post goes with the text
   };
-  const remove = async (id: number) => {
-    if (asking !== id) return setAsking(id);
+  const remove = async (id: number, tapped: number) => {
+    if (asking !== id) {
+      asked.current = tapped;
+      return setAsking(id);
+    }
+    // A double tap isn't a second thought.
+    if (tapped - asked.current < 400) return;
     setAsking(null);
     const { error } = await deleteComment(id).catch(() => ({ error: FAILED }));
     if (error) return onError(error);
-    onComments(comments.filter((c) => c.id !== id));
+    onComments((now) => now.filter((c) => c.id !== id));
     onRemoved();
   };
   return (
@@ -98,7 +110,7 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
                 </p>
                 <p className="text-[15px] leading-[22px] whitespace-pre-line [overflow-wrap:anywhere]">{c.body}</p>
                 {c.canDelete && (
-                  <button type="button" aria-label={asking === c.id ? "Tap again to delete" : `Delete comment: ${c.body.slice(0, 40)}`} onClick={() => remove(c.id)} onBlur={() => setAsking((a) => (a === c.id ? null : a))} className="-my-1.5 flex min-h-11 items-center rounded-sm text-[13px] leading-5 text-fig hover:text-ink focus-visible:outline-ink">
+                  <button type="button" aria-label={asking === c.id ? "Tap again to delete" : `Delete comment: ${c.body.slice(0, 40)}`} onClick={(e) => remove(c.id, e.timeStamp)} onBlur={() => setAsking((a) => (a === c.id ? null : a))} className="-my-1.5 flex min-h-11 items-center rounded-sm text-[13px] leading-5 text-fig hover:text-ink focus-visible:outline-ink">
                     {asking === c.id ? "Tap again to delete" : "Delete"}
                   </button>
                 )}
@@ -109,6 +121,7 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
       )}
       <form onSubmit={(e) => { e.preventDefault(); void send(); }} className="mt-4 flex items-center gap-2">
         <input
+          ref={box}
           aria-label="Add a comment"
           placeholder="Add a comment"
           maxLength={COMMENT_MAX}
@@ -291,11 +304,11 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
             <>
               <DetailTabs label="Recipe details" className="mt-3" tab={tab} onTab={setTab} panelId={`${uid}-panel`} idFor={(t) => `${uid}-${t}`} />
               <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} className="pt-2">
-                {tab === "ingredients" ? <Ingredients rows={loaded.recipe.ingredients} /> : <Steps method={loaded.recipe.steps} />}
+                {tab === "ingredients" ? <Ingredients rows={loaded.recipe.ingredients} servings={loaded.recipe.servings} /> : <Steps method={loaded.recipe.steps} />}
               </div>
               <section ref={talk} tabIndex={-1} aria-labelledby={`${uid}-comments`} className="mt-4 border-t border-ink/20 pt-5 outline-none">
                 <h3 id={`${uid}-comments`} className="text-[17px] leading-[22px] font-semibold tracking-[-0.01em]">Comments</h3>
-                <Comments mealId={meal.mealId} comments={loaded.comments} today={today} onComments={(comments) => change((d) => ({ ...d, comments }))} onRemoved={() => talk.current?.focus({ preventScroll: true })} onError={say} />
+                <Comments mealId={meal.mealId} comments={loaded.comments} today={today} onComments={(to) => change((d) => ({ ...d, comments: to(d.comments) }))} onRemoved={() => talk.current?.focus({ preventScroll: true })} onError={say} />
               </section>
             </>
           ) : data === "missing" ? (

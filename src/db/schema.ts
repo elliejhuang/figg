@@ -392,7 +392,7 @@ export const faces = pgTable("faces", {
   personId: integer("person_id").primaryKey().references(() => people.id, { onDelete: "cascade" }),
   fig: text("fig"), // the colours picked on Edit profile, as JSON (lib/profile-fig)
   plate: text("plate"),
-  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(), // tells an older phone that a newer one changed it
 });
 
 export const recipesRelations = relations(recipes, ({ many }) => ({

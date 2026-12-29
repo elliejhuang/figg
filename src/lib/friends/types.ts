@@ -5,6 +5,9 @@ import type { ProfileFig } from "@/lib/profile-fig";
 /** Someone as others see them. Never their email, notes, goals, weight, activity or food. */
 export type Person = { id: number; name: string; fig: ProfileFig; plate: PlateName | null };
 
+/** What others see of you. `at` is when it was saved, in ms, or null if it never was. */
+export type SavedFace = { fig: string | null; plate: string | null; at: number | null };
+
 export type Crop = { x: number; y: number; zoom: number };
 
 /** One meal someone made, as others see it: no note, and nothing about the plan it came from. */
@@ -58,3 +61,6 @@ export type SharedRecipe = {
 };
 
 export const COMMENT_MAX = 500;
+
+/** A number that could be an id. The database refuses anything larger. */
+export const isId = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= 2_147_483_647;

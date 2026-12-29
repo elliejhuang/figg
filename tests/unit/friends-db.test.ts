@@ -221,14 +221,18 @@ t("finding people: by name only, never by email, and never someone who hasn't jo
 
 t("figs: only colours and plates Figg knows are kept, and only for whoever picked them", async () => {
   as("ben");
-  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null });
+  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null, at: null });
   await friends.saveFace({ fig: '{"skin":"<script>","inside":"orange","page":"url(x)","extra":"SECRET"}', plate: "not a plate" });
   assert.deepEqual((await rows("select person_id, fig, plate from faces")).map((r) => ({ ...r })), [{ person_id: 2, fig: '{"skin":"purple","inside":"orange","background":"rose","page":null}', plate: null }]);
-  for (const bad of [{}, { fig: 3, plate: 3 }, null]) assert.deepEqual(await friends.saveFace(bad as Any), {});
-  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null });
-  await friends.saveFace({ fig: FIG, plate: "daisies" });
+  for (const bad of [{}, { fig: 3, plate: 3 }, null]) assert.equal((await friends.saveFace(bad as Any)).error, undefined);
+  const cleared = await server.getMyFace();
+  assert.deepEqual([cleared.fig, cleared.plate], [null, null]);
+  // When it was saved is how an older phone knows a newer one has changed it.
+  const { at } = await friends.saveFace({ fig: FIG, plate: "daisies" });
+  assert.ok(at >= cleared.at);
+  assert.deepEqual(await server.getMyFace(), { fig: FIG, plate: "daisies", at });
   as("cat");
-  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null });
+  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null, at: null });
   const { person } = await server.getProfile(2);
   assert.deepEqual([person.plate, person.fig.skin, person.fig.background], ["daisies", "blue", "sky"]);
   // Someone who never picked one is Figg.
@@ -241,15 +245,23 @@ t("a meal opens with its recipe and what was said about it", async () => {
   assert.deepEqual([post.title, recipe.id, recipe.ingredients.length, recipe.steps, comments], ["ana soup", has.ana.recipe, 2, "ana step", []]);
 });
 
-t("any recipe can be opened, without its notes", async () => {
+t("a recipe can be opened once its owner has made it, without its notes", async () => {
   as("cat");
-  const seen = await server.getSharedRecipe(has.ana.never);
-  assert.equal(seen.title, "ana pie");
+  assert.equal(await server.getSharedRecipe(has.ana.never), null);
+  assert.equal((await server.getSharedRecipe(has.cat.never)).title, "cat pie"); // her own
   const soup = await server.getSharedRecipe(has.ana.recipe);
   assert.deepEqual([soup.owner.name, soup.mine, soup.steps, soup.photoUrl, soup.ingredients.length], ["Ana Lopez", false, "ana step", "https://x.test/ana.jpg", 2]);
   // The app's own ways in still belong to the owner.
   assert.equal((await queries.getRecipe(has.ana.recipe)) ?? null, null);
-  for (const bad of [0, 99999, NaN, "1" as Any]) assert.equal(await server.getSharedRecipe(bad), null);
+  for (const bad of [0, 99999, 99999999999, NaN, "1" as Any]) {
+    assert.equal(await server.getSharedRecipe(bad), null);
+    assert.equal(await server.getProfile(bad), null);
+    assert.equal(await friends.openMeal(bad), null);
+    assert.ok((await friends.like(bad, true)).error);
+    assert.ok((await friends.follow(bad, true)).error);
+    assert.deepEqual(await friends.deleteComment(bad), {});
+  }
+  assert.deepEqual(await server.findPeople("\0"), await server.findPeople(""));
 });
 
 t("no note, email, target or plan of anyone's is in anything another person can read", async () => {
@@ -288,7 +300,16 @@ t("saving a copy: theirs is untouched, yours is yours, without the notes, and on
   assert.deepEqual(await friends.saveCopy(has.ben.recipe), { id: has.ben.recipe });
 });
 
+t("a recipe nobody has made can't be taken by trying its number", async () => {
+  as("cat");
+  const count = () => one("select count(*)::int from recipes where owner_id = 3");
+  const n = await count();
+  for (const recipe of [has.ana.never, has.ben.never]) for (const anyway of [false, true]) assert.ok((await friends.saveCopy(recipe, anyway)).error);
+  assert.equal(await count(), n);
+});
+
 t("saving one that looks like yours says so first", async () => {
+  await rows(`update plan_meals set recipe_id = ${has.ana.never} where id = ${has.ana.done}`); // she's made the pie now
   as("cat");
   await actions.saveRecipe({ title: "Ana Pie", servings: 1, ingredientLines: ["1 egg"], mealPeriods: ["main"] });
   const count = () => one("select count(*)::int from recipes where owner_id = 3");
@@ -297,6 +318,7 @@ t("saving one that looks like yours says so first", async () => {
   assert.deepEqual([twin.title, id, await count()], ["Ana Pie", undefined, n]);
   assert.ok((await friends.saveCopy(has.ana.never, true)).id);
   assert.equal(await count(), n + 1);
+  await rows(`update plan_meals set recipe_id = ${has.ana.recipe} where id = ${has.ana.done}`);
 });
 
 t("a recipe that came from a plan is sorted into a meal, so the copy shows on the Recipes page", async () => {

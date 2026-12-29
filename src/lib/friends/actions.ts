@@ -12,12 +12,12 @@ import { isPlate } from "@/lib/plates";
 import { readFig } from "@/lib/profile-fig";
 import { createAdminClient, PHOTO_BUCKET, photosEnabled } from "@/lib/supabase";
 import { getPost, getSharedRecipe, viewer } from "./server";
-import { COMMENT_MAX, type OpenedMeal, type PostComment } from "./types";
+import { COMMENT_MAX, isId as id, type OpenedMeal, type PostComment } from "./types";
+import { canSee } from "./visible";
 
 type Result = { error?: string };
 const SIGN_IN = { error: "Sign in first." };
 const GONE = { error: "That meal isn’t here anymore." };
-const id = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
 
 /** Someone can be followed once they've joined. No approval (Ellie, Dec 27). */
 export async function follow(personId: number, on: boolean): Promise<Result> {
@@ -81,18 +81,18 @@ export async function deleteComment(commentId: number): Promise<Result> {
   return {};
 }
 
-/** The fig and plate others see. Both are kept on the phone they were picked on; this is the copy everyone else gets. */
-export async function saveFace(face: { fig: string | null; plate: string | null }): Promise<Result> {
+/** The fig and plate others see. Both are kept on the phone they were picked on; this is the copy everyone else gets. Answers when it was saved. */
+export async function saveFace(face: { fig: string | null; plate: string | null }): Promise<Result & { at?: number }> {
   const me = await viewer();
   if (me === null) return SIGN_IN;
   // Read and written back, so only colours and plates Figg knows are ever kept.
-  const set = { fig: typeof face?.fig === "string" ? JSON.stringify(readFig(face.fig)) : null, plate: isPlate(face?.plate) ? face.plate : null };
+  const set = { fig: typeof face?.fig === "string" ? JSON.stringify(readFig(face.fig)) : null, plate: isPlate(face?.plate) ? face.plate : null, updatedAt: new Date() };
   await db
     .insert(faces)
     .values({ personId: me, ...set })
-    .onConflictDoUpdate({ target: faces.personId, set: { ...set, updatedAt: new Date() } });
+    .onConflictDoUpdate({ target: faces.personId, set });
   revalidatePath("/friends", "layout");
-  return {};
+  return { at: set.updatedAt.getTime() };
 }
 
 /** Its own copy of a photo's file, so the recipe keeps its picture if the first owner deletes theirs. */
@@ -121,7 +121,7 @@ export async function saveCopy(recipeId: number, anyway = false): Promise<Result
     })
     .from(recipes)
     .innerJoin(people, eq(recipes.ownerId, people.id))
-    .where(and(eq(recipes.id, recipeId), isNotNull(people.joinedAt)));
+    .where(and(eq(recipes.id, recipeId), canSee(me)));
   if (!r) return { error: "That recipe isn’t here anymore." };
   if (r.ownerId === me) return { id: recipeId };
   const copyOf = () => db.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.ownerId, me), eq(recipes.forkedFromId, recipeId))).limit(1);

@@ -11,13 +11,10 @@ import { signedIn } from "@/lib/auth/me";
 import type { PlanPeriod } from "@/lib/plan/types";
 import { isPlate } from "@/lib/plates";
 import { readFig } from "@/lib/profile-fig";
-import type { FoundPerson, Person, Post, PostComment, Profile, SharedMeal, SharedRecipe } from "./types";
+import { canSee, here, made } from "./visible";
+import { isId, type FoundPerson, type Person, type Post, type PostComment, type Profile, type SavedFace, type SharedMeal, type SharedRecipe } from "./types";
 
 export const viewer = async (): Promise<number | null> => (await signedIn())?.id ?? null;
-
-/** Someone invited who never came has no profile. */
-const here = isNotNull(people.joinedAt);
-const made = eq(planMeals.status, "done");
 
 const personColumns = { id: people.id, name: people.name, fig: faces.fig, plate: faces.plate };
 type PersonRow = { id: number; name: string | null; fig: string | null; plate: string | null };
@@ -85,6 +82,9 @@ async function asPosts(me: number, rows: { meal: SharedMeal; person: Person }[])
   }));
 }
 
+/** As far back as the feed goes. */
+const MOST = 300;
+
 /**
  * What the people you follow have made, and what you have, so you see what's said about yours. Null when there are no
  * accounts; `following: false` when you follow nobody yet.
@@ -94,14 +94,14 @@ export async function getFeed(limit = 30): Promise<{ following: boolean; posts: 
   if (me === null) return null;
   const theirs = (await db.select({ id: follows.followedId }).from(follows).where(eq(follows.followerId, me))).map((f) => f.id);
   if (!theirs.length) return { following: false, posts: [], more: false };
-  const take = Math.min(300, Math.max(1, Math.floor(limit) || 30));
+  const take = Math.min(MOST, Math.max(1, Math.floor(limit) || 30));
   const rows = await madeMeals(inArray(planWeeks.ownerId, [me, ...theirs]), take + 1);
-  return { following: true, posts: await asPosts(me, rows.slice(0, take)), more: rows.length > take };
+  return { following: true, posts: await asPosts(me, rows.slice(0, take)), more: rows.length > take && take < MOST };
 }
 
 export async function getPost(mealId: number): Promise<{ post: Post; comments: PostComment[] } | null> {
   const me = await viewer();
-  if (me === null || !Number.isInteger(mealId)) return null;
+  if (me === null || !isId(mealId)) return null;
   const [post] = await asPosts(me, await madeMeals(eq(planMeals.id, mealId), 1));
   if (!post) return null;
   const rows = await db
@@ -117,7 +117,7 @@ export async function getPost(mealId: number): Promise<{ post: Post; comments: P
 /** Someone's profile: the meals they've made, and their stars. */
 export async function getProfile(id: number): Promise<Profile | null> {
   const me = await viewer();
-  if (me === null || !Number.isInteger(id)) return null;
+  if (me === null || !isId(id)) return null;
   const [row] = await db.select(personColumns).from(people).leftJoin(faces, eq(faces.personId, people.id)).where(and(eq(people.id, id), here));
   if (!row) return null;
   const [following, meals] = await Promise.all([
@@ -131,7 +131,7 @@ export async function getProfile(id: number): Promise<Profile | null> {
 export async function findPeople(query = ""): Promise<FoundPerson[] | null> {
   const me = await viewer();
   if (me === null) return null;
-  const q = query.replace(/\s+/g, " ").trim().slice(0, 40);
+  const q = query.replace(/[\s\0]+/g, " ").trim().slice(0, 40);
   const rows = await db
     .select(personColumns)
     .from(people)
@@ -150,10 +150,10 @@ export async function findPeople(query = ""): Promise<FoundPerson[] | null> {
   return rows.map((r) => ({ ...asPerson(r), meals: mealsOf.get(r.id) ?? 0, following: followed.has(r.id) }));
 }
 
-/** Any recipe on Figg, to look at (Ellie, Dec 27: "all the recipes should be public"). Its notes stay with whoever wrote them. */
+/** A recipe someone has made, to look at. Its notes stay with whoever wrote them. */
 export async function getSharedRecipe(id: number): Promise<SharedRecipe | null> {
   const me = await viewer();
-  if (me === null || !Number.isInteger(id)) return null;
+  if (me === null || !isId(id)) return null;
   const [r] = await db
     .select({
       id: recipes.id, title: recipes.title, servings: recipes.servings, prepMinutes: recipes.prepMinutes, cookMinutes: recipes.cookMinutes, steps: recipes.method,
@@ -163,7 +163,7 @@ export async function getSharedRecipe(id: number): Promise<SharedRecipe | null> 
     .from(recipes)
     .innerJoin(people, eq(recipes.ownerId, people.id))
     .leftJoin(faces, eq(faces.personId, people.id))
-    .where(and(eq(recipes.id, id), here));
+    .where(and(eq(recipes.id, id), canSee(me)));
   if (!r) return null;
   const [lines, [photo], [copy]] = await Promise.all([
     db
@@ -179,9 +179,9 @@ export async function getSharedRecipe(id: number): Promise<SharedRecipe | null> 
 }
 
 /** The viewer's own fig and plate as others see them, to tell whether this phone's have changed since. */
-export async function getMyFace(): Promise<{ fig: string | null; plate: string | null } | null> {
+export async function getMyFace(): Promise<SavedFace | null> {
   const me = await viewer();
   if (me === null) return null;
-  const [row] = await db.select({ fig: faces.fig, plate: faces.plate }).from(faces).where(eq(faces.personId, me));
-  return row ?? { fig: null, plate: null };
+  const [row] = await db.select({ fig: faces.fig, plate: faces.plate, at: faces.updatedAt }).from(faces).where(eq(faces.personId, me));
+  return row ? { ...row, at: row.at.getTime() } : { fig: null, plate: null, at: null };
 }

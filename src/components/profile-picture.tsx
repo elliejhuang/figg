@@ -6,6 +6,7 @@ import { clsx } from "clsx";
 import { FIG_KEY, PLATE_KEY } from "@/lib/plan/checkin";
 import { FIG_PARTS, figColors, pageColor, readFig, type FigPart, type PageColor, type ProfileFig } from "@/lib/profile-fig";
 import { saveFace } from "@/lib/friends/actions";
+import type { SavedFace } from "@/lib/friends/types";
 import { isPlate, type PlateName } from "@/lib/plates";
 import { FigFace } from "./fig";
 import { Plate } from "./plate";
@@ -178,44 +179,55 @@ export function PersonPicture({ fig, className }: { fig: ProfileFig; className: 
   return <span aria-hidden data-person-fig className={clsx(face, className)}><FigFace colors={figColors(fig)} /></span>;
 }
 
-const sameFig = (a: string | null, b: string | null) => a === b || (a !== null && b !== null && JSON.stringify(readFig(a)) === JSON.stringify(readFig(b)));
+/** What this phone and the account last agreed on, and when. Put away with the fig when someone else signs in here. */
+const AGREED_KEY = "recipe-box:profile-face-saved@1";
+const lookOf = (fig: string | null, plate: string | null) => JSON.stringify([fig === null ? null : readFig(fig), isPlate(plate) ? plate : null]);
+const readAgreed = (): { look: string; at: number } | null => {
+  try {
+    const o = JSON.parse(window.localStorage.getItem(AGREED_KEY) ?? "null");
+    return typeof o?.look === "string" && typeof o.at === "number" ? o : null;
+  } catch {
+    return null;
+  }
+};
+const put = (key: string, value: string | null) => (value === null ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, value));
 
 /**
- * Keeps what others see the same as what's picked on this phone. A phone with nothing picked, like a new one, takes what was
- * saved before instead. Only for someone signed in.
+ * Keeps what others see the same as what's picked on this phone, and this phone the same as a newer pick on another one. Only
+ * what was changed here since they last agreed is sent, so opening Figg on an old phone can't undo a new fig, and a change
+ * that couldn't be saved is sent the next time. Only for someone signed in.
  */
-export function KeepFace({ saved }: { saved: { fig: string | null; plate: string | null } }) {
+export function KeepFace({ saved }: { saved: SavedFace }) {
   const known = useKnown();
   const fig = useSyncExternalStore(watch, readFigText, () => null);
   const plate = usePlate();
-  const there = useRef(saved);
-  const looked = useRef(false);
   const waiting = useRef<(() => void) | null>(null);
+  const { fig: theirFig, plate: theirPlate, at } = saved;
   useEffect(() => {
     if (!known) return;
-    const first = !looked.current;
-    looked.current = true;
-    if (first && fig === null && plate === null && (there.current.fig || there.current.plate)) {
+    const here = lookOf(fig, plate);
+    const agreed = readAgreed();
+    if (at !== null && (!agreed || (at > agreed.at && here === agreed.look))) {
       try {
-        if (there.current.fig) window.localStorage.setItem(FIG_KEY, there.current.fig);
-        if (isPlate(there.current.plate)) window.localStorage.setItem(PLATE_KEY, there.current.plate);
+        put(FIG_KEY, theirFig);
+        put(PLATE_KEY, isPlate(theirPlate) ? theirPlate : null);
+        put(AGREED_KEY, JSON.stringify({ look: lookOf(theirFig, theirPlate), at }));
       } catch {}
       watching.forEach((changed) => changed());
       return;
     }
-    if (sameFig(fig, there.current.fig) && plate === there.current.plate) return;
+    if (agreed ? here === agreed.look : fig === null && plate === null) return;
     const send = () => {
       waiting.current = null;
-      const was = there.current;
-      there.current = { fig, plate };
-      // Not saved is tried again the next time this opens.
-      saveFace({ fig, plate }).then((r) => r.error && Promise.reject(), () => Promise.reject()).catch(() => void (there.current = was));
+      saveFace({ fig, plate })
+        .then((r) => r.at && put(AGREED_KEY, JSON.stringify({ look: here, at: r.at })))
+        .catch(() => {}); // not agreed, so it's sent again the next time this opens
     };
     waiting.current = send;
     // Trying colours on is several taps in a row; only where it lands is worth saving.
     const t = setTimeout(send, 400);
     return () => clearTimeout(t);
-  }, [known, fig, plate]);
+  }, [known, fig, plate, theirFig, theirPlate, at]);
   // Leaving before then still saves it.
   useEffect(() => () => waiting.current?.(), []);
   return null;

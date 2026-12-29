@@ -13,6 +13,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 const LONG = "Slow roasted tomato and white bean stew with crispy sage breadcrumbs";
 
 test.use({ viewport: { width: 390, height: 844 }, actionTimeout: 15_000 });
+test.setTimeout(60_000); // each test signs in first
 
 test.describe("with accounts on", () => {
   test.skip(!on, "needs a server with accounts on");
@@ -61,8 +62,12 @@ test.describe("with accounts on", () => {
     await page.getByRole("link", { name: "Back to Friends" }).click();
     await expect(page.locator("[data-post]")).toHaveCount(2);
     await expect(row(page, 901)).toContainText("Yesterday");
-    await expect(row(page, 903)).toContainText("Dec 1");
+    await expect(row(page, 903)).toContainText(/Dec 1(?!\d)/);
     await expect(page.getByText("Not made yet")).toHaveCount(0);
+    await row(page, 901).getByRole("link", { name: "Maya Torres" }).click();
+    await page.getByRole("button", { name: "Following Maya Torres" }).click();
+    await expect(page.getByRole("button", { name: "Follow Maya Torres" })).toBeVisible();
+    await expect.poll(() => sql("select count(*) from follows")).toBe("0");
     expect(errors).toEqual([]);
   });
 
@@ -95,6 +100,7 @@ test.describe("with accounts on", () => {
     await row(page, 901).getByRole("button", { name: /^Salmon cucumber rice/ }).click();
     const s = sheet(page);
     await expect(s.getByText("salmon fillet")).toBeVisible();
+    await expect(s.getByText("This recipe makes 2 servings")).toBeVisible();
     await expect(s.getByText("quinoa")).toHaveCount(0); // a swap Maya didn't use
     const comments = s.getByRole("region", { name: "Comments" });
     await expect(comments).toHaveCSS("border-top-width", "1px");
@@ -111,9 +117,12 @@ test.describe("with accounts on", () => {
     await s.getByRole("button", { name: "Post" }).click();
     await expect(comments.locator("[data-comment]")).toHaveCount(2);
     await expect(s.getByRole("textbox", { name: "Add a comment" })).toHaveValue("");
+    await expect(s.getByRole("textbox", { name: "Add a comment" })).toBeFocused();
     // Jonah's isn't hers to delete. Her own takes two taps.
     await expect(comments.getByRole("button", { name: /^Delete comment/ })).toHaveCount(1);
-    await comments.getByRole("button", { name: /^Delete comment/ }).click();
+    await comments.getByRole("button", { name: /^Delete comment/ }).dblclick(); // a double tap only asks
+    await expect(comments.getByRole("button", { name: "Tap again to delete" })).toBeVisible();
+    await page.waitForTimeout(500);
     expect(sql("select count(*) from meal_comments")).toBe("2");
     await comments.getByRole("button", { name: "Tap again to delete" }).click();
     await expect(comments.locator("[data-comment]")).toHaveCount(1);
@@ -121,6 +130,31 @@ test.describe("with accounts on", () => {
 
     await page.keyboard.press("Escape");
     await expect(s).toHaveCount(0);
+  });
+
+  test("two comments deleted quickly both stay gone, and the feed's count follows", async ({ page }) => {
+    followBoth();
+    sql("insert into meal_comments (meal_id, person_id, body) values (901, 1, 'First of mine'), (901, 1, 'Second of mine')");
+    await page.goto(`/friends?${DS}`);
+    await expect(row(page, 901).getByRole("button", { name: /^Comments on/ })).toHaveText("3");
+    await row(page, 901).getByRole("button", { name: /^Comments on/ }).click();
+    const s = sheet(page);
+    await expect(s.locator("[data-comment]")).toHaveCount(3);
+    await page.route("**/friends*", async (r) => { // a slow phone line
+      if (r.request().method() === "POST") await new Promise((go) => setTimeout(go, 900));
+      await r.continue();
+    });
+    for (const mine of ["First of mine", "Second of mine"]) {
+      const c = s.locator("[data-comment]").filter({ hasText: mine });
+      await c.getByRole("button").click();
+      await page.waitForTimeout(450);
+      await c.getByRole("button", { name: "Tap again to delete" }).click();
+    }
+    await expect.poll(() => sql("select count(*) from meal_comments")).toBe("1");
+    await page.waitForTimeout(1200);
+    await expect(s.locator("[data-comment]")).toHaveCount(1);
+    await s.getByRole("button", { name: "Close" }).click();
+    await expect(row(page, 901).getByRole("button", { name: /^Comments on/ })).toHaveText("1");
   });
 
   test("a comment that can't be saved stays in the box", async ({ page }) => {
@@ -145,8 +179,10 @@ test.describe("with accounts on", () => {
     await sheet(page).getByRole("button", { name: "Save recipe" }).click();
     await expect(sheet(page).getByRole("link", { name: "Saved" })).toBeVisible();
     expect(sql("select count(*), max(notes) from recipes where owner_id = 1 and forked_from_id = 901")).toBe("1|");
+    const copy = sql("select id from recipes where owner_id = 1 and forked_from_id = 901");
+    expect(sql(`select string_agg(raw, ', ' order by position) from ingredients where recipe_id = ${copy}`)).toBe("6 oz salmon fillet, 1 cup cooked rice, 1 cup quinoa");
     await sheet(page).getByRole("link", { name: "Saved" }).click();
-    await expect(page).toHaveURL(/\/recipes\/\d+/);
+    await expect(page).toHaveURL(new RegExp(`/recipes/${copy}$`));
   });
 
   test("saving one like a recipe of her own asks first, and the sheet stays open behind", async ({ page }) => {
@@ -188,23 +224,55 @@ test.describe("with accounts on", () => {
     const edit = page.getByRole("link", { name: "Edit profile" });
     await expect(edit).toHaveCSS("background-color", rgb("#e8e8ed"));
     expect(await edit.boundingBox()).toEqual(at);
-    for (const path of ["/friends/1", "/friends/64", "/friends/nope"]) {
+    await page.goto("/friends/1");
+    await expect(page).toHaveURL(/\/profile$/);
+    for (const path of ["/friends/64", "/friends/nope", "/friends/99999999999"]) {
       await page.goto(path);
-      if (path === "/friends/1") await expect(page).toHaveURL(/\/profile$/);
-      else await expect(page.getByRole("heading", { level: 1, name: "Dee Pending" })).toHaveCount(0);
+      await expect(page.getByText("That's not here anymore"), path).toBeVisible();
     }
   });
 
-  test("the fig she picks is the one others see, and a new phone gets it back", async ({ page }) => {
-    await page.goto("/account");
-    const fold = page.getByRole("button", { name: /^Your fig/ });
-    if (await fold.count()) await fold.click();
-    await page.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { name: "Green" }).click();
-    await expect.poll(() => sql("select fig from faces where person_id = 1")).toContain('"skin":"green"');
-    await page.evaluate(() => localStorage.removeItem("recipe-box:profile-fig@1"));
+  test("the fig she picks is the one others see, and an older phone takes it instead of undoing it", async ({ page, browser, baseURL }) => {
+    const KEY = "recipe-box:profile-fig@1";
+    const pick = async (on: Page, skin: string) => {
+      await on.goto("/account");
+      const skins = on.getByRole("radiogroup", { name: "Skin" });
+      if (!(await skins.isVisible())) await on.getByRole("button", { name: /^Your fig/ }).click({ timeout: 3000 }).catch(() => {});
+      await skins.getByRole("radio", { name: skin }).click();
+      await expect.poll(() => sql("select fig from faces where person_id = 1")).toContain(`"skin":"${skin.toLowerCase()}"`);
+    };
+    await pick(page, "Green");
+    const other = await browser.newContext({ baseURL, storageState: { cookies: await page.context().cookies(), origins: [] } });
+    try {
+      // A new phone gets the fig back, also when Profile is what's opened first.
+      const phone = await other.newPage();
+      await phone.goto("/profile");
+      await expect.poll(() => phone.evaluate((k) => localStorage.getItem(k), KEY)).toContain('"skin":"green"');
+      await pick(phone, "Blue");
+    } finally {
+      await other.close();
+    }
     await page.goto("/friends");
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("recipe-box:profile-fig@1"))).toContain('"skin":"green"');
-    expect(sql("select fig from faces where person_id = 1")).toContain('"skin":"green"');
+    await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), KEY)).toContain('"skin":"blue"');
+    await page.waitForTimeout(800); // longer than it waits to save
+    expect(sql("select fig from faces where person_id = 1")).toContain('"skin":"blue"');
+  });
+
+  test("a plate taken off while it can't be saved stays off, and is saved the next time", async ({ page }) => {
+    const plate = () => sql("select coalesce(plate, 'none') from faces where person_id = 1");
+    await page.evaluate(() => localStorage.setItem("recipe-box:profile-plate@1", "vine"));
+    await page.goto("/friends");
+    await expect.poll(plate).toBe("vine");
+    await page.waitForTimeout(500); // the phone hears it was saved
+    await page.route("**/friends*", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
+    await page.evaluate(() => localStorage.removeItem("recipe-box:profile-plate@1"));
+    await page.goto("/friends");
+    await page.waitForTimeout(900);
+    expect(plate()).toBe("vine");
+    await page.unroute("**/friends*");
+    await page.goto("/friends");
+    await expect.poll(plate).toBe("none");
+    expect(await page.evaluate(() => localStorage.getItem("recipe-box:profile-plate@1"))).toBeNull();
   });
 
   test("long names and titles stay inside a small phone", async ({ page }) => {
@@ -227,5 +295,9 @@ test("with accounts off there's no Friends tab and no Friends page", async ({ pa
   test.skip(on, "for the server without accounts");
   await page.goto("/");
   await expect(page.locator("[data-tab-bar] a")).toHaveCount(3);
-  for (const path of ["/friends", "/friends/find", "/friends/1"]) expect((await page.request.get(path)).status(), path).toBe(404);
+  // The words, not the number: the page has already started by the time it finds out, so that says 200.
+  for (const path of ["/friends", "/friends/find", "/friends/1"]) {
+    await page.goto(path);
+    await expect(page.getByText("That's not here anymore"), path).toBeVisible();
+  }
 });
