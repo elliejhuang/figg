@@ -13,7 +13,7 @@ import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, 
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
-import { NAME_BOX, typedEarly } from "@/lib/typed-early";
+import { NAME_BOX, sendNameOnTheWayOut, takeTypedEarly } from "@/lib/typed-early";
 import { InviteCard, type Invited } from "./invite-card";
 import { OFFLINE } from "./offline";
 
@@ -93,7 +93,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
   /* The page can be seen and typed in before it wakes up. A name typed by then stays, and one already finished is saved. */
   const nameBox = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
-    const early = typedEarly(nameBox.current);
+    const early = takeTypedEarly(nameBox.current);
     if (early === undefined || oneLine(early) === name) return;
     setCalled(oneLine(early));
     if (document.activeElement !== nameBox.current) keepName(oneLine(early));
@@ -110,6 +110,14 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
     },
     [],
   );
+  // After a reload, Back closes the whole page instead, and so does closing the app.
+  useEffect(() => {
+    const closing = () => {
+      if (typed.current !== aim.current && sendNameOnTheWayOut(typed.current)) aim.current = typed.current;
+    };
+    window.addEventListener("pagehide", closing);
+    return () => window.removeEventListener("pagehide", closing);
+  }, []);
 
   const go = async (work: () => Promise<{ error?: string } | void>) => {
     setBusy(true);

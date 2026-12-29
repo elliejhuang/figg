@@ -82,7 +82,7 @@ for (const way of ["reload", "back"] as const)
     sql("update people set name = 'Bea' where id = 1");
     if (way === "reload") await page.reload();
     else {
-      await page.goto("/sign-in");
+      await page.goto(`/groceries?${DS}`);
       await page.goBack();
     }
     await profileReady(page);
@@ -105,4 +105,38 @@ test("one typed early isn't saved again on a later visit", async ({ page }) => {
   await expect(page.locator("[data-profile-card] h1")).toBeVisible();
   await page.waitForTimeout(600);
   expect(kept()).toBe("Bea");
+});
+
+test("Back after a reload, while still typing, keeps the name", async ({ page }) => {
+  await page.goto(`/profile?${DS}`);
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  await nameBox(page).click();
+  await nameBox(page).fill("Ana Lopez");
+  await page.goBack();
+  await expect(page).toHaveURL(/\/profile/);
+  await expect.poll(kept).toBe("Ana Lopez");
+});
+
+test("leaving before the page wakes up keeps the name", async ({ page }) => {
+  await asleep(page);
+  await nameBox(page).fill("Ana Lopez");
+  // No waiting for the profile to load: its scripts are held back too.
+  await page.getByRole("link", { name: "Back to your profile" }).click({ noWaitAfter: true });
+  await expect.poll(kept).toBe("Ana Lopez");
+});
+
+test("closing Edit profile untouched sends nothing, and other sites can't set the name", async ({ page, request, baseURL }) => {
+  const sent: string[] = [];
+  page.on("request", (r) => void (r.url().includes("/api/name") && sent.push(r.url())));
+  await page.goto(`/account?${DS}`);
+  await profileReady(page);
+  await page.goto(`/profile?${DS}`);
+  await page.waitForTimeout(400);
+  expect(sent).toEqual([]);
+  for (const site of ["cross-site", "same-site", "none"]) {
+    const r = await request.post(`${baseURL}/api/name`, { data: "Mallory", headers: { "sec-fetch-site": site, "content-type": "text/plain" } });
+    expect(r.status()).toBe(403);
+  }
+  expect(kept()).toBe("Ana");
 });
