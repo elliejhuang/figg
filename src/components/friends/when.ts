@@ -9,3 +9,6 @@ export function when(date: string, today: string): string {
   const year = date.slice(0, 4) === today.slice(0, 4) ? undefined : ("numeric" as const);
   return new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year, timeZone: "UTC" });
 }
+
+/** "2026-12-16", where this runs. Here as well as in use-today.ts, which the server can't call. */
+export const dayOf = (d: Date) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");

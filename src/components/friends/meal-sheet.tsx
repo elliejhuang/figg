@@ -61,7 +61,7 @@ function Steps({ method }: { method: string | null }) {
   );
 }
 
-function Comments({ mealId, comments, today, onComments, onError }: { mealId: number; comments: PostComment[]; today: string; onComments(next: PostComment[]): void; onError(text: string): void }) {
+function Comments({ mealId, comments, today, onComments, onRemoved, onError }: { mealId: number; comments: PostComment[]; today: string; onComments(next: PostComment[]): void; /** Its button is gone, so the focus needs somewhere to go. */ onRemoved(): void; onError(text: string): void }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   /** Deleting can't be undone, so it takes a second tap. */
@@ -82,6 +82,7 @@ function Comments({ mealId, comments, today, onComments, onError }: { mealId: nu
     const { error } = await deleteComment(id).catch(() => ({ error: FAILED }));
     if (error) return onError(error);
     onComments(comments.filter((c) => c.id !== id));
+    onRemoved();
   };
   return (
     <>
@@ -156,6 +157,13 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
 
   useFocusTrap(panel);
   useEffect(() => {
+    // On the window: focus can be on nothing, after what had it is gone. First (`true`), while the box over this one is still
+    // open: it closes itself on the same Escape, and this would then close as well.
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !twin && close();
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  });
+  useEffect(() => {
     let live = true;
     openMeal(meal.mealId).then((d) => live && setData(d ?? "missing"), () => live && setData("missing"));
     // Two frames: the off-screen position has to be painted once or there's nothing to slide from.
@@ -201,6 +209,7 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
   const button = "flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-btn px-5 text-[15px] leading-5 font-medium focus-visible:outline-ink";
 
   return createPortal(
+    <>
     <div className="fixed inset-0 z-50" onClick={(e) => !panel.current?.contains(e.target as Node) && close()}>
       <div aria-hidden className={clsx("absolute inset-0 bg-black/25 transition-opacity duration-300 motion-reduce:duration-150", !shown && "opacity-0")} />
       <div
@@ -209,7 +218,6 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
         aria-modal="true"
         aria-label={meal.title}
         tabIndex={-1}
-        onKeyDown={(e) => e.key === "Escape" && close()}
         className={clsx(
           "absolute inset-x-0 top-[10dvh] bottom-0 mx-auto flex max-w-md flex-col overflow-hidden rounded-t-[28px] text-ink outline-none",
           dragY === null && "transition-[transform,opacity] ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:[transform:none]! motion-reduce:duration-150",
@@ -285,9 +293,9 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
               <div role="tabpanel" id={`${uid}-panel`} aria-labelledby={`${uid}-${tab}`} className="pt-2">
                 {tab === "ingredients" ? <Ingredients rows={loaded.recipe.ingredients} /> : <Steps method={loaded.recipe.steps} />}
               </div>
-              <section ref={talk} aria-labelledby={`${uid}-comments`} className="mt-4 border-t border-ink/20 pt-5">
+              <section ref={talk} tabIndex={-1} aria-labelledby={`${uid}-comments`} className="mt-4 border-t border-ink/20 pt-5 outline-none">
                 <h3 id={`${uid}-comments`} className="text-[17px] leading-[22px] font-semibold tracking-[-0.01em]">Comments</h3>
-                <Comments mealId={meal.mealId} comments={loaded.comments} today={today} onComments={(comments) => change((d) => ({ ...d, comments }))} onError={say} />
+                <Comments mealId={meal.mealId} comments={loaded.comments} today={today} onComments={(comments) => change((d) => ({ ...d, comments }))} onRemoved={() => talk.current?.focus({ preventScroll: true })} onError={say} />
               </section>
             </>
           ) : data === "missing" ? (
@@ -296,6 +304,8 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
         </div>
         {toast}
       </div>
+    </div>
+      {/* Beside the sheet, not in it, or a tap in here would count as one outside the sheet and close it. */}
       {twin && (
         <AlreadySaved
           twin={twin}
@@ -307,7 +317,7 @@ export function MealSheet({ meal, person, at, onClose }: { meal: SharedMeal; per
           onClose={() => setTwin(null)}
         />
       )}
-    </div>,
+    </>,
     document.body,
   );
 }

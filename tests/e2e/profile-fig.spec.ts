@@ -102,16 +102,18 @@ test("the picture sits half on the colour and half on the white, in the same pla
   expect(spots[0]).toEqual(spots[1]);
   await page.goto(`/profile?${DS}`);
   const edit = (await page.getByRole("link", { name: "Edit profile" }).boundingBox())!;
-  const back = (await page.getByRole("link", { name: "Back to meal plan" }).boundingBox())!;
   const name = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
   const white = (await page.locator("[data-profile-sheet]").boundingBox())!;
   expect(edit.height).toBeGreaterThanOrEqual(44);
-  expect(Math.round(edit.y)).toBe(Math.round(back.y));
+  // Dec 28, "lets do edit 3 make the grey slightly more visible": on the white, beside the fig.
+  expect(edit.y).toBeGreaterThan(white.y);
+  await expect(page.getByRole("link", { name: "Edit profile" })).toHaveCSS("background-color", "rgb(232, 232, 237)");
   expect(Math.round(edit.x + edit.width)).toBe(370);
   const count = (await page.getByText("1 meal", { exact: true }).boundingBox())!;
   for (const b of [name, count]) expect(b.y + b.height).toBeLessThan(white.y); // who she is stays on the colour
   const month = (await page.getByRole("heading", { level: 2 }).first().boundingBox())!;
   const photo = (await page.locator("[data-profile-photo]").boundingBox())!;
+  expect(Math.round(edit.x)).toBe(Math.round(photo.x + photo.width) + 16);
   expect(month.y).toBeGreaterThan(photo.y + photo.height); // the month belongs to the meals
 });
 

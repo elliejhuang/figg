@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Feed } from "@/components/friends/feed";
+import { dayOf } from "@/components/friends/when";
 import { KeepFace } from "@/components/profile-picture";
 import { accountsOn, me } from "@/lib/auth/me";
 import { getFeed, getMyFace } from "@/lib/friends/server";
@@ -18,7 +19,7 @@ export default async function FriendsPage({ searchParams }: PageProps<"/friends"
   return (
     <>
       {face && <KeepFace saved={face} />}
-      <Feed {...feed} next={show + PAGE} />
+      <Feed serverToday={dayOf(new Date())} {...feed} next={show + PAGE} />
     </>
   );
 }

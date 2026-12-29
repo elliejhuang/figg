@@ -3,7 +3,7 @@
 import { startTransition, useOptimistic, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
-import { localIso, useToday } from "@/components/deck/use-today";
+import { useToday } from "@/components/deck/use-today";
 import { FigPhoto } from "@/components/fig";
 import { FoodIcon } from "@/components/food-icons";
 import { Plate } from "@/components/plate";
@@ -49,8 +49,8 @@ function Row({ post, today, onOpen, onLike }: { post: Post; today: string; onOpe
   );
 }
 
-export function Feed({ following, posts, more, next }: { following: boolean; posts: Post[]; more: boolean; next: number }) {
-  const today = useToday(localIso(new Date()));
+export function Feed({ serverToday, following, posts, more, next }: { serverToday: string; following: boolean; posts: Post[]; more: boolean; next: number }) {
+  const today = useToday(serverToday);
   const [toast, say] = useToast();
   const [open, setOpen] = useState<{ post: Post; at?: "comments" } | null>(null);
   const [shown, show] = useOptimistic(posts, (now, { id, on }: { id: number; on: boolean }) =>
