@@ -1,15 +1,11 @@
-"use client";
+import { redirect } from "next/navigation";
+import { hasVoice, me } from "@/lib/auth/me";
+import { CookPreview } from "./cook-preview";
 
-import { CookScreen } from "@/components/voice/cook-screen";
-import { fixtureCook } from "@/lib/cook/fixtures";
-import type { CookActions } from "@/lib/cook/types";
+export const dynamic = "force-dynamic";
 
-// Nothing here writes anywhere: the preview is for looking and talking.
-const actions: CookActions = {
-  checkGroceries: async () => {},
-  finish: async () => {},
-};
-
-export default function CookPreview() {
-  return <CookScreen data={fixtureCook} actions={actions} preview />;
+/** Voice mode on a made-up dinner. */
+export default async function CookPreviewPage() {
+  if (!hasVoice(await me())) redirect("/");
+  return <CookPreview />;
 }
