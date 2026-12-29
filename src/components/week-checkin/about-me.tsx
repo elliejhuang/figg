@@ -325,24 +325,15 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
         )}
         {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
       </div>
-      {/* Ellie, Dec 28, of Edit profile: these "feel like they should be text boxes, not text lines". */}
-      {bare ? (
-        <div className="flex flex-col gap-4 pt-3.5">
-          {FOOD.map(([label, key, hint]) => (
-            <label key={key} className="block cursor-text">
-              <span className={name}>{label}</span>
-              <textarea aria-label={label} placeholder={hint} value={state[key]} onChange={(e) => patch({ [key]: e.target.value })} className="mt-2 block min-h-20 w-full resize-none rounded-btn border-0 bg-card px-4 py-3 text-[15px] leading-6 text-ink [field-sizing:content] placeholder:text-secondary focus:outline-2 focus:outline-ink" />
-            </label>
-          ))}
-        </div>
-      ) : FOOD.map(([label, key]) => (
-        <label key={key} className={clsx(field, "cursor-text")}>
-          <span className="min-w-0 flex-1">
+      {/* Ellie, Dec 28: these "feel like they should be text boxes, not text lines", on Edit profile and Plan next week. */}
+      <div className={clsx("flex flex-col gap-4 pt-3.5", !bare && "pb-5")}>
+        {FOOD.map(([label, key, hint]) => (
+          <label key={key} className="block cursor-text">
             <span className={name}>{label}</span>
-            <textarea aria-label={label} rows={1} placeholder="Add" value={state[key]} onChange={(e) => patch({ [key]: e.target.value })} className={clsx(value, "mt-1 resize-none [field-sizing:content]")} />
-          </span>
-        </label>
-      ))}
+            <textarea aria-label={label} placeholder={hint} value={state[key]} onChange={(e) => patch({ [key]: e.target.value })} className="mt-2 block min-h-20 w-full resize-none rounded-btn border-0 bg-card px-4 py-3 text-[15px] leading-6 text-ink [field-sizing:content] placeholder:text-secondary focus:outline-2 focus:outline-ink" />
+          </label>
+        ))}
+      </div>
       {recipes && list && <PickRow id="history-panel" label="Recipe history" count={total}>
         <History list={list} onEdit={recipes.onEdit} onOpen={recipes.onOpen} onDelete={(title) => patch(deleteRecipe(state, recipes.history, title))} onPutBack={() => patch(putBackRecipes(state, recipes.history))} />
       </PickRow>}
