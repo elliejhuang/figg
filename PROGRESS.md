@@ -4,10 +4,18 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-28
+**Last updated:** 2026-12-29
 **Live version:** `main` after PR #66, deployed on Vercel.
 
 ## Now
+
+In review (Dec 29, branch `claude/project-thread-jr2vzk`): the grocery list says what to buy, not grams (Ellie: "I want it in like the buyable amount"). Bell pepper 660 g is 5, cottage cheese 2130 g is 3 tubs (24 oz), meat is by the half pound.
+
+- `src/lib/buyable.ts` turns the plan's amounts into these when the list is shown, so the list already in use changes too. What's saved is still the plan's own line, and recipes and voice mode stay in grams. What she typed in herself is shown as typed.
+- Package sizes and the weight of one of each food are typical US grocery ones, in one table there. It rounds up, but lets a plan be up to 5% short rather than buy a whole extra one. A food it doesn't know is in pounds or ounces.
+- The prompt for Claude now asks for groceries the way they're bought. Those amounts are shown as they come.
+- Renaming an item keeps its amount; typing "bell pepper, 3" changes both.
+- Tests: `tests/unit/buyable.test.ts`, `groceries-buyable.spec.ts`.
 
 Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is filled with your fig's color.
 
