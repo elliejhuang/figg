@@ -38,7 +38,7 @@ export function FindPeople({ people, query }: { people: FoundPerson[]; query: st
         <ul className="mt-2">
           {people.map((p) => (
             <li key={p.id} data-person={p.id} className="flex items-center gap-3 border-b border-rule py-2.5 last:border-0">
-              <Link href={`/friends/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-sm focus-visible:outline-ink">
+              <Link href={`/friends/${p.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-sm hover:opacity-60 focus-visible:outline-ink">
                 <PersonPicture fig={p.fig} className="size-12" />
                 <span className="min-w-0">
                   <span className="block truncate text-[17px] leading-6 font-semibold tracking-[-0.01em]">{p.name}</span>

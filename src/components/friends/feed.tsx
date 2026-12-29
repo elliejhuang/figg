@@ -24,13 +24,13 @@ function Row({ post, today, onOpen, onLike }: { post: Post; today: string; onOpe
     <li data-post={post.mealId} className="flex items-center justify-between gap-3 border-b border-rule pt-3 pb-1 last:border-0">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-2">
-          <Link href={post.mine ? "/profile" : `/friends/${person.id}`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-sm text-[15px] leading-5 font-medium focus-visible:outline-ink">
+          <Link href={post.mine ? "/profile" : `/friends/${person.id}`} className="flex min-h-11 min-w-0 items-center gap-2 rounded-sm text-[15px] leading-5 font-medium hover:opacity-60 focus-visible:outline-ink">
             <PersonPicture fig={person.fig} className="size-8" />
             <span className="truncate">{post.mine ? "You" : person.name}</span>
           </Link>
           <span className="shrink-0 text-[13px] leading-5 text-secondary">{when(post.date, today)}</span>
         </div>
-        <button type="button" onClick={() => onOpen()} className="mt-0.5 block w-full rounded-sm text-left focus-visible:outline-ink">
+        <button type="button" onClick={() => onOpen()} className="mt-0.5 flex min-h-11 w-full flex-col justify-center rounded-sm text-left hover:opacity-60 focus-visible:outline-ink">
           <span className="line-clamp-2 text-[17px] leading-[22px] font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{title}</span>
           {post.rating && <span className="mt-1.5 flex"><Stars rating={post.rating} small /></span>}
         </button>
