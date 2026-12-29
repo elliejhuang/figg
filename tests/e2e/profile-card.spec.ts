@@ -4,7 +4,7 @@
  * edit stuff." This is how the app runs today, with accounts off; accounts.spec.ts covers them on.
  */
 import { expect, test, type Page } from "@playwright/test";
-import { DS, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
+import { DS, openFig, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 test.skip(process.env.ACCOUNTS === "on", "for a server with accounts off");
@@ -31,6 +31,7 @@ test("the profile opens on a card with the name, the meals made and Edit profile
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByRole("heading", { level: 1, name: "Edit profile" })).toBeAttached();
   await expect(nameBox(page)).toHaveValue("Ana Lopez");
+  await openFig(page);
   await expect(page.getByRole("radiogroup", { name: "Skin" })).toBeVisible();
   for (const field of ["Weight", "Food I like", "Food I avoid"]) await expect(page.getByLabel(field)).toBeVisible();
   await expect(page.getByRole("radiogroup", { name: "Activity" })).toBeVisible();
@@ -79,6 +80,7 @@ test("a name that can't be saved says so and stays, and Back still works after t
 test("the fig and About me are edited there, and the card shows the fig", async ({ page }) => {
   await page.goto(`/account?${DS}`);
   await page.getByLabel("Food I avoid").fill("cilantro");
+  await openFig(page);
   await page.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { name: "Blue" }).click();
   await page.getByRole("link", { name: "Back to your profile" }).click();
   await expect(page).toHaveURL(/\/profile/);
@@ -92,6 +94,7 @@ test("without accounts there's no email, invite, sign out or delete", async ({ p
   const html = await (await page.request.get("/account")).text();
   expect(html).not.toContain("private@example.com");
   await page.goto(`/account?${DS}`);
+  await openFig(page);
   await expect(page.getByRole("radiogroup", { name: "Skin" })).toBeVisible();
   await expect(page.getByLabel("Their email")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Sign out|Delete account|^Invite/ })).toHaveCount(0);

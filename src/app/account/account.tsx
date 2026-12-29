@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronDown, ChevronLeft, Pencil } from "lucide-react";
 import { clsx } from "clsx";
 import { AboutMe } from "@/components/week-checkin/about-me";
+import { Fold } from "@/components/week-checkin/fold";
 import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
-import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor } from "@/components/profile-picture";
+import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor, pickTitle } from "@/components/profile-picture";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
@@ -43,6 +44,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
   const problemAt = (at: Place, text: string | null) => setErrors((e) => ({ ...e, [at]: text }));
   const checkin = useSavedCheckin();
   const [toast, setToast] = useState<string | null>(null);
+  const [figOpen, setFigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const saved = useRef(name);
@@ -127,38 +129,76 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
         }
       >
         <h1 className="sr-only">Edit profile</h1>
-        <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
-          <label className="flex min-h-11 cursor-text items-center gap-2">
-            <input aria-label="Name" autoComplete="name" placeholder="Your name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} className={clsx("max-w-full min-w-[2ch] rounded-sm border-0 bg-transparent p-0 [field-sizing:content] placeholder:text-fig focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink", nameText)} />
-            <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-fig" />
-          </label>
-        </form>
+        {/* A long name goes onto more lines. The unseen copy of it sets the height, and the pencil follows its last letter. */}
+        <label className={clsx("flex min-h-11 cursor-text items-center", nameText)}>
+          <span className="relative w-full">
+            <span aria-hidden className="block pr-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <span className="invisible">{called || "Your name"}</span>
+              <span className="relative inline-block w-0">
+                <Pencil size={16} strokeWidth={1.75} className="absolute bottom-0 left-1.5 text-fig" />
+              </span>
+            </span>
+            <textarea
+              aria-label="Name"
+              autoComplete="name"
+              placeholder="Your name"
+              maxLength={40}
+              rows={1}
+              value={called}
+              // Still one name, however many lines it takes: Return finishes it, and a pasted line break is a space.
+              onChange={(e) => setCalled(e.target.value.replace(/[\r\n]+/g, " "))}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                e.currentTarget.blur();
+              }}
+              onBlur={keepName}
+              enterKeyHint="done"
+              className="absolute inset-0 size-full resize-none overflow-hidden rounded-sm border-0 bg-transparent p-0 pr-3 [overflow-wrap:anywhere] placeholder:text-fig focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            />
+          </span>
+        </label>
         {signedIn && <p className="text-[13px] leading-[18px] text-fig [overflow-wrap:anywhere]">{signedIn.email}</p>}
       </ProfileTop>
       {problem("name")}
 
-      <section aria-labelledby="your-fig" className="mt-5">
-        <h2 id="your-fig" className={fieldTitle}>Your fig</h2>
-        <div className="mt-2"><ProfileFigPicker onError={(text) => problemAt("fig", text)} /></div>
-        {problem("fig")}
+      {/* Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least". Closed to start: the fig above already shows what's picked. */}
+      <section aria-labelledby="your-fig" className="mt-5 rounded-[24px] bg-card px-5">
+        <h2 id="your-fig">
+          <button type="button" aria-expanded={figOpen} aria-controls="fig-panel" onClick={() => setFigOpen((o) => !o)} className="flex w-full items-center justify-between gap-4 rounded-btn py-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
+            <span className="min-w-0">
+              <span className={clsx("block", fieldTitle)}>Your fig</span>{" "}
+              <span className="mt-0.5 block text-[13px] leading-5 text-secondary">Colors, plate and page color</span>
+            </span>
+            <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", figOpen && "rotate-180")} />
+          </button>
+        </h2>
+        {/* With the fold's own 4px, the rows of colours run to the edges of the card. */}
+        <div className="-mx-4">
+          <Fold id="fig-panel" open={figOpen}>
+            <div className="flex flex-col gap-2 px-4 pb-4">
+              <ProfileFigPicker onError={(text) => problemAt("fig", text)} />
+              {problem("fig")}
+              <div>
+                <h3 className={pickTitle}>Plate</h3>
+                <ProfilePlate onError={(text) => problemAt("plate", text)} />
+                {problem("plate")}
+              </div>
+              <div>
+                <PageColorPicker titleId="page-color" onError={(text) => problemAt("page", text)} />
+                {problem("page")}
+              </div>
+            </div>
+          </Fold>
+        </div>
       </section>
 
-      <section aria-labelledby="your-plate" className="mt-6">
-        <h2 id="your-plate" className={fieldTitle}>Your plate</h2>
-        <div className="mt-1"><ProfilePlate onError={(text) => problemAt("plate", text)} /></div>
-        {problem("plate")}
-      </section>
-
-      <section aria-labelledby="page-color" className="mt-3">
-        <PageColorPicker titleId="page-color" onError={(text) => problemAt("page", text)} />
-        {problem("page")}
-      </section>
-
-      <div className="mt-6">
-        {/* Above the fields, so it's plainly about all of them. */}
-        <p className="mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
+      {/* Ellie, Dec 28: "this section needs a label, and then Claude uses to plan your week can be the subtext for it". Plan next week calls it the same. */}
+      <section aria-labelledby="about-me" className="mt-7">
+        <h2 id="about-me" className="text-[20px] leading-7 font-medium">About me</h2>
+        <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
         <AboutMe state={checkin.state} patch={checkin.patch} bare />
-      </div>
+      </section>
 
       {signedIn?.canInvite && <InviteCard invited={signedIn.invited} onToast={setToast} />}
 

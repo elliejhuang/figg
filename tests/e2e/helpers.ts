@@ -56,3 +56,13 @@ export async function weekTab(page: Page, name: "Make" | "History") {
   }).toPass();
   return page.getByRole("tabpanel", { name: new RegExp(`^${name}`) });
 }
+
+/** Opens "Your fig" on Edit profile, which starts closed on every visit. */
+export async function openFig(page: Page) {
+  const fig = page.getByRole("button", { name: /^Your fig/ });
+  // A tap before the page has woken up does nothing, so it's tried again only while it's still closed.
+  await expect(async () => {
+    if ((await fig.getAttribute("aria-expanded")) !== "true") await fig.click();
+    await expect(fig).toHaveAttribute("aria-expanded", "true", { timeout: 500 });
+  }).toPass();
+}

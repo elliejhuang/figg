@@ -6,7 +6,7 @@
  */
 import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { SANDBOX_TODAY } from "./helpers";
+import { SANDBOX_TODAY, openFig } from "./helpers";
 
 test.skip(process.env.ACCOUNTS !== "on", "needs a server with accounts on");
 test.describe.configure({ mode: "serial" });
@@ -144,6 +144,7 @@ test("the fig and About me on the account page are the ones Plan next week uses"
 
   await page.goto("/account");
   await expect(page.getByLabel("Food I like")).toHaveValue("figs");
+  await openFig(page);
   await page.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { name: "Blue" }).click();
   const blue = page.locator('[data-profile-photo] [data-fig="face"] [fill="#3f5a86"]').first();
   await expect(blue).toBeVisible();

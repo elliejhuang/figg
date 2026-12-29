@@ -9,11 +9,13 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
-In review, not live yet (branch `profile-page`; Ellie, Dec 28, picked it from mockups in Paper): the profile is filled with your fig's color.
+Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is filled with your fig's color.
 
-- Who you are stays on the color: name, how many meals, and Edit profile in the top right corner. That's a button again, by the same pick; the card you could tap anywhere is gone. The white below is only for recipes (Ellie: "i like the white part being just for the recipes"), and the fig on its plate sits half on each. The month is right above the meals, because beside the name it read as the day she joined.
+- Who you are stays on the color: name and how many meals. Edit profile is a button again, by the same pick; the card you could tap anywhere is gone. The white below is only for recipes (Ellie: "i like the white part being just for the recipes"), and the fig on its plate sits half on each. The month is right above the meals, because beside the name it read as the day she joined.
 - No profile photos (Ellie: "Get rid of the option to add a photo"): everyone is a fig, on Edit profile and in About me too. A photo saved before stays on the phone, unused and unshown.
 - Page color, on Edit profile, is the fig's background until another is picked, and Match my fig sets it back (`page` in `lib/profile-fig.ts`; null means it matches). It's on the phone with the fig, in `recipe-box:profile-fig@1`. The plate is still `recipe-box:profile-plate@1`.
+- In review (branch `fig-settings`): the fig's colors, plate and page color are one gray card on Edit profile, "Your fig", closed on every visit and apart from About me (Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least"). Tests open it with `openFig` in `helpers.ts`.
+- In review (same branch; Ellie, Dec 28, picked "version 1 for all of them" from mockups in Paper): Edit profile is a wide gray button on the white, beside the fig and in line with the name (Follow is meant to go in the same spot on a friend's profile, once there is one). On Edit profile a long name wraps instead of being cut off (a textarea that saves as one line), the inside colors have seeds (`FigInside`), goals and food sit under an "About me" heading with the Claude line under it, and the two foods are gray text boxes. Plan next week keeps its own rows.
 - Both pages share one top, `ProfileTop` in `profile-picture.tsx`, so the picture doesn't move between them. The color fades in once the phone's copy can be read, so it never starts as another color.
 - A long name wraps and pushes the fig and the meals down (Ellie: "fine for long names for now").
 - Tests: `profile-fig.spec.ts`, `profile-card.spec.ts`. The locked tests about the photo were changed or taken out with it.
