@@ -227,12 +227,18 @@ export function KeepFace({ saved }: { saved: SavedFace }) {
     if (at !== null && (!agreed || (at > agreed.at && here === agreed.look))) {
       const plateThere = isPlate(theirPlate) ? theirPlate : null;
       const next = agreed ? { fig: theirFig, plate: plateThere } : { fig: theirFig ?? fig, plate: plateThere ?? plate };
-      agree(lookOf(theirFig, theirPlate), at);
-      agreed = agreedHere.current;
       try {
         put(FIG_KEY, next.fig);
         put(PLATE_KEY, next.plate);
-      } catch {}
+      } catch {
+        // No room: this phone keeps its old look and hasn't agreed to the new one, or it would send the old one over it.
+        try {
+          put(FIG_KEY, fig);
+        } catch {}
+        return;
+      }
+      agree(lookOf(theirFig, theirPlate), at);
+      agreed = agreedHere.current;
       watching.forEach((changed) => changed());
       if (lookOf(next.fig, next.plate) !== here) return; // changed, so this runs again
     }

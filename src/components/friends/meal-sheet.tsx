@@ -27,6 +27,12 @@ import { when } from "./when";
 
 const EXIT_MS = 300;
 
+/** Whether the focus is on nothing, or on something about to go, so moving it doesn't take it away from what she's doing. */
+const focusIsFree = (going: string) => {
+  const at = document.activeElement;
+  return !at || at === document.body || !!at.closest(going);
+};
+
 /** What was used, amounts in their own column, as on your own recipes but not editable. */
 function Ingredients({ rows, servings }: { rows: SharedRecipe["ingredients"]; servings: number }) {
   const used = rows.filter((r) => r.selected);
@@ -82,7 +88,7 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
     // What was typed while it was on its way stays.
     setText((now) => (now.startsWith(text) ? now.slice(text.length).trimStart() : now));
     onComments(() => all);
-    box.current?.focus({ preventScroll: true }); // Post goes with the text
+    if (focusIsFree("[data-post]")) box.current?.focus({ preventScroll: true }); // Post goes with the text
   };
   const remove = async (id: number, tapped: number) => {
     if (asking !== id) {
@@ -95,8 +101,7 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
     const { error } = await deleteComment(id).catch(() => ({ error: FAILED }));
     if (error) return onError(error);
     onComments((now) => now.filter((c) => c.id !== id));
-    const at = document.activeElement;
-    if (!at || at === document.body || at.closest(`[data-comment="${id}"]`)) onRemoved(); // never away from something she's doing
+    if (focusIsFree(`[data-comment="${id}"]`)) onRemoved();
   };
   return (
     <>
@@ -133,7 +138,7 @@ function Comments({ mealId, comments, today, onComments, onRemoved, onError }: {
           onChange={(e) => setText(e.target.value)}
           className="h-11 min-w-0 flex-1 rounded-btn border-0 bg-white/60 px-3.5 text-[15px] leading-5 placeholder:text-fig focus:bg-white focus-visible:outline-2 focus-visible:outline-ink"
         />
-        {text.trim() && <button type="submit" disabled={busy} className="h-11 shrink-0 rounded-btn bg-fig px-4 text-[15px] leading-5 font-medium text-white hover:opacity-90 focus-visible:outline-ink disabled:opacity-50">Post</button>}
+        {text.trim() && <button type="submit" data-post disabled={busy} className="h-11 shrink-0 rounded-btn bg-fig px-4 text-[15px] leading-5 font-medium text-white hover:opacity-90 focus-visible:outline-ink disabled:opacity-50">Post</button>}
       </form>
     </>
   );

@@ -32,7 +32,7 @@ In review (Dec 28, branch `friends`), and off like accounts are: friends. Ellie 
 - Others see your fig and its plate, never a photo. The phone is still where they're kept. `KeepFace`, on Friends, Profile and Edit profile, sends what was changed on this phone and takes what was changed on another since, by when the account's copy was saved.
 - Recipe photos still have public, unguessable addresses.
 - Saving someone's recipe makes your own copy, with its own photo file, without the notes. `forked_from_id` says which recipe it came from.
-- Tests: `tests/unit/friends-db.test.ts`, on the same `recipes_two` database as `accounts-db.test.ts`, one after the other, and `tests/e2e/friends.spec.ts`, which needs a server with accounts on, like `accounts.spec.ts`.
+- Tests: `tests/unit/friends-db.test.ts`, on the same `recipes_two` database as `accounts-db.test.ts`, one after the other, and `tests/e2e/friends.spec.ts` and `friends-recheck.spec.ts`, which need a server with accounts on, like `accounts.spec.ts`.
 
 - `ACCOUNTS=on` switches it on. Without it nothing changes: everything belongs to person 1 and nobody signs in.
 - Email, then a code sent to it, no password (Ellie). Supabase makes and emails the code; who's invited and staying signed in are our own tables (`people`, `sessions`). Code: `src/lib/auth/`, `/sign-in`, `/account`.
