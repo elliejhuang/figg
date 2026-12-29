@@ -144,7 +144,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 ### Known small issues
 
 - An ingredient choice's name can only be changed in the full editor.
-- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, `r6c` V4 (its question can slip past the stand-in to the real server, which answers "Claude isn't set up yet"), the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
+- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, `r6c` V4 (its question can slip past the stand-in to the real server, which answers "Claude isn't set up yet"), the `r6f` quick flick, `friends` "isn't lost to a plate" (the page still open from before can save over the plate the test puts in), and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
 
