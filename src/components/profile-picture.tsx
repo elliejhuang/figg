@@ -6,7 +6,7 @@ import { clsx } from "clsx";
 import { FIG_KEY, PLATE_KEY } from "@/lib/plan/checkin";
 import { FIG_PARTS, figColors, pageColor, readFig, type FigPart, type PageColor, type ProfileFig } from "@/lib/profile-fig";
 import { isPlate, type PlateName } from "@/lib/plates";
-import { FigFace } from "./fig";
+import { FigFace, FigInside } from "./fig";
 import { Plate } from "./plate";
 import { PlatePicker } from "./plate-picker";
 
@@ -78,9 +78,11 @@ export function ProfileFigPicker({ onError }: { onError(message: string): void }
               aria-label={named(name)}
               onClick={() => keep(wearing)}
               className={clsx("shrink-0 overflow-hidden rounded-full", part === "skin" ? "size-14" : "size-11", ring(fig[part] === name))}
-              style={part === "skin" ? undefined : { background: color }}
+              style={part === "background" ? { background: color } : undefined}
             >
               {part === "skin" && <FigFace colors={figColors(wearing)} />}
+              {/* Ellie, Dec 28: seeds on these, "so that it's clear what it means". */}
+              {part === "inside" && <FigInside colors={figColors(wearing)} />}
             </button>
           );
         })}
@@ -181,9 +183,10 @@ export function ProfileLink() {
 
 /**
  * The top of her profile and of Edit profile: her colour, with her fig half on it and half on the white below. Ellie,
- * Dec 28, picked it in Paper: who she is stays on the colour, "the white part being just for the recipes".
+ * Dec 28, picked it in Paper: who she is stays on the colour, "the white part being just for the recipes". Once it was
+ * live she moved the button (`action`) onto the white, beside the fig: "let's go with the wide edit button".
  */
-export function ProfileTop({ back, edit, children }: { back: React.ReactNode; edit?: React.ReactNode; children: React.ReactNode }) {
+export function ProfileTop({ back, action, children }: { back: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   const known = useKnown();
   const fig = useFig();
   return (
@@ -194,12 +197,10 @@ export function ProfileTop({ back, edit, children }: { back: React.ReactNode; ed
       className="relative -mx-5 -mt-[calc(1.25rem+env(safe-area-inset-top))] pt-[calc(1.25rem+env(safe-area-inset-top))] transition-colors duration-200 [--pic:clamp(128px,42vw,164px)] sm:mt-0 sm:rounded-t-[28px] sm:pt-5"
       style={known ? { backgroundColor: pageColor(fig) } : undefined}
     >
-      <div className="flex items-center justify-between px-5">
-        {back}
-        {edit}
-      </div>
+      <div className="px-5">{back}</div>
       <div className="flex min-h-[calc(var(--pic)/2+4px)] flex-col justify-end pt-3 pr-5 pb-3 pl-[calc(var(--pic)+36px)]">{children}</div>
-      <div data-profile-sheet className="relative h-[calc(var(--pic)/2)] rounded-t-[28px] bg-white">
+      <div data-profile-sheet className="relative h-[calc(var(--pic)/2)] rounded-t-[28px] bg-white pt-4 pr-5 pl-[calc(var(--pic)+36px)]">
+        {action}
         <span aria-hidden data-profile-photo className="absolute -top-[calc(var(--pic)/2)] left-5 size-(--pic) rounded-full bg-white p-1">
           <span className={clsx("relative isolate flex size-full items-center justify-center overflow-hidden rounded-full transition-opacity duration-200", !known && "opacity-0")}>
             <Face peeking />
@@ -210,7 +211,7 @@ export function ProfileTop({ back, edit, children }: { back: React.ReactNode; ed
   );
 }
 
-/** Both buttons on the colour are white. */
+/** The back button on the colour is white. */
 export const onColor = "bg-white! hover:bg-white/80!";
 /** Her name, the same size to read and to edit. Smaller on the smallest phones, where there's less room beside the fig. */
 export const nameText = "text-[28px] leading-9 font-medium tracking-[-0.02em] max-[360px]:text-[22px] max-[360px]:leading-7";

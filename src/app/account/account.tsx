@@ -129,12 +129,35 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
         }
       >
         <h1 className="sr-only">Edit profile</h1>
-        <form onSubmit={(e) => { e.preventDefault(); (document.activeElement as HTMLElement | null)?.blur(); }}>
-          <label className="flex min-h-11 cursor-text items-center gap-2">
-            <input aria-label="Name" autoComplete="name" placeholder="Your name" maxLength={40} value={called} onChange={(e) => setCalled(e.target.value)} onBlur={keepName} className={clsx("max-w-full min-w-[2ch] rounded-sm border-0 bg-transparent p-0 [field-sizing:content] placeholder:text-fig focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink", nameText)} />
-            <Pencil aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-fig" />
-          </label>
-        </form>
+        {/* A long name goes onto more lines. The unseen copy of it sets the height, and the pencil follows its last letter. */}
+        <label className={clsx("flex min-h-11 cursor-text items-center", nameText)}>
+          <span className="relative w-full">
+            <span aria-hidden className="block pr-3 whitespace-pre-wrap [overflow-wrap:anywhere]">
+              <span className="invisible">{called || "Your name"}</span>
+              <span className="relative inline-block w-0">
+                <Pencil size={16} strokeWidth={1.75} className="absolute bottom-0 left-1.5 text-fig" />
+              </span>
+            </span>
+            <textarea
+              aria-label="Name"
+              autoComplete="name"
+              placeholder="Your name"
+              maxLength={40}
+              rows={1}
+              value={called}
+              // Still one name, however many lines it takes: Return finishes it, and a pasted line break is a space.
+              onChange={(e) => setCalled(e.target.value.replace(/[\r\n]+/g, " "))}
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                e.currentTarget.blur();
+              }}
+              onBlur={keepName}
+              enterKeyHint="done"
+              className="absolute inset-0 size-full resize-none overflow-hidden rounded-sm border-0 bg-transparent p-0 pr-3 [overflow-wrap:anywhere] placeholder:text-fig focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+            />
+          </span>
+        </label>
         {signedIn && <p className="text-[13px] leading-[18px] text-fig [overflow-wrap:anywhere]">{signedIn.email}</p>}
       </ProfileTop>
       {problem("name")}
@@ -170,11 +193,12 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
         </div>
       </section>
 
-      <div className="mt-6">
-        {/* Above the fields, so it's plainly about all of them. */}
-        <p className="mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
+      {/* Ellie, Dec 28: "this section needs a label, and then Claude uses to plan your week can be the subtext for it". Plan next week calls it the same. */}
+      <section aria-labelledby="about-me" className="mt-7">
+        <h2 id="about-me" className="text-[20px] leading-7 font-medium">About me</h2>
+        <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
         <AboutMe state={checkin.state} patch={checkin.patch} bare />
-      </div>
+      </section>
 
       {signedIn?.canInvite && <InviteCard invited={signedIn.invited} onToast={setToast} />}
 

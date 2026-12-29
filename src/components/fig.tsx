@@ -37,6 +37,18 @@ export const FigSlice = memo(function FigSlice({ className }: { className?: stri
   );
 });
 
+/** The inside of a fig, close up: one of the colours to pick, with its own seeds so it's clear what it colours. Fills its box. */
+export function FigInside({ colors }: { colors: Pick<typeof FIG_COLOR, "flesh" | "seed"> }) {
+  const seed = <ellipse cx="50" cy="0" rx="3" ry="4.8" fill={colors.seed} />;
+  return (
+    <svg aria-hidden data-fig="inside" viewBox="0 0 100 100" className="size-full">
+      <rect width="100" height="100" fill={colors.flesh} />
+      {ring(8, 32, seed)}
+      {ring(3, 12, seed)}
+    </svg>
+  );
+}
+
 /** The app icon's fig, eyes and all, in any colours. Fills its box. `peeking`: bigger, up from the bottom edge, and looking to the right. */
 export function FigFace({ colors, peeking = false }: { colors: typeof FIG_COLOR; peeking?: boolean }) {
   const pupils = peeking ? [42.5, 64.5] : [35.5, 57.5];

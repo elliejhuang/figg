@@ -66,7 +66,7 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
             <ChevronLeft size={20} strokeWidth={1.75} />
           </Link>
         }
-        edit={<Link href="/account" className={clsx("inline-flex min-h-11 items-center rounded-btn px-4 text-[15px] leading-5 font-medium text-ink focus-visible:outline-ink", onColor)}>Edit profile</Link>}
+        action={<Link href="/account" className="flex min-h-11 items-center justify-center rounded-btn bg-card px-4 text-[15px] leading-5 font-medium text-ink hover:bg-pill focus-visible:outline-ink">Edit profile</Link>}
       >
         <h1 className={clsx(nameText, "[overflow-wrap:anywhere]")}>{name || "Your profile"}</h1>
         {meals.length > 0 && <p className="mt-0.5 text-[15px] leading-5 text-fig tabular-nums">{meals.length} {meals.length === 1 ? "meal" : "meals"}</p>}
