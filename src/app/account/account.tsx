@@ -165,7 +165,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
       {/* Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least". Closed to start: the fig above already shows what's picked. */}
       <section aria-labelledby="your-fig" className="mt-5 rounded-[24px] bg-card px-5">
         <h2 id="your-fig">
-          <button type="button" aria-expanded={figOpen} aria-controls="fig-panel" onClick={() => setFigOpen((o) => !o)} className="flex w-full items-center justify-between gap-4 rounded-xl py-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
+          <button type="button" aria-expanded={figOpen} aria-controls="fig-panel" onClick={() => setFigOpen((o) => !o)} className="flex w-full items-center justify-between gap-4 rounded-btn py-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
             <span className="min-w-0">
               <span className={clsx("block", fieldTitle)}>Your fig</span>{" "}
               <span className="mt-0.5 block text-[13px] leading-5 text-secondary">Colors, plate and page color</span>
