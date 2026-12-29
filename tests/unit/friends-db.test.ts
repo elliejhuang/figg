@@ -29,7 +29,7 @@ if (enabled) {
 }
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any -- whole modules, called by name
-let db: Any, sql: Any, auth: Any, actions: Any, server: Any, friends: Any, faceRoute: Any, queries: Any;
+let db: Any, sql: Any, auth: Any, actions: Any, server: Any, friends: Any, queries: Any;
 const COOKIE = "figg_session";
 type Who = "ana" | "ben" | "cat";
 const session = {} as Record<Who, string>;
@@ -43,7 +43,7 @@ const SECRET = /SECRET|@example\.com/;
 const FRIEND_TABLES = ["follows", "meal_likes", "meal_comments", "faces"];
 const allRows = async (names: string[]) => Object.fromEntries(await Promise.all(names.map(async (n) => [n, (await rows(`select to_jsonb(x) as row from ${n} x`)).map((r) => JSON.stringify(r.row)).sort()])));
 
-const JPEG = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 0xe0, ...Array(60).fill(7)]).toString("base64")}`;
+const FIG = JSON.stringify({ skin: "blue", inside: "orange", background: "sky", page: null });
 type Theirs = { recipe: number; never: number; done: number; queued: number; skipped: number };
 const has = {} as Record<Who, Theirs>;
 
@@ -68,7 +68,6 @@ before(async () => {
   queries = await import("@/lib/queries");
   server = await import("@/lib/friends/server");
   friends = await import("@/lib/friends/actions");
-  faceRoute = await import("@/app/api/faces/[id]/route");
   await db.execute(sql.raw("set client_min_messages = warning; truncate table people, sessions, ai_use restart identity cascade"));
   await db.execute(sql.raw("update people set email = 'ana@example.com', name = 'Ana Lopez' where id = 1"));
   for (const who of ["ana", "ben", "cat"] as const) {
@@ -96,15 +95,15 @@ const READS: Record<string, () => Promise<unknown>> = {
   getProfile: () => server.getProfile(1),
   findPeople: () => server.findPeople(""),
   getSharedRecipe: () => server.getSharedRecipe(has.ana.recipe),
-  getFacePhoto: () => server.getFacePhoto(1),
+  getMyFace: () => server.getMyFace(),
 };
 const CALLS: Record<string, () => Promise<Any>> = {
   follow: () => friends.follow(1, true),
   like: () => friends.like(has.ana.done, true),
-  loadComments: () => friends.loadComments(has.ana.done),
+  openMeal: () => friends.openMeal(has.ana.done),
   comment: () => friends.comment(has.ana.done, "hello"),
   deleteComment: () => friends.deleteComment(1),
-  saveFace: () => friends.saveFace({ plate: "vine", photo: JPEG }),
+  saveFace: () => friends.saveFace({ plate: "vine", fig: FIG }),
   saveCopy: () => friends.saveCopy(has.ana.recipe),
 };
 
@@ -127,8 +126,6 @@ t("signed out, or with accounts off: nothing is read, nothing is saved, and the 
         const out = await call();
         assert.ok(out === null || out.error, `${name} did something with accounts "${accounts}"`);
       }
-      const face = await faceRoute.GET(new Request("http://x.test"), { params: Promise.resolve({ id: "1" }) });
-      assert.equal(face.status, 404);
     }
   } finally {
     process.env.ACCOUNTS = "on";
@@ -172,7 +169,7 @@ t("only meals that were made are shown, and undoing one takes it away", async ()
   assert.deepEqual(await seen(), []);
   assert.equal((await server.getFeed()).posts.some((p: Any) => !p.mine), false);
   assert.equal(await server.getPost(has.ana.done), null);
-  assert.equal(await friends.loadComments(has.ana.done), null);
+  assert.equal(await friends.openMeal(has.ana.done), null);
   assert.equal((await server.findPeople("ana"))[0].meals, 0);
   await rows(`update plan_meals set status = 'done' where id = ${has.ana.done}`);
   await friends.like(has.ana.done, false);
@@ -198,7 +195,7 @@ t("comments: deleted by whoever wrote them or whose meal it is, and by nobody el
   assert.deepEqual(comments.map((c: Any) => [c.person.name, c.body, c.canDelete]), [["Ben 100% Shah", "Looks <b>great</b>", true]]);
   const bens = comments[0].id;
   as("cat");
-  assert.equal((await friends.loadComments(has.ana.done))[0].canDelete, false);
+  assert.equal((await friends.openMeal(has.ana.done)).comments[0].canDelete, false);
   await friends.deleteComment(bens);
   assert.equal(await one("select count(*)::int from meal_comments"), 1, "Cat can't delete Ben's");
   const cats = (await friends.comment(has.ana.done, "Agreed")).comments.at(-1).id;
@@ -222,30 +219,26 @@ t("finding people: by name only, never by email, and never someone who hasn't jo
   assert.deepEqual(await names("cat_"), ["Cat_Reid"]);
 });
 
-t("photos: checked, served only to signed-in people, and changed only by their owner", async () => {
+t("figs: only colours and plates Figg knows are kept, and only for whoever picked them", async () => {
   as("ben");
-  const svg = `data:image/svg+xml;base64,${Buffer.from("<svg onload=alert(1)>").toString("base64")}`;
-  const lying = `data:image/png;base64,${Buffer.from("<script>alert(1)</script>").toString("base64")}`;
-  const huge = `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(300_000)]).toString("base64")}`;
-  for (const bad of [svg, lying, huge, "https://x.test/a.jpg", ""]) assert.ok((await friends.saveFace({ photo: bad })).error, bad.slice(0, 40));
-  assert.deepEqual(await friends.saveFace({ photo: JPEG, plate: "vine" }), {});
-  await friends.saveFace({ plate: "not a plate" });
-  assert.deepEqual((await rows("select person_id, plate, photo is not null as photo from faces")).map((r) => ({ ...r })), [{ person_id: 2, plate: null, photo: true }]);
-  await friends.saveFace({ plate: "daisies" });
+  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null });
+  await friends.saveFace({ fig: '{"skin":"<script>","inside":"orange","page":"url(x)","extra":"SECRET"}', plate: "not a plate" });
+  assert.deepEqual((await rows("select person_id, fig, plate from faces")).map((r) => ({ ...r })), [{ person_id: 2, fig: '{"skin":"purple","inside":"orange","background":"rose","page":null}', plate: null }]);
+  for (const bad of [{}, { fig: 3, plate: 3 }, null]) assert.deepEqual(await friends.saveFace(bad as Any), {});
+  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null });
+  await friends.saveFace({ fig: FIG, plate: "daisies" });
   as("cat");
+  assert.deepEqual(await server.getMyFace(), { fig: null, plate: null });
   const { person } = await server.getProfile(2);
-  assert.equal(person.plate, "daisies");
-  assert.match(person.photo, /^\/api\/faces\/2\?v=\d+$/);
-  const get = () => faceRoute.GET(new Request("http://x.test"), { params: Promise.resolve({ id: "2" }) });
-  const res = await get();
-  assert.deepEqual([res.status, res.headers.get("content-type"), res.headers.get("x-content-type-options")], [200, "image/jpeg", "nosniff"]);
-  assert.match(res.headers.get("cache-control"), /private/);
-  as(null);
-  assert.equal((await get()).status, 404);
-  as("ben");
-  await friends.saveFace({ photo: null });
+  assert.deepEqual([person.plate, person.fig.skin, person.fig.background], ["daisies", "blue", "sky"]);
+  // Someone who never picked one is Figg.
+  assert.deepEqual([(await server.getProfile(1)).person.fig.skin, (await server.getProfile(1)).person.plate], ["purple", null]);
+});
+
+t("a meal opens with its recipe and what was said about it", async () => {
   as("cat");
-  assert.equal((await server.getProfile(2)).person.photo, null);
+  const { post, recipe, comments } = await friends.openMeal(has.ana.done);
+  assert.deepEqual([post.title, recipe.id, recipe.ingredients.length, recipe.steps, comments], ["ana soup", has.ana.recipe, 2, "ana step", []]);
 });
 
 t("any recipe can be opened, without its notes", async () => {
@@ -264,7 +257,7 @@ t("no note, email, target or plan of anyone's is in anything another person can 
   await friends.comment(has.ana.done, "Nice");
   const seen = JSON.stringify([
     await server.getFeed(), await server.getPost(has.ana.done), await server.getProfile(1), await server.getProfile(3), await server.findPeople(""),
-    await server.getSharedRecipe(has.ana.recipe), await friends.loadComments(has.ana.done),
+    await server.getSharedRecipe(has.ana.recipe), await friends.openMeal(has.ana.done),
   ]);
   assert.match(seen, /ana soup/);
   assert.doesNotMatch(seen, SECRET);
@@ -314,12 +307,12 @@ t("a recipe that came from a plan is sorted into a meal, so the copy shows on th
   assert.deepEqual([r.meal_periods, r.tags], [["main"], ["quick"]]);
 });
 
-t("deleting an account takes their follows, likes, comments and photo with it, and leaves copies of their recipes", async () => {
+t("deleting an account takes their follows, likes, comments and fig with it, and leaves copies of their recipes", async () => {
   as("ben");
   await friends.follow(3, true);
   await friends.like(has.cat.done, true);
   await friends.comment(has.cat.done, "From Ben");
-  await friends.saveFace({ photo: JPEG });
+  await friends.saveFace({ fig: FIG, plate: null });
   as("cat");
   await friends.follow(2, true);
   await friends.like(has.ben.done, true);

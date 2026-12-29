@@ -9,6 +9,8 @@ import { db } from "@/db";
 import { faces, follows, ingredients, mealComments, mealLikes, people, photos, planMeals, planWeeks, recipes } from "@/db/schema";
 import { signedIn } from "@/lib/auth/me";
 import type { PlanPeriod } from "@/lib/plan/types";
+import { isPlate } from "@/lib/plates";
+import { readFig } from "@/lib/profile-fig";
 import type { FoundPerson, Person, Post, PostComment, Profile, SharedMeal, SharedRecipe } from "./types";
 
 export const viewer = async (): Promise<number | null> => (await signedIn())?.id ?? null;
@@ -17,9 +19,9 @@ export const viewer = async (): Promise<number | null> => (await signedIn())?.id
 const here = isNotNull(people.joinedAt);
 const made = eq(planMeals.status, "done");
 
-const personColumns = { id: people.id, name: people.name, plate: faces.plate, hasPhoto: isNotNull(faces.photo), at: faces.updatedAt };
-type PersonRow = { id: number; name: string | null; plate: string | null; hasPhoto: unknown; at: Date | null };
-const asPerson = (r: PersonRow): Person => ({ id: r.id, name: r.name ?? "Someone on Figg", plate: r.plate, photo: r.hasPhoto && r.at ? `/api/faces/${r.id}?v=${r.at.getTime()}` : null });
+const personColumns = { id: people.id, name: people.name, fig: faces.fig, plate: faces.plate };
+type PersonRow = { id: number; name: string | null; fig: string | null; plate: string | null };
+const asPerson = (r: PersonRow): Person => ({ id: r.id, name: r.name ?? "Someone on Figg", fig: readFig(r.fig), plate: isPlate(r.plate) ? r.plate : null });
 
 /** Meals people have made, newest first, each with who made it. */
 async function madeMeals(where: SQL | undefined, limit: number): Promise<{ meal: SharedMeal; person: Person }[]> {
@@ -176,9 +178,10 @@ export async function getSharedRecipe(id: number): Promise<SharedRecipe | null> 
   return { ...rest, owner: asPerson(owner), mine: owner.id === me, copyId: copy?.id ?? null, photoUrl: photo?.url ?? imageUrl, crop: { x, y, zoom }, ingredients: lines };
 }
 
-/** Someone's photo, for the route that serves it. */
-export async function getFacePhoto(id: number): Promise<Buffer | null> {
-  if ((await viewer()) === null || !Number.isInteger(id)) return null;
-  const [row] = await db.select({ photo: faces.photo }).from(faces).where(eq(faces.personId, id));
-  return row?.photo ? Buffer.from(row.photo, "base64") : null;
+/** The viewer's own fig and plate as others see them, to tell whether this phone's have changed since. */
+export async function getMyFace(): Promise<{ fig: string | null; plate: string | null } | null> {
+  const me = await viewer();
+  if (me === null) return null;
+  const [row] = await db.select({ fig: faces.fig, plate: faces.plate }).from(faces).where(eq(faces.personId, me));
+  return row ?? { fig: null, plate: null };
 }

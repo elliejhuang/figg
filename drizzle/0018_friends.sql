@@ -1,4 +1,4 @@
--- Friends: following, likes, comments, and the photo and plate others see. Only new tables, so the app works the same before
+-- Friends: following, likes, comments, and the fig and plate others see. Only new tables, so the app works the same before
 -- and after this runs, and nothing reads them until accounts are switched on. Run it before that.
 CREATE TABLE IF NOT EXISTS "follows" (
   "follower_id" integer NOT NULL REFERENCES "people"("id") ON DELETE CASCADE,
@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS "meal_comments_meal_idx" ON "meal_comments" ("meal_id
 CREATE INDEX IF NOT EXISTS "meal_comments_person_idx" ON "meal_comments" ("person_id");--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "faces" (
   "person_id" integer PRIMARY KEY NOT NULL REFERENCES "people"("id") ON DELETE CASCADE,
-  "photo" text,
+  "fig" text,
   "plate" text,
   "updated_at" timestamp DEFAULT now() NOT NULL
 );--> statement-breakpoint

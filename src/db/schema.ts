@@ -390,7 +390,7 @@ export const mealComments = pgTable(
 /** The photo and plate others see. The photo is small and kept here, not in public storage, so only signed-in people can load it. */
 export const faces = pgTable("faces", {
   personId: integer("person_id").primaryKey().references(() => people.id, { onDelete: "cascade" }),
-  photo: text("photo"), // base64
+  fig: text("fig"), // the colours picked on Edit profile, as JSON (lib/profile-fig)
   plate: text("plate"),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

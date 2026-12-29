@@ -1,7 +1,9 @@
 import type { PlanPeriod } from "@/lib/plan/types";
+import type { PlateName } from "@/lib/plates";
+import type { ProfileFig } from "@/lib/profile-fig";
 
 /** Someone as others see them. Never their email, notes, goals, weight, activity or food. */
-export type Person = { id: number; name: string; plate: string | null; /** Where their photo loads from. */ photo: string | null };
+export type Person = { id: number; name: string; fig: ProfileFig; plate: PlateName | null };
 
 export type Crop = { x: number; y: number; zoom: number };
 
@@ -30,6 +32,8 @@ export type Post = SharedMeal & {
   saved: boolean;
 };
 
+/** A meal opened: what was cooked, then what people said about it. */
+export type OpenedMeal = { post: Post; recipe: SharedRecipe; comments: PostComment[] };
 export type PostComment = { id: number; person: Person; body: string; /** ISO time. */ at: string; canDelete: boolean };
 export type FoundPerson = Person & { meals: number; following: boolean };
 export type Profile = { person: Person; mine: boolean; following: boolean; meals: SharedMeal[] };

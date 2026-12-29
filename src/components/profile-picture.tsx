@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { FIG_KEY, PLATE_KEY } from "@/lib/plan/checkin";
 import { FIG_PARTS, figColors, pageColor, readFig, type FigPart, type PageColor, type ProfileFig } from "@/lib/profile-fig";
+import { saveFace } from "@/lib/friends/actions";
 import { isPlate, type PlateName } from "@/lib/plates";
 import { FigFace } from "./fig";
 import { Plate } from "./plate";
@@ -151,11 +152,18 @@ export function ProfilePlate({ onError }: { onError(message: string): void }) {
   );
 }
 
-/** Her fig, on her plate if she has one. Fills its round, positioned box. */
-function Face({ peeking }: { peeking?: boolean }) {
-  const plate = usePlate();
-  const fig = <FigFace colors={figColors(useFig())} peeking={peeking} />;
-  return plate ? <Plate name={plate}>{fig}</Plate> : fig;
+/** How someone looks: their fig, and the plate it sits on if they have one. */
+type Look = { fig: ProfileFig; plate: PlateName | null };
+
+/** A fig, on its plate if it has one. Fills its round, positioned box. */
+function FaceOf({ look: { fig, plate }, peeking }: { look: Look; peeking?: boolean }) {
+  const face = <FigFace colors={figColors(fig)} peeking={peeking} />;
+  return plate ? <Plate name={plate}>{face}</Plate> : face;
+}
+
+/** Hers, as this phone has it. */
+function Face() {
+  return <FaceOf look={{ fig: useFig(), plate: usePlate() }} />;
 }
 
 const face = "relative isolate flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-lilac text-fig";
@@ -163,6 +171,54 @@ const face = "relative isolate flex shrink-0 items-center justify-center overflo
 /** Her fig, small, to look at. No outline: that's for things to tap. */
 export function ProfilePicture({ className }: { className: string }) {
   return <span aria-hidden data-profile-photo className={clsx(face, className)}><Face /></span>;
+}
+
+/** Someone else's fig, small. Their name is always beside it, so screen readers skip it. No plate: at this size it's only noise. */
+export function PersonPicture({ fig, className }: { fig: ProfileFig; className: string }) {
+  return <span aria-hidden data-person-fig className={clsx(face, className)}><FigFace colors={figColors(fig)} /></span>;
+}
+
+const sameFig = (a: string | null, b: string | null) => a === b || (a !== null && b !== null && JSON.stringify(readFig(a)) === JSON.stringify(readFig(b)));
+
+/**
+ * Keeps what others see the same as what's picked on this phone. A phone with nothing picked, like a new one, takes what was
+ * saved before instead. Only for someone signed in.
+ */
+export function KeepFace({ saved }: { saved: { fig: string | null; plate: string | null } }) {
+  const known = useKnown();
+  const fig = useSyncExternalStore(watch, readFigText, () => null);
+  const plate = usePlate();
+  const there = useRef(saved);
+  const looked = useRef(false);
+  const waiting = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!known) return;
+    const first = !looked.current;
+    looked.current = true;
+    if (first && fig === null && plate === null && (there.current.fig || there.current.plate)) {
+      try {
+        if (there.current.fig) window.localStorage.setItem(FIG_KEY, there.current.fig);
+        if (isPlate(there.current.plate)) window.localStorage.setItem(PLATE_KEY, there.current.plate);
+      } catch {}
+      watching.forEach((changed) => changed());
+      return;
+    }
+    if (sameFig(fig, there.current.fig) && plate === there.current.plate) return;
+    const send = () => {
+      waiting.current = null;
+      const was = there.current;
+      there.current = { fig, plate };
+      // Not saved is tried again the next time this opens.
+      saveFace({ fig, plate }).then((r) => r.error && Promise.reject(), () => Promise.reject()).catch(() => void (there.current = was));
+    };
+    waiting.current = send;
+    // Trying colours on is several taps in a row; only where it lands is worth saving.
+    const t = setTimeout(send, 400);
+    return () => clearTimeout(t);
+  }, [known, fig, plate]);
+  // Leaving before then still saves it.
+  useEffect(() => () => waiting.current?.(), []);
+  return null;
 }
 
 /** The way to her profile. */
@@ -176,11 +232,13 @@ export function ProfileLink() {
 
 /**
  * The top of her profile and of Edit profile: her colour, with her fig half on it and half on the white below. Ellie,
- * Dec 28, picked it in Paper: who she is stays on the colour, "the white part being just for the recipes".
+ * Dec 28, picked it in Paper: who she is stays on the colour, "the white part being just for the recipes". The one thing to press (Edit profile, or Follow on a friend's) is beside the
+ * fig on the white, picked the same day: "lets do edit 3".
  */
-export function ProfileTop({ back, edit, children }: { back: React.ReactNode; edit?: React.ReactNode; children: React.ReactNode }) {
-  const known = useKnown();
-  const fig = useFig();
+export function ProfileTop({ back, action, look, children }: { back: React.ReactNode; action?: React.ReactNode; /** Someone else's. Without it, hers from this phone. */ look?: Look; children: React.ReactNode }) {
+  const mine = { fig: useFig(), plate: usePlate() };
+  const known = useKnown() || !!look;
+  const { fig, plate } = look ?? mine;
   return (
     <header
       data-profile-card
@@ -189,23 +247,23 @@ export function ProfileTop({ back, edit, children }: { back: React.ReactNode; ed
       className="relative -mx-5 -mt-[calc(1.25rem+env(safe-area-inset-top))] pt-[calc(1.25rem+env(safe-area-inset-top))] transition-colors duration-200 [--pic:clamp(128px,42vw,164px)] sm:mt-0 sm:rounded-t-[28px] sm:pt-5"
       style={known ? { backgroundColor: pageColor(fig) } : undefined}
     >
-      <div className="flex items-center justify-between px-5">
-        {back}
-        {edit}
-      </div>
+      <div className="flex px-5">{back}</div>
       <div className="flex min-h-[calc(var(--pic)/2+4px)] flex-col justify-end pt-3 pr-5 pb-3 pl-[calc(var(--pic)+36px)]">{children}</div>
       <div data-profile-sheet className="relative h-[calc(var(--pic)/2)] rounded-t-[28px] bg-white">
         <span aria-hidden data-profile-photo className="absolute -top-[calc(var(--pic)/2)] left-5 size-(--pic) rounded-full bg-white p-1">
           <span className={clsx("relative isolate flex size-full items-center justify-center overflow-hidden rounded-full transition-opacity duration-200", !known && "opacity-0")}>
-            <Face peeking />
+            <FaceOf look={{ fig, plate }} peeking />
           </span>
         </span>
+        {action && <div className="absolute top-3.5 right-5 left-[calc(var(--pic)+36px)] flex">{action}</div>}
       </div>
     </header>
   );
 }
 
-/** Both buttons on the colour are white. */
+/** Edit profile and Following: grey on the white. Ellie, Dec 28: "make the grey slightly more visible". */
+export const onWhite = "h-11 min-w-0 flex-1 items-center justify-center rounded-btn bg-pill px-3 text-[15px] leading-5 font-medium text-ink hover:bg-strong focus-visible:outline-ink";
+/** The button on the colour is white. */
 export const onColor = "bg-white! hover:bg-white/80!";
 /** Her name, the same size to read and to edit. Smaller on the smallest phones, where there's less room beside the fig. */
 export const nameText = "text-[28px] leading-9 font-medium tracking-[-0.02em] max-[360px]:text-[22px] max-[360px]:leading-7";

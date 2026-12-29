@@ -6,13 +6,13 @@ import { and, asc, desc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { faces, follows, ingredients, mealComments, mealLikes, people, photos, planMeals, recipes } from "@/db/schema";
 import { mealOf } from "@/lib/auth/me";
-import { sniffImageType } from "@/lib/photo-validate";
 import { findTwin } from "@/lib/plan/server";
 import type { SavedTwin } from "@/lib/plan/types";
 import { isPlate } from "@/lib/plates";
+import { readFig } from "@/lib/profile-fig";
 import { createAdminClient, PHOTO_BUCKET, photosEnabled } from "@/lib/supabase";
-import { getPost, viewer } from "./server";
-import { COMMENT_MAX, type PostComment } from "./types";
+import { getPost, getSharedRecipe, viewer } from "./server";
+import { COMMENT_MAX, type OpenedMeal, type PostComment } from "./types";
 
 type Result = { error?: string };
 const SIGN_IN = { error: "Sign in first." };
@@ -50,9 +50,11 @@ export async function like(mealId: number, on: boolean): Promise<Result> {
   return {};
 }
 
-/** What's been said about a meal, for the sheet that opens over the feed. */
-export async function loadComments(mealId: number): Promise<PostComment[] | null> {
-  return (await getPost(mealId))?.comments ?? null;
+/** A meal with its recipe and what's been said about it, for the sheet that opens over the feed. */
+export async function openMeal(mealId: number): Promise<OpenedMeal | null> {
+  const found = await getPost(mealId);
+  const recipe = found && (await getSharedRecipe(found.post.recipeId));
+  return recipe ? { ...found, recipe } : null;
 }
 
 export async function comment(mealId: number, text: string): Promise<Result & { comments?: PostComment[] }> {
@@ -64,7 +66,7 @@ export async function comment(mealId: number, text: string): Promise<Result & { 
   if (!(await wasMade(mealId))) return GONE;
   await db.insert(mealComments).values({ mealId, personId: me, body });
   revalidatePath("/friends", "layout");
-  return { comments: (await loadComments(mealId)) ?? [] };
+  return { comments: (await getPost(mealId))?.comments ?? [] };
 }
 
 /** Your own comment anywhere, or anyone's on a meal of yours. */
@@ -79,24 +81,12 @@ export async function deleteComment(commentId: number): Promise<Result> {
   return {};
 }
 
-/** 200 KB is far more than a small round photo needs. */
-const FACE_MAX = 200 * 1024;
-
-/** The photo and plate others see. Leave either out to keep it; null takes it away. */
-export async function saveFace(change: { photo?: string | null; plate?: string | null }): Promise<Result> {
+/** The fig and plate others see. Both are kept on the phone they were picked on; this is the copy everyone else gets. */
+export async function saveFace(face: { fig: string | null; plate: string | null }): Promise<Result> {
   const me = await viewer();
   if (me === null) return SIGN_IN;
-  const set: { photo?: string | null; plate?: string | null } = {};
-  if (change.plate !== undefined) set.plate = isPlate(change.plate) ? change.plate : null;
-  if (change.photo === null) set.photo = null;
-  else if (change.photo !== undefined) {
-    const base64 = /^data:image\/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+=*)$/.exec(String(change.photo))?.[1];
-    const bytes = base64 ? Buffer.from(base64, "base64") : null;
-    if (!bytes || !["image/jpeg", "image/png", "image/webp"].includes(sniffImageType(bytes) ?? "")) return { error: "That photo couldn’t be saved. Try another one." };
-    if (bytes.length > FACE_MAX) return { error: "That photo is too big." };
-    set.photo = bytes.toString("base64");
-  }
-  if (!Object.keys(set).length) return {};
+  // Read and written back, so only colours and plates Figg knows are ever kept.
+  const set = { fig: typeof face?.fig === "string" ? JSON.stringify(readFig(face.fig)) : null, plate: isPlate(face?.plate) ? face.plate : null };
   await db
     .insert(faces)
     .values({ personId: me, ...set })
