@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { BLUSH, FLESH, GLAZE, LEAF, MAUVE, ROSE, SKIN } from "./plate";
 import { FIG_FLESH, FIG_SKIN, SEEDS } from "@/lib/app-icon";
+import { FigBody } from "./fig";
 import type { PlanPeriod } from "@/lib/plan/types";
 
 /**
@@ -109,9 +110,16 @@ const ART = {
       <path d="M12.4 25.6C12.2 22.4 13.4 20 16 18.8" fill="none" stroke={BLUSH} strokeWidth="3" strokeLinecap="round" />
     </>
   ),
+  /** Friends: two figs. */
+  friends: (
+    <>
+      <g transform="translate(17 1) scale(.32)" stroke={LINE} strokeWidth="7"><FigBody /></g>
+      <g transform="translate(-3 8) scale(.42)" stroke={LINE} strokeWidth="6"><FigBody /></g>
+    </>
+  ),
 };
 
-export type FoodIconName = PlanPeriod | "fig" | "plan" | "recipes" | "groceries";
+export type FoodIconName = PlanPeriod | "fig" | "plan" | "recipes" | "groceries" | "friends";
 
 /** Decoration beside a word that says the same thing, so screen readers skip it. */
 export function FoodIcon({ name, size = 22, onFig = false, className }: { name: FoodIconName; size?: number; /** On the fig-purple tab bar. */ onFig?: boolean; className?: string }) {

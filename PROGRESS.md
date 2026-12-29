@@ -5,22 +5,34 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-28
-**Live version:** `main` after PR #63, deployed on Vercel.
+**Live version:** `main` after PR #66, deployed on Vercel.
 
 ## Now
 
 Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is filled with your fig's color.
 
-- Who you are stays on the color: name and how many meals. Edit profile is a button again, by the same pick; the card you could tap anywhere is gone. The white below is only for recipes (Ellie: "i like the white part being just for the recipes"), and the fig on its plate sits half on each. The month is right above the meals, because beside the name it read as the day she joined.
+- Who you are stays on the color: name and how many meals. The white below is for recipes (Ellie: "i like the white part being just for the recipes"), except the one button beside the fig. The fig on its plate sits half on each. The month is right above the meals, because beside the name it read as the day she joined.
 - No profile photos (Ellie: "Get rid of the option to add a photo"): everyone is a fig, on Edit profile and in About me too. A photo saved before stays on the phone, unused and unshown.
 - Page color, on Edit profile, is the fig's background until another is picked, and Match my fig sets it back (`page` in `lib/profile-fig.ts`; null means it matches). It's on the phone with the fig, in `recipe-box:profile-fig@1`. The plate is still `recipe-box:profile-plate@1`.
-- In review (branch `fig-settings`): the fig's colors, plate and page color are one gray card on Edit profile, "Your fig", closed on every visit and apart from About me (Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least"). Tests open it with `openFig` in `helpers.ts`.
-- In review (same branch; Ellie, Dec 28, picked "version 1 for all of them" from mockups in Paper): Edit profile is a wide gray button on the white, beside the fig and in line with the name (Follow is meant to go in the same spot on a friend's profile, once there is one). On Edit profile a long name wraps instead of being cut off (a textarea that saves as one line), the inside colors have seeds (`FigInside`), goals and food sit under an "About me" heading with the Claude line under it, and the two foods are gray text boxes. Plan next week keeps its own rows.
+- Live (PR #66): the fig's colors, plate and page color are one gray card on Edit profile, "Your fig", closed on every visit and apart from About me (Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least"). Tests open it with `openFig` in `helpers.ts`.
+- Live (PR #66; Ellie, Dec 28, picked "version 1 for all of them" from mockups in Paper): Edit profile is a wide gray button on the white, beside the fig and in line with the name (`onWhite`: `#e8e8ed`, because Ellie wanted it "slightly more visible"; Follow is in the same spot on a friend's profile). On Edit profile a long name wraps instead of being cut off (a textarea that saves as one line), the inside colors have seeds (`FigInside`), goals and food sit under an "About me" heading with the Claude line under it, and the two foods are gray text boxes. Plan next week keeps its own rows.
 - Both pages share one top, `ProfileTop` in `profile-picture.tsx`, so the picture doesn't move between them. The color fades in once the phone's copy can be read, so it never starts as another color.
 - A long name wraps and pushes the fig and the meals down (Ellie: "fine for long names for now").
 - Tests: `profile-fig.spec.ts`, `profile-card.spec.ts`. The locked tests about the photo were changed or taken out with it.
 
 Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
+
+In review (Dec 28, branch `friends`), and off like accounts are: friends. Ellie picked the screens from mockups in Paper.
+
+- What Ellie decided (Dec 27): everyone on Figg can see everyone's recipes, which for now means ones that have been made (`visible.ts`), because a profile shows meals made and not everything saved; following is one tap with no approval; a profile shows the meals someone made and their stars. Notes, goals, weight, activity, food and emails always stay private.
+- `src/lib/friends/server.ts` reads and `actions.ts` saves. Everything starts from `viewer()`, so with accounts off or nobody signed in no friends table is touched. Every column is named, never a whole row, because meals and recipes carry private notes: keep it that way.
+- `0018_friends.sql` adds only new tables, so the app works before and after it runs. Run it before switching accounts on.
+- The feed (`/friends`, its own tab once signed in): plain white, words on the left, the whole plate on the right, about four to a screen. Tapping a meal opens it like one of your own recipes, then a line, the word Comments, and the comments ("I kind of want to see like the actual recipe and then the comments"). Save recipe is only in there.
+- A friend's profile is yours with Follow where Edit profile is. Both share `ProfileTop` and `MadeGrid`.
+- Others see your fig and its plate, never a photo. The phone is still where they're kept. `KeepFace`, on Friends, Profile and Edit profile, sends what was changed on this phone and takes what was changed on another since, by when the account's copy was saved.
+- Recipe photos still have public, unguessable addresses.
+- Saving someone's recipe makes your own copy, with its own photo file, without the notes. `forked_from_id` says which recipe it came from.
+- Tests: `tests/unit/friends-db.test.ts`, on the same `recipes_two` database as `accounts-db.test.ts`, one after the other, and `tests/e2e/friends.spec.ts` and `friends-recheck.spec.ts`, which need a server with accounts on, like `accounts.spec.ts`.
 
 - `ACCOUNTS=on` switches it on. Without it nothing changes: everything belongs to person 1 and nobody signs in.
 - Email, then a code sent to it, no password (Ellie). Supabase makes and emails the code; who's invited and staying signed in are our own tables (`people`, `sessions`). Code: `src/lib/auth/`, `/sign-in`, `/account`.
@@ -51,7 +63,7 @@ Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the m
 - Also here, by Ellie's ask: the lunch icon is a salad bowl, snack a pear and dessert a chocolate bar.
 - Recipe history in About me (was "Recipes I've made") (Ellie, Dec 27: "it's not showing like my whole wheel. Which I wanted to show"): All lists what she made, then the rest of the wheel, one card per dish and no "Show all". The toggle's other half, Recipes I've made, is only what she made; it replaced New, which was close to Last week (Ellie, Dec 27). Liked and Didn't like are gone, and so are the meal, date and count on each card (Ellie, same evening). Swipe right deletes: it hides the dish here and leaves its meals out of the copy for Claude (`deleted` and `leftOut`, kept on the phone), and nothing in the database or on the wheel changes. Swipe left edits the rating; a wheel recipe never made from a plan has no meal to rate, so it has no left swipe. It's one card per recipe; `/profile` is one tile per time. These cards and Last week's put the name, note and stars in one column, beside the photo on its plate, or the fig without a photo.
 - New recipe page (Ellie, Dec 27: "it should be in a circle with the borders"): Add photo is an empty plate and Import recipe is a button in the top right corner. The page deals the plate (`dealPlate`), and saving keeps it, so the photo stays on the plate it was seen on.
-- Tests: `meal-history.spec.ts`, `profile-card.spec.ts`, `profile-name.spec.ts`. Friends, hearts, comments and a feed are separate work and need accounts.
+- Tests: `meal-history.spec.ts`, `profile-card.spec.ts`, `profile-name.spec.ts`.
 
 Rounds 9 to 11 are live, and so is all of round 12 (Ellie, Dec 25):
 

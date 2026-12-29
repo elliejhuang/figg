@@ -15,7 +15,9 @@ export default defineConfig({
   timeout: 30_000,
   expect: { timeout: 7_000 },
   reporter: [["list"]],
-  use: { baseURL: `http://localhost:${PORT}`, trace: "off", ...devices["iPhone 13"], browserName: "chromium" },
+  use: {
+    // Copy for Claude shows the box for the reply only once it has copied, as it can on a phone.
+    permissions: ["clipboard-read", "clipboard-write"], baseURL: `http://localhost:${PORT}`, trace: "off", ...devices["iPhone 13"], browserName: "chromium" },
   webServer: {
     command: `bash -c 'source tests/sandbox/env.sh && exec npx next dev -p ${PORT}'`,
     url: `http://localhost:${PORT}/deck-preview`,

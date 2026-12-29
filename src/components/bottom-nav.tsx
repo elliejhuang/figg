@@ -7,14 +7,14 @@ import { clsx } from "clsx";
 import { useSlidingPill } from "@/lib/motion/use-sliding-pill";
 import { FoodIcon } from "./food-icons";
 
-const SHOWN = ["/", "/deck-preview", "/groceries", "/groceries/preview"];
+const SHOWN = ["/", "/deck-preview", "/groceries", "/groceries/preview", "/friends"];
 
-function Tabs() {
+function Tabs({ friends }: { friends: boolean }) {
   const pathname = usePathname();
   const recipes = useSearchParams().get("view") === "recipes";
   const preview = pathname.endsWith("preview");
   const groceries = pathname.startsWith("/groceries");
-  const current = groceries ? "groceries" : recipes && pathname === "/" ? "recipes" : "plan";
+  const current = groceries ? "groceries" : pathname === "/friends" ? "friends" : recipes && pathname === "/" ? "recipes" : "plan";
   const track = useRef<HTMLDivElement>(null);
   const slider = useRef<HTMLSpanElement>(null);
   useSlidingPill(track, slider, current);
@@ -24,6 +24,7 @@ function Tabs() {
     { id: "plan" as const, label: "Plan", href: preview ? "/deck-preview" : "/" },
     { id: "recipes" as const, label: "Recipes", href: "/?view=recipes" },
     { id: "groceries" as const, label: "Groceries", href: preview ? "/groceries/preview" : "/groceries?list=week" },
+    ...(friends ? [{ id: "friends" as const, label: "Friends", href: "/friends" }] : []),
   ];
 
   return (
@@ -60,11 +61,11 @@ function Tabs() {
   );
 }
 
-/** Floating tab pill: Plan | Recipes | Groceries. */
-export function BottomNav() {
+/** Floating tab pill: Plan | Recipes | Groceries, and Friends for someone signed in. */
+export function BottomNav({ friends = false }: { friends?: boolean }) {
   return (
     <Suspense>
-      <Tabs />
+      <Tabs friends={friends} />
     </Suspense>
   );
 }
