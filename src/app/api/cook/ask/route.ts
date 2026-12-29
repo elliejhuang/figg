@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { spendClaude } from "@/lib/auth/ai-use";
-import { meOrNull } from "@/lib/auth/me";
+import { hasVoice, meOrNull } from "@/lib/auth/me";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
@@ -48,7 +48,9 @@ export function GET(request: Request) {
  * Without ANTHROPIC_API_KEY this answers 503 and the screen says it can't help.
  */
 export async function POST(request: Request) {
-  if ((await meOrNull()) === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  const personId = await meOrNull();
+  if (personId === null) return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  if (!hasVoice(personId)) return NextResponse.json({ error: "Not available." }, { status: 403 });
   if (!process.env.ANTHROPIC_API_KEY) {
     return NextResponse.json({ error: "Not set up." }, { status: 503 });
   }

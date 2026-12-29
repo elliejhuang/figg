@@ -43,7 +43,8 @@ type Props = {
   meal: DeckMeal;
   open: boolean;
   reduced: boolean;
-  cookHref: string;
+  /** The cooking screen, or null for someone without voice mode. */
+  cookHref: string | null;
   /** Which way this card is resting open, if it is. The deck owns it so only one card is open at a time. */
   swiped: SwipeSide | null;
   onSwiped(side: SwipeSide | null): void;
@@ -393,7 +394,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
 
         {/* The open card's way into cooking it: in the corner beside the meal label, clear of the title, so nothing moves when it
             appears. Only the open card has one, since every orb on the page keeps animating. */}
-        {open && (
+        {open && cookHref && (
           <VoiceLink href={`${cookHref}?page=ingredients`} label="Start cooking" onOpen={async () => face.current && growFromCard(meal.id, face.current)} size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
         )}
 

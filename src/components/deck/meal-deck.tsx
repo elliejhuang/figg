@@ -86,6 +86,7 @@ export function MealDeck({
   initialCooked,
   importHref,
   cookHref = (id) => `/cook/${id}`,
+  voice = true,
 }: {
   data: DeckData;
   actions: DeckActions;
@@ -95,6 +96,8 @@ export function MealDeck({
   importHref?: string;
   /** Where a card or the voice button goes. */
   cookHref?: (mealId: number) => string;
+  /** Whether this person has voice mode. Without it an open card has no way into the cooking screen. */
+  voice?: boolean;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -472,7 +475,7 @@ export function MealDeck({
                   meal={m}
                   open={openId === m.id}
                   reduced={reduced}
-                  cookHref={cookHref(m.id)}
+                  cookHref={voice ? cookHref(m.id) : null}
                   swiped={swiped?.id === m.id ? swiped.side : null}
                   onSwiped={(side) => setSwiped(side && { id: m.id, side })}
                   onToggle={(el) => toggle(m.id, el)}
