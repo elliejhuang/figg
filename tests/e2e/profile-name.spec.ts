@@ -1,6 +1,6 @@
 /** Dec 28: what the separate check of the profile card found. A name is never lost, and Plan next week doesn't jump. */
 import { expect, test, type Page } from "@playwright/test";
-import { DS, pinClock, reseed, sandboxQuery as sql } from "./helpers";
+import { DS, openFig, pinClock, reseed, sandboxQuery as sql } from "./helpers";
 
 test.use({ viewport: { width: 390, height: 844 } });
 test.skip(process.env.ACCOUNTS === "on", "for a server with accounts off");
@@ -50,6 +50,7 @@ test("picking a plate doesn't hide that the name wasn't saved", async ({ page })
   await nameBox(page).blur();
   const warning = page.getByRole("main").getByRole("alert");
   await expect(warning).toContainText("That didn’t go through");
+  await openFig(page);
   await page.getByRole("radio", { name: "Petals" }).or(page.getByRole("button", { name: "Petals" })).first().click();
   await page.waitForTimeout(500);
   await expect(warning).toContainText("That didn’t go through");

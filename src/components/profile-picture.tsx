@@ -9,7 +9,6 @@ import { isPlate, type PlateName } from "@/lib/plates";
 import { FigFace } from "./fig";
 import { Plate } from "./plate";
 import { PlatePicker } from "./plate-picker";
-import { fieldTitle } from "./week-checkin/styles";
 
 /* The plate and the fig, kept on this device. */
 const watching = new Set<() => void>();
@@ -55,15 +54,18 @@ const ring = (on: boolean) => (on ? "shadow-[0_0_0_2px_white,0_0_0_4px_var(--col
 const row = "-mx-5 flex gap-3 overflow-x-auto px-5 py-1.5 [scrollbar-width:none]";
 const named = (name: string) => name[0].toUpperCase() + name.slice(1);
 
+/** What each row of choices is called, inside "Your fig". */
+export const pickTitle = "text-[13px] leading-5 text-secondary";
+
 const PARTS: [FigPart, string][] = [["skin", "Skin"], ["inside", "Inside"], ["background", "Background"]];
 
 /** Ellie, Dec 28: "I like this idea that u customize a figg as ur pfp instead of a real photo". */
 export function ProfileFigPicker({ onError }: { onError(message: string): void }) {
   const fig = useFig();
   const keep = useKeepFig(onError);
-  return PARTS.map(([part, label], i) => (
-    <div key={part} className={clsx(i > 0 && "mt-2")}>
-      <p aria-hidden className="text-[13px] leading-5 text-secondary">{label}</p>
+  return PARTS.map(([part, label]) => (
+    <div key={part}>
+      <h3 className={pickTitle}>{label}</h3>
       <div role="radiogroup" aria-label={label} className={row}>
         {Object.entries(FIG_PARTS[part]).map(([name, color]) => {
           const wearing = { ...fig, [part]: name } as ProfileFig;
@@ -96,7 +98,7 @@ export function PageColorPicker({ titleId, onError }: { titleId: string; onError
   return (
     <>
       <div className="flex min-h-11 items-center justify-between">
-        <h2 id={titleId} className={fieldTitle}>Page color</h2>
+        <h3 id={titleId} className={pickTitle}>Page color</h3>
         {fig.page && (
           <button
             type="button"
@@ -133,8 +135,11 @@ export function PageColorPicker({ titleId, onError }: { titleId: string; onError
 /** Ellie, Dec 27: "I kind of want to be able to add a little plate to your own profile". */
 export function ProfilePlate({ onError }: { onError(message: string): void }) {
   const plate = usePlate();
+  const known = useKnown();
   return (
     <PlatePicker<PlateName | null>
+      // Drawn afresh once the plate can be read, so the row starts with it in view.
+      key={String(known)}
       none
       value={plate}
       onChange={(next) => {

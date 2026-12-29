@@ -4,7 +4,7 @@
  * the background color of the Figg specifically". The layout is the one she picked in Paper (J1).
  */
 import { expect, test, type Page } from "@playwright/test";
-import { DS, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
+import { DS, openFig, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
 import { FIG_COLOR } from "../../src/lib/app-icon";
 import { FIG_PARTS } from "../../src/lib/profile-fig";
 
@@ -24,12 +24,14 @@ test("she starts as Figg, and each colour picked shows at once, everywhere, and 
   const errors = watchErrors(page);
   await page.goto(`/account?${DS}`);
   for (const c of [FIG_COLOR.skin, FIG_COLOR.flesh, FIG_COLOR.ground]) await wears(page, "[data-profile-photo]", c);
+  await openFig(page);
   await pick(page, "Skin", "Green").click();
   await pick(page, "Inside", "Pink").click();
   await pick(page, "Background", "Sky").click();
   const mine = [FIG_PARTS.skin.green, FIG_PARTS.inside.pink, background.sky];
   for (const c of mine) await wears(page, "[data-profile-photo]", c);
   await page.reload();
+  await openFig(page);
   await expect(pick(page, "Skin", "Green")).toBeChecked();
   await page.getByRole("link", { name: "Back to your profile" }).click();
   for (const c of mine) await wears(page, "[data-profile-card]", c);
@@ -41,6 +43,7 @@ test("she starts as Figg, and each colour picked shows at once, everywhere, and 
 test("the page is the fig's background until another colour is picked, and Match my fig goes back", async ({ page }) => {
   await page.goto(`/account?${DS}`);
   await pageIs(page, background.rose);
+  await openFig(page);
   const match = page.getByRole("button", { name: "Match my fig" });
   await expect(match).toHaveCount(0);
   await pick(page, "Background", "Honey").click();
@@ -59,12 +62,34 @@ test("the page is the fig's background until another colour is picked, and Match
   await pageIs(page, background.lilac);
 
   await page.getByRole("link", { name: "Edit profile" }).click();
+  await openFig(page);
   await match.click();
   await pageIs(page, background.sage);
   await expect(match).toHaveCount(0);
   await expect(pick(page, "Page color", "Sage")).toBeFocused(); // the button has gone, so focus isn't lost with it
   await pick(page, "Background", "Peach").click();
   await pageIs(page, background.peach);
+});
+
+test("Your fig starts closed with About me in reach, and opens and closes in place", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("recipe-box:profile-plate@1", "petals"));
+  await page.goto(`/account?${DS}`);
+  const fig = page.getByRole("button", { name: /^Your fig/ });
+  const sets = page.getByRole("radiogroup", { name: /^(Skin|Inside|Background|Plate|Page color)$/ });
+  await expect(fig).toHaveAttribute("aria-expanded", "false");
+  await expect(sets).toHaveCount(0);
+  const goals = page.getByRole("group", { name: "Goals" });
+  await expect(goals).toBeInViewport();
+  const top = async () => (await goals.boundingBox())!.y;
+  const closed = await top();
+
+  await openFig(page);
+  await expect(sets).toHaveCount(5);
+  await expect(pick(page, "Plate", "Petals")).toBeInViewport({ ratio: 1 }); // the last of ten, so its row starts scrolled to it
+  await expect.poll(top).toBeGreaterThan(closed + 300);
+  await fig.click();
+  await expect(sets).toHaveCount(0);
+  await expect.poll(top).toBe(closed);
 });
 
 test("there's no photo to add anywhere, and one saved before is neither shown nor thrown away", async ({ page }) => {
@@ -76,6 +101,7 @@ test("there's no photo to add anywhere, and one saved before is neither shown no
   for (const path of ["/account", "/profile", "/plan/import", "/"]) {
     await page.goto(`${path}?${DS}`);
     await wears(page, path === "/" || path === "/plan/import" ? "main" : "[data-profile-photo]", FIG_PARTS.skin.blue);
+    if (path === "/account") await openFig(page);
     await expect(page.getByRole("button", { name: /Change photo|Use my photo/ })).toHaveCount(0);
     await expect(page.locator(`img[src="${old}"]`)).toHaveCount(0);
     // The picture is only to look at.
@@ -121,6 +147,7 @@ test("nothing on either page is wider than a small phone", async ({ page }) => {
   for (const path of ["/profile", "/account"]) {
     await page.goto(`${path}?${DS}`);
     await expect(page.locator("[data-profile-photo]")).toBeVisible();
+    if (path === "/account") await openFig(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });

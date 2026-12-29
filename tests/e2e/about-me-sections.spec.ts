@@ -5,7 +5,7 @@
  * last week without "breakfast and how many minutes"; "a little plate" on the profile; and the meal's icon by "Recipes for".
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { DS, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
+import { DS, openFig, pinClock, reseed, sandboxQuery as sql, watchErrors } from "./helpers";
 
 const HEALTH = { data: { days: 28, weightLb: 138.2, weightAt: 1000, exerciseMinutes: 1000, steps: 200000, workouts: [] } };
 const LILAC = "rgb(232, 216, 238)", WHITE = "rgb(255, 255, 255)";
@@ -155,6 +155,7 @@ test("last week's cards are just the item: no meal, no minutes", async ({ page }
 
 test("a plate picked on Edit profile goes round the photo there, on the profile and on Plan, and can come off", async ({ page }) => {
   await page.goto(`/account?${DS}`);
+  await openFig(page);
   const plates = page.getByRole("radiogroup", { name: "Plate" });
   await expect(plates.getByRole("radio", { name: "No plate" })).toBeChecked();
   await expect(plates.getByRole("radio")).toHaveCount(10);
@@ -167,10 +168,12 @@ test("a plate picked on Edit profile goes round the photo there, on the profile 
   await page.goto(`/?${DS}`);
   await expect(page.getByRole("link", { name: "Your profile" }).locator("[data-plate]")).toHaveAttribute("data-plate", "cherries");
   await page.goto(`/account?${DS}`);
+  await openFig(page);
   await expect(plates.getByRole("radio", { name: "Cherries" })).toBeChecked();
   await plates.getByRole("radio", { name: "No plate" }).click();
   await expect(photo).toHaveCount(0);
   await page.reload();
+  await openFig(page);
   await expect(plates.getByRole("radio", { name: "No plate" })).toBeChecked();
 });
 

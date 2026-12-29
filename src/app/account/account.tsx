@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, Pencil } from "lucide-react";
+import { ChevronDown, ChevronLeft, Pencil } from "lucide-react";
 import { clsx } from "clsx";
 import { AboutMe } from "@/components/week-checkin/about-me";
+import { Fold } from "@/components/week-checkin/fold";
 import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
-import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor } from "@/components/profile-picture";
+import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor, pickTitle } from "@/components/profile-picture";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
@@ -43,6 +44,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
   const problemAt = (at: Place, text: string | null) => setErrors((e) => ({ ...e, [at]: text }));
   const checkin = useSavedCheckin();
   const [toast, setToast] = useState<string | null>(null);
+  const [figOpen, setFigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const saved = useRef(name);
@@ -137,21 +139,35 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
       </ProfileTop>
       {problem("name")}
 
-      <section aria-labelledby="your-fig" className="mt-5">
-        <h2 id="your-fig" className={fieldTitle}>Your fig</h2>
-        <div className="mt-2"><ProfileFigPicker onError={(text) => problemAt("fig", text)} /></div>
-        {problem("fig")}
-      </section>
-
-      <section aria-labelledby="your-plate" className="mt-6">
-        <h2 id="your-plate" className={fieldTitle}>Your plate</h2>
-        <div className="mt-1"><ProfilePlate onError={(text) => problemAt("plate", text)} /></div>
-        {problem("plate")}
-      </section>
-
-      <section aria-labelledby="page-color" className="mt-3">
-        <PageColorPicker titleId="page-color" onError={(text) => problemAt("page", text)} />
-        {problem("page")}
+      {/* Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least". Closed to start: the fig above already shows what's picked. */}
+      <section aria-labelledby="your-fig" className="mt-5 rounded-[24px] bg-card px-5">
+        <h2 id="your-fig">
+          <button type="button" aria-expanded={figOpen} aria-controls="fig-panel" onClick={() => setFigOpen((o) => !o)} className="flex w-full items-center justify-between gap-4 rounded-xl py-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
+            <span className="min-w-0">
+              <span className={clsx("block", fieldTitle)}>Your fig</span>{" "}
+              <span className="mt-0.5 block text-[13px] leading-5 text-secondary">Colors, plate and page color</span>
+            </span>
+            <ChevronDown aria-hidden size={20} strokeWidth={1.75} className={clsx("shrink-0 text-secondary transition-transform duration-300 motion-reduce:transition-none", figOpen && "rotate-180")} />
+          </button>
+        </h2>
+        {/* With the fold's own 4px, the rows of colours run to the edges of the card. */}
+        <div className="-mx-4">
+          <Fold id="fig-panel" open={figOpen}>
+            <div className="flex flex-col gap-2 px-4 pb-4">
+              <ProfileFigPicker onError={(text) => problemAt("fig", text)} />
+              {problem("fig")}
+              <div>
+                <h3 className={pickTitle}>Plate</h3>
+                <ProfilePlate onError={(text) => problemAt("plate", text)} />
+                {problem("plate")}
+              </div>
+              <div>
+                <PageColorPicker titleId="page-color" onError={(text) => problemAt("page", text)} />
+                {problem("page")}
+              </div>
+            </div>
+          </Fold>
+        </div>
       </section>
 
       <div className="mt-6">
