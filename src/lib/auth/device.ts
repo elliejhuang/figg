@@ -1,5 +1,5 @@
 /**
- * Some things live on the phone, not in the database: the check-in draft, the profile photo, the voice log, the Health
+ * Some things live on the phone, not in the database: the check-in draft, the fig and its plate, the voice log, the Health
  * link. When someone else signs in on the same phone, theirs are put away under their id and the new person's come back.
  * This runs as the page starts, before anything reads them. Until accounts, everything on a phone was person 1's.
  */

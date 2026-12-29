@@ -37,17 +37,17 @@ export const FigSlice = memo(function FigSlice({ className }: { className?: stri
   );
 });
 
-/** The app icon's fig, eyes and all, in any colours. Fills its box. */
-export function FigFace({ colors }: { colors: typeof FIG_COLOR }) {
+/** The app icon's fig, eyes and all, in any colours. Fills its box. `peeking`: bigger, up from the bottom edge, and looking to the right. */
+export function FigFace({ colors, peeking = false }: { colors: typeof FIG_COLOR; peeking?: boolean }) {
+  const pupils = peeking ? [42.5, 64.5] : [35.5, 57.5];
   return (
     <svg aria-hidden data-fig="face" viewBox="0 0 100 100" className="size-full">
       <rect width="100" height="100" fill={colors.ground} />
-      <g transform="translate(7 6) scale(0.86)">
+      <g transform={peeking ? "translate(-5.1 7.4) scale(1.103)" : "translate(7 6) scale(0.86)"}>
         <FigBody colors={colors} />
         <circle cx="39" cy="64" r="9" fill="#fff" />
         <circle cx="61" cy="64" r="9" fill="#fff" />
-        <circle cx="35.5" cy="64" r="5" fill={colors.pupil} />
-        <circle cx="57.5" cy="64" r="5" fill={colors.pupil} />
+        {pupils.map((x) => <circle key={x} cx={x} cy="64" r="5" fill={colors.pupil} />)}
       </g>
     </svg>
   );

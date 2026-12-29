@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { PLAN_NEXT_WEEK, PlanPlate } from "./plan-next-week";
 import { Plus } from "lucide-react";
-import { ProfileLink } from "../profile-photo";
+import { ProfileLink } from "../profile-picture";
 
 const base = "inline-flex min-h-11 items-center gap-1.5 rounded-btn px-3.5 text-[13px] leading-5 font-medium";
 const pill = `${base} bg-black/[0.05] text-ink hover:bg-black/[0.09]`;

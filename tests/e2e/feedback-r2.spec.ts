@@ -389,7 +389,6 @@ test("R2-15 Text contrast: every piece of text on the page is at least 4.5:1", a
     ["How textbox", page.getByRole("textbox", { name: "How last week went" })],
     ["Leftovers textbox", page.getByRole("textbox", { name: LEFT })],
     ["About me row", aboutYou(page)],
-    ["Change photo", page.getByRole("button", { name: "Change photo" })],
     ["Food I like", page.getByRole("textbox", { name: "Food I like" })],
     ["Food I avoid", page.getByRole("textbox", { name: "Food I avoid" })],
     ["Additional notes", page.getByRole("textbox", { name: "Additional notes" })],

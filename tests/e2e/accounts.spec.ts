@@ -113,7 +113,7 @@ test("the first person signs in to everything they had, and a friend starts with
   expect(await page.evaluate(() => localStorage.getItem("recipe-box:voice-log@1"))).toBe('["ana"]');
 });
 
-test("the photo and About me on the account page are the ones Plan next week uses", async ({ page }) => {
+test("the fig and About me on the account page are the ones Plan next week uses", async ({ page }) => {
   sql("update people set code_sent_at = null");
   await page.goto("/account");
   await signIn(page, "ana@example.com");
@@ -144,11 +144,9 @@ test("the photo and About me on the account page are the ones Plan next week use
 
   await page.goto("/account");
   await expect(page.getByLabel("Food I like")).toHaveValue("figs");
-  const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Change photo" }).click();
-  await (await chooser).setFiles({ name: "me.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="#dde8d0"/><circle cx="150" cy="120" r="55" fill="#7f9a6a"/><circle cx="150" cy="290" r="100" fill="#7f9a6a"/></svg>') });
-  await page.getByRole("button", { name: "Save" }).click();
-  await expect(page.locator("[data-profile-photo] img")).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { name: "Blue" }).click();
+  const blue = page.locator('[data-profile-photo] [data-fig="face"] [fill="#3f5a86"]').first();
+  await expect(blue).toBeVisible();
   await page.goto("/plan/import");
-  await expect(page.locator("[data-profile-photo] img")).toBeVisible();
+  await expect(blue).toBeVisible();
 });

@@ -92,34 +92,6 @@ test("R9-w4 Recipe history: one card per dish, from any week, with its latest ra
   expect(sql("select rating from plan_meals where plan_key = 'mon-lunch'")).toBe("4");
 });
 
-test("R9-w5 the profile photo opens in a sheet to move and zoom, and can be adjusted again later", async ({ page }) => {
-  await week(page);
-  const photo = page.getByRole("button", { name: "Change photo" });
-  const chooser = page.waitForEvent("filechooser");
-  await photo.click();
-  // Red on the left half, blue on the right.
-  await (await chooser).setFiles({ name: "me.svg", mimeType: "image/svg+xml", buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="800" height="400"><rect width="400" height="400" fill="#f00"/><rect x="400" width="400" height="400" fill="#00f"/></svg>`) });
-  const sheet = page.getByRole("dialog", { name: "Edit photo" });
-  await expect(sheet).toBeVisible();
-  const b = await box(page.locator("[data-photo-stage]"));
-  await page.mouse.move(b.x + 40, b.y + 90);
-  await page.mouse.down();
-  await page.mouse.move(b.x + 280, b.y + 90, { steps: 8 }); // drags the red side into the circle
-  await page.mouse.up();
-  await sheet.getByRole("slider", { name: "Zoom" }).fill("1.5");
-  await sheet.getByRole("button", { name: "Save photo" }).click();
-  await expect(sheet).toHaveCount(0);
-  const middle = await photo.locator("img").evaluate((i: HTMLImageElement) => { const c = document.createElement("canvas"); c.width = c.height = 1; const x = c.getContext("2d")!; x.drawImage(i, 128, 128, 1, 1, 0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; });
-  expect(middle[0]).toBeGreaterThan(200);
-  expect(middle[2]).toBeLessThan(60);
-  await page.reload();
-  await expect(photo.locator("img")).toBeVisible();
-  await photo.click();
-  await expect(sheet.getByRole("slider", { name: "Zoom" })).toHaveValue("1.5");
-  await sheet.getByRole("button", { name: "Close without saving" }).click();
-  await expect(sheet).toHaveCount(0);
-});
-
 test("R9-w6 the season menu works from the keyboard and closes on a tap outside", async ({ page }) => {
   await week(page);
   const season = page.getByRole("combobox", { name: "Season" });

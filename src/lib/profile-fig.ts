@@ -10,10 +10,11 @@ export const FIG_PARTS = {
 const SEED: Record<keyof (typeof FIG_PARTS)["inside"], string> = { red: FIG_COLOR.seed, pink: "#fbc6cf", orange: "#f8b48d", yellow: "#fbe3a3", lilac: "#cfbde2", green: "#cfe0b6" };
 
 export type FigPart = keyof typeof FIG_PARTS;
-/** `on` is false while her photo is shown instead. */
-export type ProfileFig = { [P in FigPart]: keyof (typeof FIG_PARTS)[P] } & { on: boolean };
+export type PageColor = keyof (typeof FIG_PARTS)["background"];
+/** `page` is the colour behind her profile, or null while it matches the fig's own background. */
+export type ProfileFig = { [P in FigPart]: keyof (typeof FIG_PARTS)[P] } & { page: PageColor | null };
 
-export const FIGG: ProfileFig = { skin: "purple", inside: "red", background: "rose", on: false };
+export const FIGG: ProfileFig = { skin: "purple", inside: "red", background: "rose", page: null };
 
 /** The fig as saved on this device. Anything it doesn't know goes back to Figg's own. */
 export function readFig(saved: string | null): ProfileFig {
@@ -22,7 +23,8 @@ export function readFig(saved: string | null): ProfileFig {
     o = (JSON.parse(saved ?? "") as Record<string, unknown> | null) ?? {};
   } catch {}
   const known = <P extends FigPart>(part: P) => (typeof o[part] === "string" && Object.hasOwn(FIG_PARTS[part], o[part]) ? o[part] : FIGG[part]) as ProfileFig[P];
-  return { skin: known("skin"), inside: known("inside"), background: known("background"), on: o.on === true };
+  const page = typeof o.page === "string" && Object.hasOwn(FIG_PARTS.background, o.page) ? (o.page as PageColor) : null;
+  return { skin: known("skin"), inside: known("inside"), background: known("background"), page };
 }
 
 export const figColors = (fig: ProfileFig) => ({
@@ -32,3 +34,5 @@ export const figColors = (fig: ProfileFig) => ({
   seed: SEED[fig.inside],
   ground: FIG_PARTS.background[fig.background],
 });
+
+export const pageColor = (fig: ProfileFig) => FIG_PARTS.background[fig.page ?? fig.background];
