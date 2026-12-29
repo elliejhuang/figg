@@ -36,6 +36,9 @@ const ACTIVITY_LOOK: Record<(typeof ACTIVITY)[number], Look> = {
  * Feedback r8: "still really cramped and not spacey enough ... find a design reference". The reference is Headspace's
  * choice screen from her inspiration folder: full-width rounded choices, 50pt tall and 15pt apart, 23pt from the edges.
  */
+/** What each is called, where it's kept, and what its empty box suggests. */
+const FOOD = [["Food I like", "prefs", "Meals, flavors, ingredients"], ["Food I avoid", "avoid", "Allergies, or things you just don’t like"]] as const;
+
 const field = "flex w-full items-center gap-4 rounded-xl py-3.5 text-left text-ink";
 const name = `block ${fieldTitle}`;
 const tile = "flex min-h-14 w-full items-center gap-3.5 rounded-[18px] px-5 text-left text-[16px] leading-6 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ink";
@@ -322,7 +325,17 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
         )}
         {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
       </div>
-      {([["Food I like", "prefs"], ["Food I avoid", "avoid"]] as const).map(([label, key]) => (
+      {/* Ellie, Dec 28, of Edit profile: these "feel like they should be text boxes, not text lines". */}
+      {bare ? (
+        <div className="flex flex-col gap-4 pt-3.5">
+          {FOOD.map(([label, key, hint]) => (
+            <label key={key} className="block cursor-text">
+              <span className={name}>{label}</span>
+              <textarea aria-label={label} placeholder={hint} value={state[key]} onChange={(e) => patch({ [key]: e.target.value })} className="mt-2 block min-h-20 w-full resize-none rounded-btn border-0 bg-card px-4 py-3 text-[15px] leading-6 text-ink [field-sizing:content] placeholder:text-secondary focus:outline-2 focus:outline-ink" />
+            </label>
+          ))}
+        </div>
+      ) : FOOD.map(([label, key]) => (
         <label key={key} className={clsx(field, "cursor-text")}>
           <span className="min-w-0 flex-1">
             <span className={name}>{label}</span>

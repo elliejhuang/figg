@@ -5,7 +5,7 @@
  */
 import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { DS, SANDBOX_TODAY, watchErrors } from "./helpers";
+import { DS, openFig, SANDBOX_TODAY, watchErrors } from "./helpers";
 
 const on = process.env.ACCOUNTS === "on";
 const sql = (q: string) => execSync(`bash -c 'source tests/sandbox/env.sh 2>/dev/null && $PG_BIN/psql -qtA $DATABASE_URL'`, { input: q }).toString().trim();
@@ -236,9 +236,8 @@ test.describe("with accounts on", () => {
     const KEY = "recipe-box:profile-fig@1";
     const pick = async (on: Page, skin: string) => {
       await on.goto("/account");
-      const skins = on.getByRole("radiogroup", { name: "Skin" });
-      if (!(await skins.isVisible())) await on.getByRole("button", { name: /^Your fig/ }).click({ timeout: 3000 }).catch(() => {});
-      await skins.getByRole("radio", { name: skin }).click();
+      await openFig(on);
+      await on.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { name: skin }).click();
       await expect.poll(() => sql("select fig from faces where person_id = 1")).toContain(`"skin":"${skin.toLowerCase()}"`);
     };
     await pick(page, "Green");
