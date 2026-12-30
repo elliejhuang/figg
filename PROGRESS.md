@@ -41,6 +41,13 @@ Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is fil
 - A long name wraps and pushes the fig and the meals down (Ellie: "fine for long names for now").
 - Tests: `profile-fig.spec.ts`, `profile-card.spec.ts`. The locked tests about the photo were changed or taken out with it.
 
+In review (branch `claude/project-thread-13onyr`; Ellie, Dec 29: "a slider of like showing how much new recipes you want to try versus old ones", "make it like a fun interaction", "what percent you want to be like new things"): "Try something new?" on Plan next week, above "Anything coming up?".
+
+- A thick line whose handle is a small plate cut in ten; each ten percent serves a slice. The percent sits under the handle, between Favorites and All new, and an end's label makes way when the two would touch. Ellie picked it on Dec 30 from three rounds of pictures: the first one, Figg walking along ten plates, was "clunky and big", and she wanted a thicker line, a thinner section and no words on the line. A tap sends the plate there; keys and VoiceOver use the range input underneath. Scrolling the page past it doesn't move it.
+- What it shows is always what Claude is told, so it starts at a real number: 30%, a guess of ours. Putting it on Plan next week was our guess too. It counts different recipes, not meals, and leaves out alternates. If there aren't enough old recipes, Claude fills in with new ones.
+- The goal Try new foods now asks for new ingredients only, because the slider says how many recipes are new.
+- Kept on the phone with the rest of the check-in (`newShare`). Code: `lib/plan/new-share.ts`, `week-checkin/new-share.tsx`. Tests: `new-share.test.ts`, `new-share.spec.ts` (not locked). Not tried on an iPhone.
+
 Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
 
 Live but switched off, like accounts (PR #67, merged Dec 29): friends. Ellie picked the screens from mockups in Paper.

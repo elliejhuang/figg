@@ -1,0 +1,102 @@
+.card {
+  position: relative;
+  border-radius: 24px;
+  background: #fff;
+  padding: 10px 16px;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.card:active {
+  cursor: grabbing;
+}
+.card:has(:focus-visible) {
+  outline: 2px solid var(--color-ink);
+}
+.line {
+  position: absolute;
+  inset: 7px 0;
+  overflow: hidden;
+  border-radius: 15px;
+  background: var(--color-pill);
+}
+/* As long as the line and waiting off its left end, so moving by a percent of itself is moving by a percent of the line. */
+.fill {
+  position: absolute;
+  inset: 0;
+  left: -100%;
+  width: 100%;
+  background: var(--color-plum);
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+/* The same trick for the handle and the percent under it: they sit at the right end of something as wide as the way they go.
+   It waits to the left, because off to the right it would make the page scroll sideways. */
+.seat {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 100%;
+  width: 100%;
+  pointer-events: none;
+  transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.held .fill,
+.held .seat {
+  transition: none;
+}
+.handle {
+  position: absolute;
+  top: 0;
+  right: -22px;
+  width: 44px;
+  height: 44px;
+}
+.slice {
+  opacity: 0;
+  transform: scale(0.4);
+  transform-origin: 100px 100px;
+  transition: opacity 120ms ease-out, transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.served {
+  opacity: 1;
+  transform: none;
+}
+.labels {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-secondary);
+}
+.labels > span,
+.percent {
+  transition: opacity 150ms ease-out;
+}
+.on,
+.percent {
+  color: var(--color-ink);
+  font-weight: 500;
+}
+.percent {
+  position: absolute;
+  right: -40px;
+  width: 80px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.labels .away {
+  opacity: 0;
+}
+/* On the smallest phones the two would touch at 30%. */
+@media (max-width: 359px) {
+  .labels .awayIfNarrow {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fill, .seat, .slice, .labels > span, .percent {
+    transition: none;
+  }
+}
