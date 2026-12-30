@@ -1,4 +1,4 @@
-/** Ellie, Dec 29: "a slider of like showing how much new recipes you want to try versus old ones, and kind of make it like a fun interaction". */
+/** Ellie, Dec 29: "a slider of like showing how much new recipes you want to try versus old ones". Dec 30: a plate cut in slices for its handle. */
 import { expect, test, type Page } from "@playwright/test";
 import { DS, pinClock, reseed, watchErrors } from "./helpers";
 
@@ -12,28 +12,29 @@ async function open(page: Page) {
   await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
 }
 const slider = (page: Page) => page.getByRole("slider", { name: "New recipes next week" });
-const painted = (page: Page) => page.locator('[data-new-share] [data-new="true"]');
-/** A spot over the plates, `percent` of the way along them. */
+const slices = (page: Page) => page.locator('[data-new-share] [data-slice="true"]');
+/** A spot on the line, `percent` of the way along it. */
 async function spot(page: Page, percent: number) {
-  const plates = page.locator("[data-new-share] [data-new]");
-  await plates.first().scrollIntoViewIfNeeded();
-  const [a, b] = [(await plates.first().boundingBox())!, (await plates.last().boundingBox())!];
-  return { x: a.x + ((b.x + b.width - a.x) * percent) / 100, y: a.y + a.height / 2 };
+  const line = page.locator("[data-new-share] [data-track]");
+  await line.scrollIntoViewIfNeeded();
+  const box = (await line.boundingBox())!;
+  return { x: box.x + (box.width * percent) / 100, y: box.y + box.height / 2 };
 }
 
-test("dragging Figg turns the plates, and the percent is kept and goes to Claude", async ({ page }) => {
+test("dragging the plate serves its slices, and the percent is kept and goes to Claude", async ({ page }) => {
   const errors = watchErrors(page);
   await open(page);
   await expect(slider(page)).toHaveValue("30");
-  await expect(painted(page)).toHaveCount(3);
+  await expect(slices(page)).toHaveCount(3);
 
   const [from, to] = [await spot(page, 30), await spot(page, 70)];
-  await page.mouse.move(from.x, from.y - 30);
+  await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  await page.mouse.move(to.x, to.y - 30, { steps: 12 });
-  await expect(painted(page)).toHaveCount(7);
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await expect(slices(page)).toHaveCount(7);
   await page.mouse.up();
   await expect(slider(page)).toHaveValue("70");
+  await expect(page.getByText("70% new", { exact: true })).toBeInViewport();
   await page.waitForTimeout(400);
 
   await page.reload();
@@ -45,7 +46,7 @@ test("dragging Figg turns the plates, and the percent is kept and goes to Claude
   expect(errors).toEqual([]);
 });
 
-test("a tap sends Figg there, and the arrow keys move it too", async ({ page }) => {
+test("a tap sends the plate there, and the arrow keys move it too", async ({ page }) => {
   await open(page);
   const there = await spot(page, 90);
   await page.touchscreen.tap(there.x, there.y);
@@ -55,10 +56,10 @@ test("a tap sends Figg there, and the arrow keys move it too", async ({ page }) 
   await expect(slider(page)).toHaveAttribute("aria-valuetext", "Everything new");
   await page.keyboard.press("Home");
   await expect(slider(page)).toHaveAttribute("aria-valuetext", "All old favorites");
-  await expect(painted(page)).toHaveCount(0);
+  await expect(slices(page)).toHaveCount(0);
 });
 
-test("scrolling the page with a finger on Figg doesn't move it", async ({ page }) => {
+test("scrolling the page with a finger on the line doesn't move it", async ({ page }) => {
   await open(page);
   const at = await spot(page, 80);
   const before = await page.evaluate(() => scrollY);
