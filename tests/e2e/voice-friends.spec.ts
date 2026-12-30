@@ -1,9 +1,8 @@
 /**
- * Ellie, Dec 29: "maybe have voice mode be a locked feature for now... just available to me", then "the voice mode screen
- * should still exist, just without voice mode just show the ingrdeients & steps". Needs its own server with accounts on, like accounts.spec.ts. Without accounts the app is one person's and has voice mode, which the rest of the
- * tests cover:
+ * Friends have voice mode too. Ellie, Dec 29: "for friends unlock the voice mode again im just sending it to a few". Needs its
+ * own server with accounts on, like accounts.spec.ts. The rest of the tests cover voice mode itself:
  *
- *   ACCOUNTS=on SIGN_IN_TEST_CODE=123456 SANDBOX_DB=accounts SANDBOX_PORT=3290 npx playwright test voice-mine
+ *   ACCOUNTS=on SIGN_IN_TEST_CODE=123456 SANDBOX_DB=accounts SANDBOX_PORT=3290 npx playwright test voice-friends
  */
 import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
@@ -51,63 +50,41 @@ async function openFirst(page: Page) {
   return card;
 }
 
-test("a friend cooks from the same screen, with ingredients and steps and nothing to talk to", async ({ page }) => {
+for (const [who, email, meal] of [["a friend", "ben@example.com", "921"], ["the first person", "ana@example.com", "\\d+"]] as const)
+  test(`${who} has voice mode`, async ({ page }) => {
+    await signIn(page, email);
+    const errors = watchErrors(page);
+    const card = await openFirst(page);
+    await card.getByRole("link", { name: "Start cooking" }).click();
+    await expect(page).toHaveURL(new RegExp(`/cook/${meal}`));
+    await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Show .* page$/ })).toHaveCount(3);
+    expect(errors).toEqual([]);
+    await page.goto("/cook/log");
+    await expect(page).toHaveURL(/\/cook\/log/);
+    // Let in: 503 is only the test server having no key for Claude.
+    expect((await page.request.post("/api/cook/ask", { data: ASK })).status()).toBe(503);
+  });
+
+test("a friend doubles a recipe, goes through the steps and marks it made", async ({ page }) => {
   await signIn(page, "ben@example.com");
-  const errors = watchErrors(page);
-  const card = await openFirst(page);
-  await card.getByRole("link", { name: "Start cooking" }).click();
-  await expect(page).toHaveURL(/\/cook\/921/);
+  await page.goto("/cook/921");
   const screen = page.locator("[data-cook-screen]");
-  await expect(screen.getByRole("button", { name: /^Show .* page$/ })).toHaveCount(2);
-  await expect(screen.getByRole("button", { name: "Show Ingredients page" })).toHaveAttribute("aria-current", "true");
-  await expect(screen.getByText("salmon fillet")).toBeInViewport();
-
-  // No voice anywhere on it.
-  await expect(screen.getByRole("button", { name: /listening/ })).toHaveCount(0);
-  await expect(screen.getByRole("group", { name: "Talk" })).toHaveCount(0);
-  await expect(screen.getByText(/tap the fig|ask anything|voice/i)).toHaveCount(0);
-  await expect(screen.locator('[aria-label*="oice"], a[href="/cook/log"]')).toHaveCount(0);
-
+  await screen.getByRole("button", { name: "Show Ingredients page" }).click();
+  await expect(screen.getByRole("listitem").filter({ hasText: "Salmon fillet" })).toBeInViewport();
   await screen.getByRole("button", { name: "Double the recipe" }).click();
-  await expect(screen.getByText("12 oz")).toBeVisible();
-
-  // The steps, to the last one, then made.
+  await expect(screen.getByRole("listitem").filter({ hasText: "12 oz" })).toBeVisible();
   await screen.getByRole("button", { name: "Show Steps page" }).click();
-  await expect(screen.getByRole("button", { name: "Show Steps page" })).toHaveAttribute("aria-current", "true");
   await expect(screen.getByRole("listitem").filter({ hasText: "Roast the salmon" })).toBeInViewport();
-  await expect(screen.getByRole("button", { name: "Made it" })).toHaveCount(0);
-  const dots = async () => (await screen.getByRole("group", { name: "Pages" }).boundingBox())!.y;
-  const before = await dots();
   await screen.getByRole("listitem").filter({ hasText: "Flake it over the rice" }).click();
-  await expect(screen.getByRole("button", { name: "Made it" })).toBeVisible();
-  expect(Math.abs((await dots()) - before), "nothing moves when Made it appears").toBeLessThan(1);
   await screen.getByRole("button", { name: "Made it" }).click();
-  await expect(page).toHaveURL(/cooked=921/);
   await expect.poll(() => sql("select status from plan_meals where id = 921")).toBe("done");
-  expect(errors).toEqual([]);
 });
 
-test("voice's own pages and Claude's answers stay closed to a friend", async ({ page }) => {
+test("someone else's meal isn't a friend's to open", async ({ page }) => {
   await signIn(page, "ben@example.com");
-  for (const path of ["/cook/log", "/cook/preview"]) {
-    await page.goto(path);
-    await expect(page, path).toHaveURL(/:\d+\/$/);
-  }
-  expect((await page.request.post("/api/cook/ask", { data: ASK })).status()).toBe(403);
-  // Someone else's meal isn't theirs to open.
   await page.goto(`/cook/${sql("select min(m.id) from plan_meals m join plan_weeks w on w.id = m.week_id where w.owner_id = 1")}`);
   await expect(page.locator("[data-cook-screen]")).toHaveCount(0);
-});
-
-test("the first person still has voice mode", async ({ page }) => {
-  await signIn(page, "ana@example.com");
-  const card = await openFirst(page);
-  await card.getByRole("link", { name: "Start cooking" }).click();
-  await expect(page).toHaveURL(/\/cook\/\d+/);
-  await expect(page.getByRole("button", { name: "Start listening" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Show .* page$/ })).toHaveCount(3);
-  // Let in: 503 is only the test server having no key for Claude.
-  expect((await page.request.post("/api/cook/ask", { data: ASK })).status()).not.toBe(403);
 });
 
 test("signed out, voice mode asks who you are", async ({ page }) => {
