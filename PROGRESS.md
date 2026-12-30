@@ -5,11 +5,17 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-30
-**Live version:** `main` after PR #79, deployed on Vercel.
+**Live version:** `main` after PR #81, deployed on Vercel.
 
 ## Now
 
-In review (Dec 30, branch `claude/project-thread-h8am87`): the photo on "How did it go?" sits on the recipe's plate, and with no photo yet the plate is empty (Ellie: "It should have the plate around it too").
+In review (Dec 30, branch `bottom-bar-plates`; Ellie picked it from mockups in Paper): the bottom bar's icons sit on little plates, like the meals on their cards (Ellie: "make the bottom icons match what we have today for like breakfast, lunch, snack, dinner").
+
+- Plan, Recipes and Groceries are redrawn with fewer, bolder shapes and the meals' purple line. The meal icons are unchanged.
+- Friends is two Figgs looking at each other, drawn like the app icon (Ellie: "make it look like the icon Figg"). Small, they have bigger eyes and no seeds, because outlined seeds had turned into teeth. From 64px they have the app icon's seeds.
+- The bar is 72px tall, from 68. Plates are smaller under 360px, so a word clears the round corners of its pill. Tests: `food-icons.spec.ts`.
+
+Live (PR #81, Dec 30): the photo on "How did it go?" sits on the recipe's plate, and with no photo yet the plate is empty (Ellie: "It should have the plate around it too").
 
 Live (PR #79, Dec 30): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.
 
@@ -39,7 +45,7 @@ In review (Dec 29, branch `claude/project-thread-jr2vzk`): the grocery list says
 - Renaming an item keeps its amount; typing "bell pepper, 3" changes both.
 - Tests: `tests/unit/buyable.test.ts`, `groceries-buyable.spec.ts`.
 
-In review (Dec 30, branch `claude/project-thread-5t1d79`): from Ellie's "The card on main page should go to the 'voice mode' page on tap. If it's alr expanded", "Change amts should go somewhere more intuitive also make ingredients and steps full width".
+Live (PR #80, Dec 30): from Ellie's "The card on main page should go to the 'voice mode' page on tap. If it's alr expanded", "Change amts should go somewhere more intuitive also make ingredients and steps full width".
 
 - Plan: a tap on a closed card opens it, and a tap on an open one goes to the cooking screen, on Ingredients or Steps, whichever the card was showing. The microphone still waits for a tap on the fig. "Show less" at the bottom closes a card (our addition, since the tap no longer does; words because of "I don't love the arrow").
 - ½×, 1×, 2× and 4× moved from under the ingredients to right above them, as one full-width switch that says "Makes 2 servings".
