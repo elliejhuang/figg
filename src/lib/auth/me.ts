@@ -15,11 +15,12 @@ import { hashToken, SESSION_COOKIE } from "./token";
 export const FIRST_PERSON = 1;
 
 /**
- * Talking to the cooking screen is only the first person's for now. Ellie, Dec 29: "the user flow isnt good yet so idk if
- * i want to put it out there yet", then "the voice mode screen should still exist, just without voice mode". Everyone
- * else gets its ingredients and steps. To open voice to everyone, return true.
+ * Who can talk to the cooking screen: everyone. Ellie, Dec 29: "for friends unlock the voice mode again im just sending it
+ * to a few". For only the first person again, make it `personId === FIRST_PERSON`: everyone else then gets the screen's
+ * ingredients and steps.
  */
-export const hasVoice = (personId: number) => personId === FIRST_PERSON;
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- kept so it can be locked again in one place
+export const hasVoice = (personId: number): boolean => true;
 
 export const accountsOn = () => process.env.ACCOUNTS === "on";
 
