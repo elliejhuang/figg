@@ -9,7 +9,7 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
-In review (Dec 30, branch `claude/project-thread-gix450`): a dish that's one of her recipes with a small change shows up as a variant of it, not a new recipe (Ellie: "it should just use my old turkey sandwich recipe and then like add oranges", "if it's like just like swapping out one ingredient, you should just add that as a swap"). **Run `0019_variants.sql` (one new column) on the live database before merging**: Plan reads the column.
+In review (Dec 30, branch `claude/project-thread-gix450`): a dish that's one of her recipes with a small change shows up as a variant of it, not a new recipe (Ellie: "it should just use my old turkey sandwich recipe and then like add oranges", "if it's like just like swapping out one ingredient, you should just add that as a swap"). `0019_variants.sql` (one new column) is already on the live database (Dec 30, with Ellie's OK).
 
 - What's different is counted, not scored as a percentage. One or two foods added, swapped or left out, cooked the same way, is a variant. Three, or another main cooking method, is a new recipe. `src/lib/plan/variant.ts` decides, for the import and its preview alike.
 - An add stays on that day's meal (`plan_meals.variant`), which says "+ oranges"; the recipe is untouched. A swap also becomes an option on the recipe's own ingredient, and only that day has it picked.
