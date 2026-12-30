@@ -204,4 +204,4 @@ export type MadeTime = CookedMeal & {
 export type SavedNumbers = { title: string; servings: number; calories: number; proteinG: number; carbsG: number | null; fatG: number; fiberG: number | null; /** On the wheel or made before, not just an option Claude once offered. */ known: boolean; /** What's in it and how it's made, to tell a variant of it. */ slots?: { options: SlotOption[] }[]; steps?: string[] };
 
 /** A variant as its recipe lists it, one line however often it was planned. */
-export type VariantLine = { /** The newest meal like it. */ mealId: number; label: string; date: string; made: boolean };
+export type VariantLine = { /** The newest meal like it. */ mealId: number; label: string; changes: Change[]; date: string; made: boolean };

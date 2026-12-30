@@ -909,7 +909,7 @@ export async function getVariants(recipeId: number): Promise<VariantLine[]> {
   for (const r of rows) {
     const label = labelOf(r);
     if (!label) continue;
-    const line = { mealId: r.id, label, date: r.date, made: r.status === "done" };
+    const line = { mealId: r.id, label, changes: changesOf(r), date: r.date, made: r.status === "done" };
     // The last time it was made says more than a day it's only planned for.
     if (!lines.has(label) || (line.made && !lines.get(label)!.made)) lines.set(label, line);
   }

@@ -529,12 +529,8 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
                     servings={count ?? loaded.recipe.servings}
                     onServings={changeServings}
                     edits={edits}
-                    extras={
-                      <>
-                        <Variants title="Sides" lines={loaded.variants.filter(isSide)} busy={splitting} onSplit={(v) => void splitVariant(v)} />
-                        <Variants title="Swaps" lines={loaded.variants.filter((v) => !isSide(v))} busy={splitting} onSplit={(v) => void splitVariant(v)} />
-                      </>
-                    }
+                    variants={loaded.variants}
+                    onSplit={{ busy: splitting, run: (v) => void splitVariant(v) }}
                   />
                 ) : (
                   <SheetSteps method={loaded.recipe.method} notes={loaded.recipe.notes} lastNote={loaded.lastNote} edits={stepEdits} />
@@ -589,34 +585,6 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
         {loaded && editing === "calories" && <Calories loaded={loaded} servings={count ?? loaded.recipe.servings} onSaved={reload} onClose={() => setEditing(null)} />}
       </div>
     </div>
-  );
-}
-
-const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-
-/** Only something added, nothing swapped or left out. */
-const isSide = (v: VariantLine) => v.label.startsWith("+ ");
-
-/** Ellie, Dec 30: "maybe call it sides and put it above the serving". A swap isn't a side, so those have their own heading. */
-function Variants({ title, lines, busy, onSplit }: { title: string; lines: VariantLine[]; busy: boolean; onSplit(v: VariantLine): void }) {
-  if (!lines.length) return null;
-  return (
-    <section data-variants aria-label={title} className="mt-6">
-      <h3 className="text-[13px] leading-5 text-fig">{title}</h3>
-      <ul>
-        {lines.map((v) => (
-          <li key={v.mealId} className="flex min-h-14 items-center gap-3 py-1.5">
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] leading-5 text-ink [overflow-wrap:anywhere]">{v.label}</span>
-              <span className="block text-[13px] leading-5 text-fig">{`${v.made ? "Made" : "Planned for"} ${shortDay(v.date)}`}</span>
-            </span>
-            <button type="button" disabled={busy} aria-label={`Make it its own recipe: ${v.label}`} onClick={() => onSplit(v)} className="h-11 shrink-0 rounded-btn bg-white/60 px-4 text-[13px] leading-5 font-medium text-ink hover:bg-white/80 focus-visible:outline-ink disabled:opacity-50">
-              Make it its own recipe
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

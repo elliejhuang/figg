@@ -107,13 +107,17 @@ test("V-3 the recipe lists its variants, and one can be split out and put back",
   const sheet = page.getByRole("dialog", { name: "Turkey sandwich" });
   const variants = sheet.getByRole("region", { name: "Sides" });
   await expect(variants.getByRole("listitem")).toHaveCount(1);
-  await expect(variants).toContainText("+ oranges");
+  await expect(variants).toContainText("oranges");
   const servings = sheet.getByRole("group", { name: "Servings" });
   expect((await variants.boundingBox())!.y, "above the servings").toBeLessThan((await servings.boundingBox())!.y);
   await expect(sheet.getByRole("region", { name: "Swaps" })).toHaveCount(0);
   await servings.scrollIntoViewIfNeeded();
   await shot(page, "recipe-variants");
 
+  await expect(sheet.getByText("+ oranges"), "the only plus is Add ingredient's").toHaveCount(0);
+  await variants.getByRole("button", { name: /oranges/ }).first().click();
+  await servings.scrollIntoViewIfNeeded();
+  await shot(page, "recipe-side-open");
   await variants.getByRole("button", { name: "Make it its own recipe: + oranges" }).click();
   await expect(sheet.getByText("Now its own recipe")).toBeVisible();
   await expect(variants).toHaveCount(0);
@@ -125,7 +129,7 @@ test("V-3 the recipe lists its variants, and one can be split out and put back",
   expect(sql(`select count(*) from list_recipes where recipe_id = ${latest("wed-lunch", "recipe_id")}`), "on the wheel, like the one it came from").toBe("1");
 
   await sheet.getByRole("button", { name: "Undo" }).click();
-  await expect(variants).toContainText("+ oranges");
+  await expect(variants).toContainText("oranges");
   expect(count("recipes")).toBe(before);
   expect(latest("wed-lunch", "title || ' ' || recipe_id")).toBe(`Turkey sandwich ${recipe}`);
   expect(latest("wed-lunch", "calories")).toBe(kcal);
@@ -172,14 +176,22 @@ test("V-5 a variant Claude offers instead can be swapped in, and a split one is 
   expect(latest("wed-lunch", "recipe_id || coalesce(variant::text, ' plain')")).toBe(`${own} plain`);
 });
 
-test("V-6 a swap is listed under Swaps, since it isn't a side", async ({ page }) => {
+test("V-6 a swap is listed under the ingredient it stands in for, and splits out from there", async ({ page }) => {
   await twoVariants(page);
+  const before = count("recipes");
   await page.goto(`/?${DS}`);
   const history = await weekTab(page, "History");
   await history.getByRole("button", { name: /^Breakfast sandwich/ }).first().click();
   const sheet = page.getByRole("dialog", { name: /^Breakfast sandwich/ });
-  await expect(sheet.getByRole("region", { name: "Swaps" })).toContainText("Burger bun instead of English muffin");
-  await expect(sheet.getByRole("region", { name: "Sides" })).toHaveCount(0);
-  await sheet.getByRole("group", { name: "Servings" }).scrollIntoViewIfNeeded();
+  const muffin = sheet.getByRole("listitem").filter({ hasText: "English muffin" }).first();
+  await expect(muffin.locator("[data-swap-note]")).toHaveText("or burger bun");
+  await expect(sheet.locator("[data-swap-note]")).toHaveCount(1);
+  await expect(sheet.getByRole("region", { name: /Sides|Swaps/ })).toHaveCount(0);
   await shot(page, "recipe-swaps");
+  await muffin.getByRole("button", { name: /English muffin/ }).first().click();
+  await shot(page, "recipe-swap-open");
+  await muffin.getByRole("button", { name: /^Make it its own recipe/ }).click();
+  await expect(sheet.getByText("Now its own recipe")).toBeVisible();
+  await expect(sheet.locator("[data-swap-note]")).toHaveCount(0);
+  expect(count("recipes")).toBe(before + 1);
 });
