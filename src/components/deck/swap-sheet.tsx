@@ -64,7 +64,7 @@ export function SwapSheet({
 
   // Feedback r6: "you shouldn't repeat": each dish once, whatever days it's on. The deck lists the soonest day first,
   // and has already left out days that can't be traded.
-  const offered = dedupeSwaps(meal.swapOptions, meal.title);
+  const offered = dedupeSwaps(meal.swapOptions, meal);
 
   return (
     <div className="fixed inset-0 z-40">
@@ -161,6 +161,7 @@ export function SwapSheet({
                       <span className="line-clamp-2 text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">
                         {o.title}
                       </span>
+                      {o.variant && <span className="line-clamp-2 text-[13px] leading-[18px] text-ink [overflow-wrap:anywhere]">{o.variant}</span>}
                       <span className="block truncate text-[13px] leading-[18px] text-fig">
                         {o.when ? `${o.when} · ` : ""}
                         {num(o.macros.calories)} kcal · {grams(o.macros.proteinG)} protein

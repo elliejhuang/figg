@@ -5,10 +5,11 @@ import { db } from "@/db";
 import { planMeals, weekNotes } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
 import { me, mealOf } from "@/lib/auth/me";
-import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel, savedDishes } from "./server";
+import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel, savedCookbook, changesOf } from "./server";
 import { listRecipes } from "@/lib/queries";
 import { WEEK_WORDS, type LastWeek, type WeekNote, type WeekWords } from "./checkin";
 import type { SavedNumbers } from "./types";
+import { changeLabel } from "./variant";
 
 const periodOf = (p: string) => ((PLAN_PERIODS as readonly string[]).includes(p) ? (p as PlanPeriod) : "dinner");
 
@@ -24,8 +25,8 @@ async function recipeBook() {
 
 /** Figg's own numbers for every saved dish, from the same recipe an imported plan would use. */
 async function savedNumbers(): Promise<SavedNumbers[]> {
-  return [...(await savedDishes(await me())).values()].flatMap(({ title, servings, macros, shown, made }) =>
-    macros ? [{ title, servings: servings ?? 1, ...macros, known: !!shown || !!made }] : [],
+  return [...(await savedCookbook(await me())).values()].flatMap(({ title, servings, macros, known, slots, steps }) =>
+    macros ? [{ title, servings, ...macros, known, slots, steps }] : [],
   );
 }
 
@@ -58,6 +59,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
     date: r.date,
     period: periodOf(r.period),
     title: r.title,
+    variant: changeLabel(changesOf(r)) || null,
     minutes: r.minutes,
     rating: r.rating,
     note: r.note,

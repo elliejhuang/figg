@@ -4,10 +4,20 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-29
+**Last updated:** 2026-12-30
 **Live version:** `main` after PR #66, deployed on Vercel.
 
 ## Now
+
+In review (Dec 30, branch `claude/project-thread-gix450`): a dish that's one of her recipes with a small change shows up as a variant of it, not a new recipe (Ellie: "it should just use my old turkey sandwich recipe and then like add oranges", "if it's like just like swapping out one ingredient, you should just add that as a swap"). `0019_variants.sql` (one new column) is already on the live database (Dec 30, with Ellie's OK).
+
+- What's different is counted, not scored as a percentage. One or two foods added, swapped or left out, cooked the same way, is a variant. Three, or another main cooking method, is a new recipe. `src/lib/plan/variant.ts` decides, for the import and its preview alike.
+- An add stays on that day's meal (`plan_meals.variant`), which says "+ oranges"; the recipe is untouched. A swap also becomes an option on the recipe's own ingredient, and only that day has it picked.
+- Claude names the recipe in `variant_of`, and the ingredients have to agree. If Claude names none, the titles must share two words and the calories be within 25%, because showing the wrong recipe is worse than a second one.
+- The recipe's sheet lists what was added under Sides, above the servings (Ellie: "maybe call it sides and put it above the serving"), as rows like the ingredients, with no plus of their own (Ellie: "sides should look more clean"). A swap is a quiet "or burger bun" under the ingredient it replaces (Ellie: "Swap should go under the item it's swapping out"). Tapping either shows when it's planned and Make it its own recipe. "Make it its own recipe", there and on the open Plan card, splits one out with Undo; a split one isn't matched again.
+- Copy for Claude now lists what's in each saved recipe, so the message is longer than before.
+- Left as they are: recipes already saved twice under near-alike names (an exact name still wins), a change of amount only ("extra broccoli" is a new recipe), and the grocery list, which still comes from Claude's reply. A swap doesn't reword the saved steps.
+- Tests: `tests/unit/variant.test.ts`, `variants.spec.ts` (neither locked).
 
 In review (Dec 29, branch `claude/project-thread-jr2vzk`): the grocery list says what to buy, not grams (Ellie: "I want it in like the buyable amount"). Bell pepper 660 g is 5, cottage cheese 2130 g is 3 tubs (24 oz), meat is by the half pound.
 
@@ -178,7 +188,7 @@ The iPhone app was installed on a real phone on 2026-12-23. With a free Apple ID
 - "Make again" adds a copy of the meal to today, so the old one keeps its day and rating. Swapped-out meals from earlier weeks aren't listed, only made and skipped ones.
 - Macros on a card are four bold numbers with their names under them (Ellie, Dec 26: the single small line was hard to see). Still no rings.
 - One dish is one recipe. `savedDishes` in `plan/server.ts` is the only place that decides what counts as a repeat, by name through `dishKey`: capitals, accents, punctuation, "&" and a plural "s" don't count, a different word does. Names aren't unique in the database on purpose, because with accounts two people can each have the same dish.
-- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title. The grocery list still comes from the reply. The copy for Claude lists her saved recipes with their numbers per serving (`reusable` in `checkin.ts`: on the wheel or made before, not disliked or deleted, 80 at most), and the import preview's day totals use the saved numbers too (`withSavedNumbers`), so a plan adds up the same in Claude, the preview and Plan (Ellie, Dec 28). It doesn't list ingredients, to keep the message short. Editing a recipe changes it on every day it's planned.
+- A repeat shows the saved recipe's amounts, steps, photo and calories, not the ones in Claude's reply. The prompt tells Claude to give a changed meal a new title and name the recipe it comes from (`variant_of`). The grocery list still comes from the reply. The copy for Claude lists her saved recipes with their numbers per serving (`reusable` in `checkin.ts`: on the wheel or made before, not disliked or deleted, 80 at most), and the import preview's day totals use the saved numbers too (`withSavedNumbers`), so a plan adds up the same in Claude, the preview and Plan (Ellie, Dec 28). It lists what's in each one too, so Claude can tell a small change from a new dish. Editing a recipe changes it on every day it's planned.
 - Each time a meal is made is still its own row in History. Old plans have copies of the same dish, so "already on the wheel" and a swap's photo go by name too. Swap leaves out wheel recipes already in the plan, and pasting the same reply twice adds nothing.
 - "Make today" adds a skipped or swapped-out meal to today and leaves the rest of the plan alone. "Undo skip" shows only while its day is still ahead, and "Undo swap" only while the meal that replaced it hasn't been made or skipped.
 - Renaming a recipe renames its planned meals, unless Claude gave the meal a different name.

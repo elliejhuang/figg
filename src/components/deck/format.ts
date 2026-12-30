@@ -35,10 +35,12 @@ export function dayLabel(date: string, today: string): string {
 }
 
 /** The same meal can come from alternates, the week and the rotation: keep the first of each title, and never the current one. */
-export function dedupeSwaps<T extends { title: string }>(options: T[], ownTitle: string): T[] {
-  const seen = new Set([dishKey(ownTitle)]);
+export function dedupeSwaps<T extends { title: string; variant?: string | null }>(options: T[], own: { title: string; variant?: string | null }): T[] {
+  // A variant is a choice of its own: the same sandwich on a bun, or as it always is.
+  const keyOf = (o: { title: string; variant?: string | null }) => `${dishKey(o.title)}|${o.variant ?? ""}`;
+  const seen = new Set([keyOf(own)]);
   return options.filter((o) => {
-    const k = dishKey(o.title);
+    const k = keyOf(o);
     if (seen.has(k)) return false;
     seen.add(k);
     return true;

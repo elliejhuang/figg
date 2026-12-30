@@ -58,6 +58,7 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
     ...(s
       ? {
           title: s.title,
+          variant: s.variant ?? null,
           macros: s.macros,
           minutes: s.minutes,
           imageUrl: s.imageUrl,
@@ -294,6 +295,21 @@ export function MealDeck({
     }
   };
 
+  /** Figg guessed wrong: this variant is a recipe of its own. */
+  const split = async (m: DeckMeal) => {
+    const { split: go, unsplit } = actions;
+    if (adding || !go || !unsplit) return;
+    setAdding(true);
+    try {
+      const id = await go(m.id);
+      notify("Now its own recipe", { before: [], saved: Promise.resolve(true), call: () => unsplit(id) });
+    } catch {
+      notify("Couldn’t save that. Try again.");
+    } finally {
+      setAdding(false);
+    }
+  };
+
   const standIn = (m: DeckMeal) => (m.status === "swapped" ? queue.find((q) => q.id === m.swappedTo) : undefined);
 
   /** A swapped-out meal takes its place back from the one that replaced it. */
@@ -366,7 +382,7 @@ export function MealDeck({
         // Any other day this week, gone by or not: a lunch she missed can still be had. Two on the same day would trade nothing.
         .filter((m) => m.period === swapping.period && m.date !== swapping.date)
         .sort((a, b) => a.date.localeCompare(b.date))
-        .map((m): SwapOption => ({ key: `trade:${m.id}`, source: "week", title: m.title, macros: m.macros, minutes: m.minutes, imageUrl: m.swapPhotoUrl ?? m.imageUrl, when: dayLabel(m.date, today) })),
+        .map((m): SwapOption => ({ key: `trade:${m.id}`, source: "week", title: m.title, variant: m.variant, macros: m.macros, minutes: m.minutes, imageUrl: m.swapPhotoUrl ?? m.imageUrl, when: dayLabel(m.date, today) })),
       ...swapping.swapOptions,
     ],
   };
@@ -487,6 +503,7 @@ export function MealDeck({
                     run([[m.id, { ...live(m.id), status: "skipped" }]], `Skipped ${PERIOD_LABEL[m.period].toLowerCase()}`, () => actions.skip(m.id), () => actions.undo(m.id), true);
                   }}
                   onSwap={() => setSwapFor(m)}
+                  onSplit={actions.split && (() => void split(m))}
                 />
               </Fragment>
             ))}
