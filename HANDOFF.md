@@ -11,7 +11,7 @@ For whoever picks Figg up next, a person or Claude. It should stand on its own. 
 - **Switched off, the Claude connector:** does nothing until `MCP_TOKEN` is set on Vercel (README, "Connecting Claude"). Ellie hasn't decided. It replaces #11.
 
 ## Open branches and pull requests
-- **`claude/project-thread-13onyr`**: the new-recipes slider on Plan next week, with Figg as its handle. Web only, no database change. Waiting for Ellie to look and merge; details in PROGRESS.md.
+- **`claude/project-thread-13onyr`**: the new-recipes slider on Plan next week, with a sliced plate as its handle. Web only, no database change. Waiting for Ellie to look and merge; details in PROGRESS.md.
 - **#62**, `video/first-meal-plan`: the first meal plan video with its source, from a separate session. Adds one folder, changes nothing in the app. Its README says how to draw it again.
 - **`friends`**, no pull request, from a separate session: the data side of friends (following, likes, comments, saving a copy). Its own PROGRESS.md has Ellie's decisions, including that everyone on Figg can see everyone's recipes, and says the design waits for Ellie's pick from three mockups. It needs `0018` run and accounts on. `main` has moved since, so merge `main` in first.
 - **The fig video** (coloring a fig, 13 seconds, made in Demo Studio): its source and the steps to film it again are in Ellie's private `design-knowledge` repo, pull request 15, because it uses their food photos. Two paths in the script changed after filming, so it hasn't been run since. Ellie has the finished video and hasn't reacted to it.

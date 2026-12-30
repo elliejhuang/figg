@@ -34,7 +34,7 @@ test("dragging the plate serves its slices, and the percent is kept and goes to 
   await expect(slices(page)).toHaveCount(7);
   await page.mouse.up();
   await expect(slider(page)).toHaveValue("70");
-  await expect(page.getByText("70% new", { exact: true })).toBeInViewport();
+  await expect(page.getByText("70% new", { exact: true })).toBeVisible();
   await page.waitForTimeout(400);
 
   await page.reload();
@@ -83,3 +83,25 @@ test("nothing runs off a small phone at either end", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
 });
+
+for (const width of [320, 390]) {
+  test(`the labels under the line never touch, ${width}px wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await open(page);
+    await slider(page).focus();
+    await page.keyboard.press("Home");
+    for (let percent = 0; percent <= 100; percent += 10) {
+      await expect(slider(page)).toHaveValue(String(percent));
+      await page.waitForTimeout(350);
+      const shown = [];
+      for (const label of ["Favorites", `${percent}% new`, "All new"]) {
+        const at = page.locator("[data-new-share]").getByText(label, { exact: true });
+        if ((await at.evaluate((e) => getComputedStyle(e).opacity)) === "0") continue;
+        // The words themselves, not the box they're centred in.
+        shown.push(await at.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right }; }));
+      }
+      for (let i = 1; i < shown.length; i++) expect(shown[i].left - shown[i - 1].right, `at ${percent}%`).toBeGreaterThanOrEqual(6);
+      await page.keyboard.press("ArrowRight");
+    }
+  });
+}

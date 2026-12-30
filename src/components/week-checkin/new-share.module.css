@@ -89,6 +89,12 @@
 .labels .away {
   opacity: 0;
 }
+/* On the smallest phones the two would touch at 30%. */
+@media (max-width: 359px) {
+  .labels .awayIfNarrow {
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .fill, .seat, .slice, .labels > span, .percent {
     transition: none;
