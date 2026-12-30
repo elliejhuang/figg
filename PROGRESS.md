@@ -9,6 +9,14 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+In review (Dec 29, branch `claude/project-thread-jr2vzk`): the grocery list says what to buy, not grams (Ellie: "I want it in like the buyable amount"). Bell pepper 660 g is 5, cottage cheese 2130 g is 3 tubs (24 oz), meat is by the half pound.
+
+- `src/lib/buyable.ts` turns the plan's amounts into these when the list is shown, so the list already in use changes too. What's saved is still the plan's own line, and recipes and voice mode stay in grams. What she typed in herself is shown as typed.
+- Package sizes and the weight of one of each food are typical US grocery ones, in one table there. It rounds up, but lets a plan be up to 5% short rather than buy a whole extra one. A food it doesn't know is in pounds or ounces.
+- The prompt for Claude now asks for groceries the way they're bought. Those amounts are shown as they come.
+- Renaming an item keeps its amount; typing "bell pepper, 3" changes both.
+- Tests: `tests/unit/buyable.test.ts`, `groceries-buyable.spec.ts`.
+
 Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is filled with your fig's color.
 
 - Who you are stays on the color: name and how many meals. The white below is for recipes (Ellie: "i like the white part being just for the recipes"), except the one button beside the fig. The fig on its plate sits half on each. The month is right above the meals, because beside the name it read as the day she joined.
@@ -17,6 +25,7 @@ Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is fil
 - Live (PR #66): the fig's colors, plate and page color are one gray card on Edit profile, "Your fig", closed on every visit and apart from About me (Ellie, Dec 28: "your fig settings should be collapsable ... or like separated at the very least"). Tests open it with `openFig` in `helpers.ts`.
 - Live (PR #66; Ellie, Dec 28, picked "version 1 for all of them" from mockups in Paper): Edit profile is a wide gray button on the white, beside the fig and in line with the name (`onWhite`: `#e8e8ed`, because Ellie wanted it "slightly more visible"; Follow is in the same spot on a friend's profile). On Edit profile a long name wraps instead of being cut off (a textarea that saves as one line), the inside colors have seeds (`FigInside`), goals and food sit under an "About me" heading with the Claude line under it, and the two foods are gray text boxes. In review (branch `plan-food-boxes`; Ellie: "do the text boxes on plan next week too"): the same boxes in Plan next week's About me.
 - Both pages share one top, `ProfileTop` in `profile-picture.tsx`, so the picture doesn't move between them. The color fades in once the phone's copy can be read, so it never starts as another color.
+- Edit profile is drawn before it wakes up, so a name can be typed before anything listens. `typed-early.ts` notes it as it's typed (React resets the box as it wakes, sometimes twice) and `account.tsx` keeps it. The name is saved at each pause in typing; a page that's closing sends anything newer to `/api/name` with a beacon, but a busy browser can drop that (about 1 in 11 on a loaded Mac), so don't rely on it. Test: `name-early.spec.ts`.
 - A long name wraps and pushes the fig and the meals down (Ellie: "fine for long names for now").
 - Tests: `profile-fig.spec.ts`, `profile-card.spec.ts`. The locked tests about the photo were changed or taken out with it.
 
@@ -29,7 +38,7 @@ In review (branch `claude/project-thread-13onyr`; Ellie, Dec 29: "a slider of li
 
 Live but switched off (PR #51, Dec 27, "let's start building it" and "let's do invite only for now"): accounts, step 1 of sharing Figg with friends. Friends, profiles, sharing a recipe, the feed, hearts and comments come after, in that order.
 
-In review (Dec 28, branch `friends`), and off like accounts are: friends. Ellie picked the screens from mockups in Paper.
+Live but switched off, like accounts (PR #67, merged Dec 29): friends. Ellie picked the screens from mockups in Paper.
 
 - What Ellie decided (Dec 27): everyone on Figg can see everyone's recipes, which for now means ones that have been made (`visible.ts`), because a profile shows meals made and not everything saved; following is one tap with no approval; a profile shows the meals someone made and their stars. Notes, goals, weight, activity, food and emails always stay private.
 - `src/lib/friends/server.ts` reads and `actions.ts` saves. Everything starts from `viewer()`, so with accounts off or nobody signed in no friends table is touched. Every column is named, never a whole row, because meals and recipes carry private notes: keep it that way.
@@ -46,7 +55,7 @@ In review (Dec 28, branch `friends`), and off like accounts are: friends. Ellie 
 - Recipes, lists, grocery lists, weeks and learned foods have an owner. Everything else belongs to whoever has what it hangs off. Every read and save goes through `me()`; a new action or read has to be added to `accounts-db.test.ts`, which fails until it is.
 - What's kept on the phone (check-in draft, your fig and its plate, voice log) is put away and brought back when someone else signs in on it (`lib/auth/device.ts`).
 - A friend gets 40 recipe reads from Claude a month. Person 1 has no limit. That number is a guess. The limit on voice questions (300) stays in the code for when friends get voice mode.
-- In review (branch `voice-only-mine`): voice mode is only person 1's for now (Ellie, Dec 29: "just available to me", "the user flow isnt good yet"). `hasVoice` in `lib/auth/me.ts` decides it: a friend's open meal card has no fig, `/cook/...` sends them to Plan, and `/api/cook/ask` answers 403. The ½× to 4× buttons and the step wheel live on that screen, so friends don't have those either. Test: `voice-mine.spec.ts`, on a server with accounts on.
+- Voice mode is only person 1's for now (PR #70, live; Ellie, Dec 29: "just available to me", "the user flow isnt good yet"). In review (branch `cook-without-voice`; Ellie: "the voice mode screen should still exist, just without voice mode just show the ingrdeients & steps"): a friend opens the same cooking screen from the same fig on the card, with Ingredients (and ½× to 4×) and Steps, but no Talk page, no fig to tap and nothing that listens. `hasVoice` in `lib/auth/me.ts` decides it, passed to `CookScreen` as `talk`. `/cook/log`, `/cook/preview` and `/api/cook/ask` stay closed to them. Timers and swaps are only set by voice, so friends don't have those. Test: `voice-mine.spec.ts`, on a server with accounts on.
 - `/sign-in` (Ellie, Dec 27, picked it: "I love the first one"): beige, and the big fig leaning in from the right with its foot out of sight (`peeking-fig.tsx`). No label over the field, the example text says what it's for.
 - `/account` is Edit profile, and works without accounts too (then it's only the name, fig, plate, page color and About me; the name is the first person's in `people`). Ellie, Dec 27: the name is the heading and is edited in place. The About me fields sit under it with no label and no gray box, after one line saying Claude uses them. Goals shows the ones picked, and drops down for the rest. They're one saved copy, on the phone, shared with Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone. Inviting happens on a dark purple card, email and all, with two small figs hugging on top of the button; Sign out is under it.
 - With Apple Health on, weight and activity say "From Apple Health" on both pages (no lock icon, no explaining: Ellie). Tapping one offers "Fill it in myself", and "Use Apple Health" gives it back (`HealthLink.own`). Something typed over Health's value before this goes back to Health's.
@@ -142,7 +151,7 @@ Silent mode: Safari speaks on an audio session the page can't control, so replie
 ### Known small issues
 
 - An ingredient choice's name can only be changed in the full editor.
-- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, the `r6f` quick flick, and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
+- Some browser tests are timing-sensitive: `r6d` bug 6 (only in development: React runs effects twice there, so for about 20 ms after a reload the saved timer is blank, and the test can reload inside that gap), `r7c` c13, `r6c` V4 (its question can slip past the stand-in to the real server, which answers "Claude isn't set up yet"), the `r6f` quick flick, `friends` "isn't lost to a plate" (the page still open from before can save over the plate the test puts in), and `r8` R8-2 and R8-3, which tap before the page has loaded. Rerun them alone before trusting a failure.
 
 ## Done
 

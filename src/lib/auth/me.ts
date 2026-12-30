@@ -15,8 +15,9 @@ import { hashToken, SESSION_COOKIE } from "./token";
 export const FIRST_PERSON = 1;
 
 /**
- * Voice mode, which is the whole cooking screen, is only the first person's for now. Ellie, Dec 29: "the user flow isnt
- * good yet so idk if i want to put it out there yet". To open it to everyone, return true.
+ * Talking to the cooking screen is only the first person's for now. Ellie, Dec 29: "the user flow isnt good yet so idk if
+ * i want to put it out there yet", then "the voice mode screen should still exist, just without voice mode". Everyone
+ * else gets its ingredients and steps. To open voice to everyone, return true.
  */
 export const hasVoice = (personId: number) => personId === FIRST_PERSON;
 

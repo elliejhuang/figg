@@ -7,6 +7,7 @@
  * middle; scroll or tap to move it on, and after the last step it starts again). The microphone is off until the orb,
  * bottom right, is tapped (Ellie, Dec 26); then it keeps listening, taking a turn to speak, until it is tapped again.
  * Voice only: no keyboard. Groceries are voice-only here too.
+ * Without `talk` it is a page of ingredients and a page of steps: no Talk page, no orb, nothing that listens.
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -46,12 +47,15 @@ export function CookScreen({
   actions,
   preview = false,
   closeHref = "/",
+  talk = true,
 }: {
   data: CookData;
   actions: CookActions;
   preview?: boolean;
   /** Where the close button goes. */
   closeHref?: string;
+  /** Whether this person has voice mode (`hasVoice`). */
+  talk?: boolean;
 }) {
   const router = useRouter();
   const [ctx, setCtx] = useState<CookCtx>(() => ({
@@ -397,6 +401,8 @@ export function CookScreen({
   }, []);
 
   /* Pager: Talk, Ingredients, Steps. Native scroll-snap; the dots follow the scroll. */
+  const PAGES = talk ? ["Talk", "Ingredients", "Steps"] : ["Ingredients", "Steps"];
+  const lastPage = PAGES.length - 1;
   const pagerRef = useRef<HTMLDivElement>(null);
   const [pageIx, setPageIx] = useState(0);
   const raf = useRef(0);
@@ -423,20 +429,19 @@ export function CookScreen({
     cancelAnimationFrame(raf.current);
     raf.current = requestAnimationFrame(() => {
       const el = pagerRef.current;
-      if (el && el.clientWidth) setPageIx(Math.min(2, Math.max(0, Math.round(el.scrollLeft / el.clientWidth))));
+      if (el && el.clientWidth) setPageIx(Math.min(lastPage, Math.max(0, Math.round(el.scrollLeft / el.clientWidth))));
     });
   };
   /* Opened from a card, it starts on the ingredients: the recipe comes first, talking is there if she wants it. */
   useLayoutEffect(() => {
     const el = pagerRef.current;
-    if (el && new URLSearchParams(window.location.search).get("page") === "ingredients") el.scrollTo({ left: el.clientWidth, behavior: "instant" });
-  }, []);
+    if (talk && el && new URLSearchParams(window.location.search).get("page") === "ingredients") el.scrollTo({ left: el.clientWidth, behavior: "instant" });
+  }, [talk]);
   useLayoutEffect(cookScreenShown, []);
   const showPage = (i: number) => {
     const el = pagerRef.current;
     if (el) el.scrollTo({ left: i * el.clientWidth });
   };
-  const PAGES = ["Talk", "Ingredients", "Steps"] as const;
 
   const left = timerEnd === null ? 0 : Math.max(0, Math.ceil((timerEnd - now) / 1000));
   const last = log.at(-1);
@@ -512,7 +517,7 @@ export function CookScreen({
               // Plan puts itself back where it was, so it isn't sent to the top.
               void leaveForCard(data.mealId, PERIOD_COLOR[data.period]).then(() => router.push(closeHref, { scroll: false }));
             }}
-            aria-label="Close voice mode"
+            aria-label={talk ? "Close voice mode" : "Close"}
             className="-mr-3 flex size-11 shrink-0 items-center justify-center rounded-full text-ink hover:bg-black/[0.05]"
           >
             <X {...ICON} />
@@ -526,14 +531,14 @@ export function CookScreen({
           ref={pagerRef}
           role="region"
           aria-roledescription="carousel"
-          aria-label="Voice pages"
+          aria-label={talk ? "Voice pages" : "Recipe"}
           onScroll={onPagerScroll}
           onTouchStart={pagerTouch}
           onTouchEnd={pagerTouch}
           onTouchCancel={pagerTouch}
           className="flex min-h-[160px] flex-1 snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] motion-safe:scroll-smooth [&::-webkit-scrollbar]:hidden"
         >
-          <div role="group" aria-label="Talk" className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-6 pb-4 pt-5">
+          {talk && <div role="group" aria-label="Talk" className="h-full w-full shrink-0 snap-start snap-always overflow-y-auto px-6 pb-4 pt-5">
             {heard ? (
               <>
                 <p className="text-[13px] font-medium leading-5 text-fig">You said</p>
@@ -552,7 +557,7 @@ export function CookScreen({
             ) : (
               <p className="pt-4 text-[28px] leading-[1.3] text-fig">Ask anything. Try “what’s next?” or “{sample}”</p>
             )}
-          </div>
+          </div>}
 
           <div role="group" aria-label="Ingredients" className="flex h-full w-full shrink-0 snap-start snap-always flex-col">
             <div role="region" aria-label="Ingredients" ref={ingRef} tabIndex={scrolls ? 0 : undefined} className={clsx("relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 pb-6 pt-5", css.fade)}>
@@ -601,7 +606,7 @@ export function CookScreen({
         </div>
 
         {/* Bottom row: status on the left, the orb on the right. */}
-        <div className="relative flex items-center justify-between gap-3 pb-[calc(12px+env(safe-area-inset-bottom))] pl-4 pr-3 pt-1">
+        <div className={clsx("relative flex items-center justify-between gap-3 pb-[calc(12px+env(safe-area-inset-bottom))] pl-4 pt-1", talk ? "pr-3" : "min-h-[calc(60px+env(safe-area-inset-bottom))] pr-4")}>
           {ctx.pendingFinish && (
             <div
               role="alertdialog"
@@ -639,9 +644,9 @@ export function CookScreen({
             </div>
           )}
 
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-1 pl-2">
-            <div aria-live="polite" className="min-h-7 text-[15px] leading-5 text-fig">
-              {voice.deaf && voice.state === "listening" ? <span className="block text-[20px] leading-7 font-semibold text-ink">Tap to talk</span> : !voice.unheard && (hint === STATE_LABEL[voice.state] ? <span className={clsx("block text-[20px] leading-7", voice.state === "listening" ? "font-semibold text-ink" : "font-medium")}>{hint}</span> : hint)}
+          <div className={clsx("flex min-w-0 flex-1 flex-col", talk ? "items-start gap-1 pl-2" : "gap-2 px-2")}>
+            <div aria-live="polite" className={clsx("text-[15px] leading-5 text-fig", talk ? "min-h-7" : !note && "sr-only")}>
+              {talk && (voice.deaf && voice.state === "listening" ? <span className="block text-[20px] leading-7 font-semibold text-ink">Tap to talk</span> : !voice.unheard && (hint === STATE_LABEL[voice.state] ? <span className={clsx("block text-[20px] leading-7", voice.state === "listening" ? "font-semibold text-ink" : "font-medium")}>{hint}</span> : hint))}
               {voice.unheard && <span className="block text-[15px] leading-5 text-ink">No sound? Turn off Silent mode and check the volume.</span>}
               {voice.unheard && voice.unheardWhy && <span className="block">{voice.unheardWhy}</span>}
               {note && <span className="block">{note}</span>}
@@ -658,7 +663,7 @@ export function CookScreen({
             )}
           </div>
 
-          <button
+          {talk && <button
             type="button"
             disabled={!voice.canHear}
             aria-label={voice.active ? "Stop listening" : "Start listening"}
@@ -668,7 +673,7 @@ export function CookScreen({
             onClick={tapOrb}
           >
             <Orb state={voice.state} readLevel={voice.readLevel} size={72} />
-          </button>
+          </button>}
         </div>
       </div>
     </div>
