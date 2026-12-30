@@ -9,16 +9,19 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
-In review (Dec 30, branch `plan-card-plates`; Ellie picked it from mockups in Paper): every meal card on Plan has a plate left of its title, and the line with the meal and the time is gone.
+In review (Dec 30, branch `claude/project-thread-h8am87`): the photo on "How did it go?" sits on the recipe's plate, and with no photo yet the plate is empty (Ellie: "It should have the plate around it too").
+
+Live (PR #79, Dec 30): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.
+
+Live (PR #77, Dec 30; Ellie picked it from mockups in Paper): every meal card on Plan has a plate left of its title, and the line with the meal and the time is gone.
 
 - On the wheel already: its photo on its own plate, just as the wheel has it (`wheel` on `DeckMeal`, from `getWheelRecipe` in `lib/plan/server.ts`, which also matches by name because older plans made copies). On the wheel without a photo: the faded fig on its plate. Not on the wheel: the meal's icon on a plain plate, even when there's a photo, so a photo always means a repeat.
 - The plate is the same size in the same place on every card (Ellie: "without messing up the symmetry of the cards"), smaller under 360px. Ingredients line up under the title. The open card's fig is at the end of the Ingredients and Steps row.
 - VoiceOver still hears which meal it is, and "on your wheel".
 - A variant's "+ oranges" sits under the title, beside the plate. The plate shows the recipe it's a variant of.
 - Tests: `plan-plates.spec.ts`. `food-icons.spec.ts`, `fig-look.spec.ts` and `voice-everywhere.spec.ts` were changed to match.
-In review (Dec 30, branch `claude/project-thread-h8am87`): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.
 
-In review (Dec 30, branch `claude/project-thread-gix450`): a dish that's one of her recipes with a small change shows up as a variant of it, not a new recipe (Ellie: "it should just use my old turkey sandwich recipe and then like add oranges", "if it's like just like swapping out one ingredient, you should just add that as a swap"). `0019_variants.sql` (one new column) is already on the live database (Dec 30, with Ellie's OK).
+Live (PR #78, Dec 30): a dish that's one of her recipes with a small change shows up as a variant of it, not a new recipe (Ellie: "it should just use my old turkey sandwich recipe and then like add oranges", "if it's like just like swapping out one ingredient, you should just add that as a swap"). `0019_variants.sql` (one new column) is already on the live database (Dec 30, with Ellie's OK).
 
 - What's different is counted, not scored as a percentage. One or two foods added, swapped or left out, cooked the same way, is a variant. Three, or another main cooking method, is a new recipe. `src/lib/plan/variant.ts` decides, for the import and its preview alike.
 - An add stays on that day's meal (`plan_meals.variant`), which says "+ oranges"; the recipe is untouched. A swap also becomes an option on the recipe's own ingredient, and only that day has it picked.

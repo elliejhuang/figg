@@ -63,6 +63,7 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
           minutes: s.minutes,
           imageUrl: s.imageUrl,
           swapPhotoUrl: s.imageUrl,
+          plate: null,
           crop: null,
           wheel: s.wheel ?? null,
           inRotation: !!s.wheel,
@@ -376,6 +377,7 @@ export function MealDeck({
       photoUrl: null,
       // Ellie, Dec 30: "Old photo should show up if it's a repeat recipe". An older plan's copy of the dish can have it.
       imageUrl: m.imageUrl ?? m.swapPhotoUrl,
+      plate: m.plate,
       crop: m.imageUrl ? m.crop : null,
     });
 

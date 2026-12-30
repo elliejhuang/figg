@@ -5,6 +5,8 @@ import { Camera, ChevronRight, Star, X } from "lucide-react";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { RecipeImage } from "@/components/recipe-image";
+import { Plate } from "@/components/plate";
+import { plateFor } from "@/lib/plates";
 import { useFocusTrap } from "./use-focus-trap";
 import { WheelStep } from "./wheel-step";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
@@ -134,7 +136,7 @@ export function CookedSheet({
 
   const recipe = (tweaking: "rated" | "added", close: () => void) => (
     <RecipeSheet
-      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo }}
+      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo, plate: meal.plate }}
       color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
       tweaking={tweaking}
       onClose={close}
@@ -177,16 +179,18 @@ export function CookedSheet({
           </button>
         </div>
 
-        {/* Ellie, Dec 26: "a little bit more circular just because everything is circular in this app". */}
+        {/* Ellie, Dec 26: "a little bit more circular just because everything is circular in this app". Dec 30: "It should have the plate around it too". */}
         <div className="mt-4 flex justify-center">
           <button type="button" onClick={() => file.current?.click()} disabled={busy === "photo"} className="group flex flex-col items-center gap-2 rounded-2xl px-3 text-[15px] leading-5 font-medium text-ink disabled:opacity-50">
-            <span className="relative flex size-24 items-center justify-center overflow-hidden rounded-full bg-lilac text-fig group-hover:brightness-95">
-              {photo ? (
-                // The crop was set on the old photo and means nothing on a new one.
-                <RecipeImage src={photo} sizes="96px" eager crop={photo === before ? (meal.crop ?? undefined) : undefined} />
-              ) : (
-                <Camera size={28} strokeWidth={1.75} />
-              )}
+            <span className="relative isolate size-32 overflow-hidden rounded-full text-fig group-hover:brightness-95">
+              <Plate name={plateFor({ id: meal.recipeId, plate: meal.plate ?? null })}>
+                {photo ? (
+                  // The crop was set on the old photo and means nothing on a new one.
+                  <RecipeImage src={photo} sizes="96px" eager crop={photo === before ? (meal.crop ?? undefined) : undefined} />
+                ) : (
+                  <Camera size={28} strokeWidth={1.75} />
+                )}
+              </Plate>
             </span>
             {busy === "photo" ? "Adding…" : photo ? "Change photo" : "Add photo"}
           </button>
