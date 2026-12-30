@@ -83,6 +83,8 @@ export type DeckMeal = {
   /** Title of the meal this is leftovers of, if any: "Leftover beef skillet". */
   leftoverOf: string | null;
   imageUrl: string | null;
+  /** How that photo sits in its circle. */
+  crop?: Crop | null;
   /** For the swap sheet: the same, or a photo of the same dish from another week. */
   swapPhotoUrl?: string | null;
   status: MealStatus;
@@ -187,9 +189,13 @@ export type CookedMeal = {
   /** Colours the recipe when it's opened from here. */
   period?: PlanPeriod;
   photoUrl: string | null;
-  /** The recipe's picture, for when she has no photo of her own. */
+  /** The recipe's picture, for when this time has no photo of its own. */
   imageUrl?: string | null;
+  /** How the photo shown first sits in its circle. */
+  crop?: Crop | null;
 };
+
+type Crop = { x: number; y: number; zoom: number };
 
 /** One tile of the meal history: a time she made something, and how its photo sits on its plate. */
 export type MadeTime = CookedMeal & {
@@ -197,7 +203,7 @@ export type MadeTime = CookedMeal & {
   date: string;
   /** The plate picked for the recipe, if any. */
   plate: string | null;
-  crop: { x: number; y: number; zoom: number } | null;
+  crop: Crop | null;
 };
 
 /** A saved recipe's own numbers, per serving, as the check-in sends them to Claude. */

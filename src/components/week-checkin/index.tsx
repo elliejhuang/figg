@@ -160,7 +160,7 @@ export function WeekCheckin() {
 
   const edit = (m: MadeMeal) => {
     if (m.recipeId === undefined) return;
-    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl, imageUrl: m.imageUrl });
+    setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl, imageUrl: m.imageUrl, crop: m.crop });
   };
   /** Brings the lists up to date after a sheet closes. If this fails they just stay as they were. */
   const reloadQuietly = () => {
