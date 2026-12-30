@@ -4,6 +4,17 @@
  * (Phase 2) only ever sees these shapes, so the two can be built apart.
  */
 
+import type { SlotOption } from "@/lib/slots";
+import type { Change, VariantDish } from "./variant";
+
+/** How one planned meal differs from its recipe, with Claude's whole dish kept so it can become a recipe of its own. */
+export type MealVariant = {
+  changes: Change[];
+  dish: VariantDish & { minutes?: number | null };
+  /** Set once she split it out: what the meal was before, for Undo. It no longer counts as a variant. */
+  split?: { recipeId: number; title: string; macros: PlanMacros };
+};
+
 export const PLAN_PERIODS = ["breakfast", "lunch", "snack", "dinner", "dessert"] as const;
 export type PlanPeriod = (typeof PLAN_PERIODS)[number];
 
@@ -52,6 +63,8 @@ export type SwapOption = {
   when?: string;
   /** Set when the dish is on the wheel, so a card just swapped in shows it. */
   wheel?: WheelLook | null;
+  /** "+ oranges": what this one changes about the recipe. */
+  variant?: string | null;
   /** Feedback r7: so a card just swapped in has its two tabs filled before the page refreshes. */
   ingredients?: DeckIngredient[];
   steps?: string[];
@@ -67,12 +80,16 @@ export type DeckMeal = {
   /** Eating order within the week, as Claude listed it. */
   position: number;
   title: string;
+  /** What's different from the recipe that day: "+ oranges". */
+  variant?: string | null;
   servings: number;
   minutes: number | null;
   macros: PlanMacros;
   /** Title of the meal this is leftovers of, if any: "Leftover beef skillet". */
   leftoverOf: string | null;
   imageUrl: string | null;
+  /** How that photo sits in its circle. */
+  crop?: Crop | null;
   /** For the swap sheet: the same, or a photo of the same dish from another week. */
   swapPhotoUrl?: string | null;
   status: MealStatus;
@@ -159,6 +176,10 @@ export type DeckActions = {
   putBack(mealId: number, place: { date: string; position: number }): Promise<void>;
   /** Reverts the most recent done/skip/swap. */
   undo(mealId: number): Promise<void>;
+  /** A variant that isn't one after all becomes a recipe of its own. Hands back that recipe's id. */
+  split?(mealId: number): Promise<number>;
+  /** Undoes a split: back to being a variant, and the recipe it made is gone. */
+  unsplit?(recipeId: number): Promise<void>;
 };
 
 /** Her newest note on a dish, and the day of the meal it was about. */
@@ -175,9 +196,13 @@ export type CookedMeal = {
   /** Colours the recipe when it's opened from here. */
   period?: PlanPeriod;
   photoUrl: string | null;
-  /** The recipe's picture, for when she has no photo of her own. */
+  /** The recipe's picture, for when this time has no photo of its own. */
   imageUrl?: string | null;
+  /** How the photo shown first sits in its circle. */
+  crop?: Crop | null;
 };
+
+type Crop = { x: number; y: number; zoom: number };
 
 /** One tile of the meal history: a time she made something, and how its photo sits on its plate. */
 export type MadeTime = CookedMeal & {
@@ -185,8 +210,11 @@ export type MadeTime = CookedMeal & {
   date: string;
   /** The plate picked for the recipe, if any. */
   plate: string | null;
-  crop: { x: number; y: number; zoom: number } | null;
+  crop: Crop | null;
 };
 
 /** A saved recipe's own numbers, per serving, as the check-in sends them to Claude. */
-export type SavedNumbers = { title: string; servings: number; calories: number; proteinG: number; carbsG: number | null; fatG: number; fiberG: number | null; /** On the wheel or made before, not just an option Claude once offered. */ known: boolean };
+export type SavedNumbers = { title: string; servings: number; calories: number; proteinG: number; carbsG: number | null; fatG: number; fiberG: number | null; /** On the wheel or made before, not just an option Claude once offered. */ known: boolean; /** What's in it and how it's made, to tell a variant of it. */ slots?: { options: SlotOption[] }[]; steps?: string[] };
+
+/** A variant as its recipe lists it, one line however often it was planned. */
+export type VariantLine = { /** The newest meal like it. */ mealId: number; label: string; changes: Change[]; date: string; made: boolean };

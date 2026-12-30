@@ -9,6 +9,7 @@
 import { z } from "zod";
 import { dishKey } from "@/lib/dish-key";
 import { PLAN_PERIODS, type SavedNumbers } from "./types";
+import { findVariant, variantMacros, type BookDish } from "./variant";
 
 // A number, or a string of one ("460"). Not z.coerce on its own: that turns
 // null, "" and false into 0, so a field Claude left out read as "0 g protein".
@@ -43,6 +44,8 @@ const ingredient = z.preprocess(
 
 const dish = z.object({
   title: z.string().min(1),
+  // The saved recipe this is a small change of. Only a hint: the ingredients decide, so an odd value isn't an error.
+  variant_of: z.string().nullable().optional().catch(null),
   servings: positive.optional().default(1),
   minutes: optionalAmount,
   ingredients: z.array(ingredient).default([]),
@@ -180,21 +183,41 @@ export function parseWeek(text: string): ParseResult {
   return { ok: true, week, warnings };
 }
 
+/** A dish the plan brings, as the later ones see it: Monday's new burger can be Thursday's with another patty. */
+export const asBookDish = (dish: PlanDish): BookDish => ({
+  title: dish.title.trim(),
+  servings: Math.max(1, Math.round(dish.servings)),
+  slots: dish.ingredients.map((i) => ({ options: [{ line: i.item, selected: true }, ...i.swaps.map((line) => ({ line, selected: false }))] })),
+  steps: dish.steps,
+  known: true,
+  macros: null,
+});
+
 /**
  * The week with Figg's own numbers on every meal that reuses a saved recipe, so the preview adds up to what Plan will show.
- * Follows importWeek: a dish she has goes by its card, and leftovers go by the meal they came from.
+ * Follows importWeek: a dish she has goes by its card, a variant by its card with the change worked in, and leftovers go by
+ * the meal they came from.
  */
 export function withSavedNumbers(week: PlanWeek, saved: SavedNumbers[]): PlanWeek {
-  const byDish = new Map(saved.map((r) => [dishKey(r.title), r]));
-  const byId = new Map(week.meals.map((m) => [m.id, m]));
-  return {
-    ...week,
-    meals: week.meals.map((m) => {
-      const cooked = m.leftover_of ? byId.get(m.leftover_of) : undefined;
-      const r = byDish.get(dishKey((cooked ?? m).title));
-      return r ? { ...m, macros: { calories: r.calories, protein_g: r.proteinG, carbs_g: r.carbsG, fat_g: r.fatG, fiber_g: r.fiberG } } : m;
-    }),
+  const book = new Map(saved.map(({ title, servings, known, slots, steps, ...macros }): [string, BookDish] => [dishKey(title), { title, servings, known, slots: slots ?? [], steps: steps ?? [], macros }]));
+  const numbers = new Map<PlanMeal, PlanDish["macros"]>();
+  const byId = new Map<string, PlanDish["macros"]>();
+  const isLeftover = (m: PlanMeal) => !!m.leftover_of && week.meals.some((x) => x.id === m.leftover_of);
+  const numbersFor = (dish: PlanDish): PlanDish["macros"] => {
+    const key = dishKey(dish.title);
+    const same = book.get(key);
+    const variant = same ? null : findVariant(dish, book);
+    if (!same && !variant) book.set(key, asBookDish(dish));
+    const m = same ? same.macros : variant && variantMacros(variant.of, variant.changes, dish);
+    return m ? { calories: m.calories, protein_g: m.proteinG, carbs_g: m.carbsG, fat_g: m.fatG, fiber_g: m.fiberG } : dish.macros;
   };
+  for (const m of [...week.meals.filter((x) => !isLeftover(x)), ...week.meals.filter(isLeftover)]) {
+    const mine = (m.leftover_of && byId.get(m.leftover_of)) || numbersFor(m);
+    numbers.set(m, mine);
+    byId.set(m.id, mine);
+    for (const alt of m.alternates) numbersFor(alt);
+  }
+  return { ...week, meals: week.meals.map((m) => ({ ...m, macros: numbers.get(m) ?? m.macros })) };
 }
 
 /** Per-day totals of the planned meals, for the import preview. */

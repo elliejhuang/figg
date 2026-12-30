@@ -79,6 +79,9 @@ async function setUp(who: "ana" | "ben") {
   const done = await plan.importWeekAction(weekFor(who));
   assert.ok(done.ok, JSON.stringify(done));
   const deck = await rows(`select id from plan_meals where week_id = ${done.weekId} order by id`);
+  // One of them is a variant, so splitting someone else's has something to split.
+  const variant = { changes: [{ kind: "add", line: `1 ${who}plum` }], dish: { title: `${who} toast with plum`, servings: 1, ingredients: [{ item: `1 ${who}plum`, swaps: [] }], steps: [], macros: { calories: 1, protein_g: 1, fat_g: 1 } } };
+  await db.execute(sql`update plan_meals set variant = ${JSON.stringify(variant)}::jsonb where id = ${deck[1].id}`);
   await plan.deckDone(deck[0].id);
   await plan.rateMeal(deck[0].id, 5, `${who} note`);
   await checkin.keepWeekNotes({ how: `${who} note about the week`, leftovers: "", notes: "" }, DAY);
@@ -226,6 +229,8 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
     deckUnagain: (h) => plan.deckUnagain(h.meals[1]),
     rateMeal: (h) => plan.rateMeal(h.meals[0], 1, "stolen"),
     saveToWheel: (h) => plan.saveToWheel(h.meals[0]),
+    splitOut: (h) => plan.splitOut(h.meals[1]),
+    undoSplit: (h) => plan.undoSplit(h.recipe),
   },
   checkin: {
     pastWeekNotes: () => checkin.pastWeekNotes(),
@@ -253,6 +258,9 @@ const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
     getLastNote: (h) => (void h, server.getLastNote("ana salad")),
     getMadeMeals: () => server.getMadeMeals(),
     savedDishes: async () => [...(await server.savedDishes(2)).values()],
+    savedCookbook: async () => [...(await server.savedCookbook(2)).values()],
+    getVariants: async (h) => assert.deepEqual(await server.getVariants((await rows(`select recipe_id as id from plan_meals where id = ${h.meals[1]}`))[0].id), []),
+    changesOf: () => null, // takes a meal the caller already read
     findTwin: () => server.findTwin("ana pie", null),
     getCurrentWeek: () => server.getCurrentWeek(),
     nextMealId: async (h) => assert.ok(!h.meals.includes(await server.nextMealId(DAY))),
@@ -272,7 +280,7 @@ const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
   cookServer: { getCookData: (h) => cookServer.getCookData(h.meals[1]) },
 };
 // These are reached only through the actions above, which are all called.
-const THROUGH_ACTIONS = ["importWeek", "markDone", "markSkipped", "swapMeal", "restoreMeal", "putBackMeal", "addMealAgain", "removeMealCopy", "undoMeal", "rateMealRow", "saveMealToWheel"];
+const THROUGH_ACTIONS = ["importWeek", "markDone", "markSkipped", "swapMeal", "restoreMeal", "putBackMeal", "addMealAgain", "removeMealCopy", "undoMeal", "rateMealRow", "saveMealToWheel", "splitVariant", "unsplitVariant"];
 
 t("every action and read is in this file, so a new one can't be forgotten", () => {
   const modules: Any = { actions, grocery, sheet, plan, checkin, weekNotes, cook, queries, server, notes, cookServer };
@@ -346,7 +354,7 @@ t("signed out: no action or read does anything, and routes answer 401", async ()
   const was = await everything();
   for (const [mod, calls] of [...Object.entries(CALLS), ...Object.entries(READS)])
     for (const [name, call] of Object.entries(calls)) {
-      if (name === "getIngredientNames" || name === "savedDishes") continue; // both are handed the owner's own ids
+      if (name === "getIngredientNames" || ["savedDishes", "savedCookbook"].includes(name) || name === "changesOf") continue; // handed the owner's own ids or meal
       if (["setIngredientNutrition", "setRecipeLists", "setCoverPhoto", "updatePhotoCaption", "toggleOption", "chooseOption", "updateIngredientLine", "addSwap", "removeIngredient", "deckSwap"].includes(name)) {
         await attempt(() => call(has.ana, has.ben));
         continue;

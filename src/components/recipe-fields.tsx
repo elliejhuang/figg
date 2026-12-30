@@ -11,7 +11,8 @@ import type { Ingredient } from "@/db/schema";
 import { shortenAmount, splitAmount } from "@/lib/parse-ingredient";
 import { choiceSlots } from "@/lib/slots";
 import { DatedNote } from "./last-note";
-import type { LastNote } from "@/lib/plan/types";
+import type { LastNote, VariantLine } from "@/lib/plan/types";
+import { foodKey, shortName } from "@/lib/plan/variant";
 import { Fold } from "./week-checkin/fold";
 
 /** Text that turns into a field where it stands. `onSave` runs only when it changed; a refused value (false) puts the old one back. */
@@ -115,21 +116,35 @@ export type IngredientEdits = {
   addSwap(row: Ingredient, line: string): void;
 };
 
-export function SheetIngredients({ rows, servings, onServings, edits }: { rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
+export function SheetIngredients({ rows, servings, onServings, edits, variants, onSplit }: { /** What it was planned with on some days. */ variants: VariantLine[]; onSplit: Split; rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
   // A plain ingredient that was left out isn't listed.
   const slots = choiceSlots(rows).filter((s) => s.options.length > 1 || s.options[0].selected);
+  // Each swap goes under the ingredient it stands in for. One whose ingredient has been taken off since still needs a place.
+  const placed = new Map<string, Under[]>();
+  const homeless: VariantLine[] = [];
+  for (const v of variants) {
+    for (const c of v.changes) {
+      if (c.kind === "add") continue;
+      const slot = slots.find((s) => s.options.some((o) => o.raw === c.out)) ?? slots.find((s) => s.options.some((o) => foodKey(o.raw) === foodKey(c.out)));
+      if (slot) placed.set(slot.name, [...(placed.get(slot.name) ?? []), { variant: v, food: c.kind === "swap" ? c.line : null }]);
+      else if (!homeless.includes(v)) homeless.push(v);
+    }
+  }
+  const sides = variants.filter((v) => v.changes.some((c) => c.kind === "add") && !homeless.includes(v));
   return (
     <>
       <ul>
         {slots.map(({ name, options }) =>
           // By its name, so removing the first option doesn't close the ones being edited.
-          options.length > 1 ? <Choice key={`choice ${name}`} options={options} edits={edits} /> : <Line key={options[0].id} row={options[0]} edits={edits} />,
+          options.length > 1 ? <Choice key={`choice ${name}`} options={options} edits={edits} under={placed.get(name)} onSplit={onSplit} /> : <Line key={options[0].id} row={options[0]} edits={edits} under={placed.get(name)} onSplit={onSplit} />,
         )}
       </ul>
       {/* Ellie, Dec 26: at the left edge, under the amounts, with an example, so it's clear the amount goes in here too. */}
       <div className="flex">
         <AddLine label="Add an ingredient" placeholder={ADD_INGREDIENT} onAdd={edits.add} />
       </div>
+      <Extras title="Sides" lines={sides} onSplit={onSplit} />
+      <Extras title="Swaps" lines={homeless} onSplit={onSplit} />
       <Servings value={servings} onChange={onServings} />
     </>
   );
@@ -147,25 +162,91 @@ function Amount({ row, onLine }: { row: Ingredient; onLine(line: string): void }
   );
 }
 
-function Line({ row, edits }: { row: Ingredient; edits: IngredientEdits }) {
+type Split = { busy: boolean; run(v: VariantLine): void };
+/** One planned change to an ingredient: the food that took its place, or null when it was left out. */
+type Under = { variant: VariantLine; food: string | null };
+
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const whenOf = (v: VariantLine) => `${v.made ? "Made" : "Planned"} ${shortDay(v.date)}`;
+
+/** Ellie, Dec 30: "Swap should go under the item it's swapping out". */
+function UnderNote({ under, chosen }: { under: Under[] | undefined; chosen: string }) {
+  const foods = [...new Set((under ?? []).filter((u) => !u.food || foodKey(u.food) !== foodKey(chosen)).map((u) => (u.food ? shortName(u.food) : "none")))];
+  return foods.length ? <span data-swap-note className="block text-[13px] leading-5 text-fig [overflow-wrap:anywhere]">or {foods.join(", ")}</span> : null;
+}
+
+function SplitButton({ variant, onSplit }: { variant: VariantLine; onSplit: Split }) {
+  return (
+    <button type="button" disabled={onSplit.busy} aria-label={`Make it its own recipe: ${variant.label}`} onClick={() => onSplit.run(variant)} className="flex min-h-11 w-full items-center justify-between gap-3 rounded-sm text-left text-[13px] leading-5 text-fig focus-visible:outline-ink disabled:opacity-50">
+      <span>{whenOf(variant)}</span>
+      <span className="shrink-0 font-medium text-ink underline-offset-4 hover:underline">Make it its own recipe</span>
+    </button>
+  );
+}
+
+function Extras({ title, lines, onSplit }: { title: string; lines: VariantLine[]; onSplit: Split }) {
+  if (!lines.length) return null;
+  return (
+    <section aria-label={title} className="mt-4">
+      <h3 className="text-[13px] leading-5 text-fig">{title}</h3>
+      <ul>
+        {lines.map((v) => (
+          <Extra key={v.mealId} variant={v} whole={title === "Swaps"} onSplit={onSplit} />
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Ellie, Dec 30: "sides should look more clean". A side is a row like the ingredients above it, and the rest opens under it, so the only plus is Add ingredient's. */
+function Extra({ variant, whole, onSplit }: { variant: VariantLine; whole: boolean; onSplit: Split }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const added = variant.changes.flatMap((c) => (c.kind === "add" ? [c.line] : []));
+  const one = !whole && added.length === 1 ? splitAmount(added[0]) : null;
+  return (
+    <li>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="flex min-h-11 w-full items-center gap-2.5 rounded-sm py-2 text-left focus-visible:outline-ink">
+        {one?.amount && <span className={clsx(amountCls, "px-2.5")}>{shortenAmount(one.amount)}</span>}
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px] leading-5 text-ink">
+          <span className="min-w-0 [overflow-wrap:anywhere]">{whole ? variant.label : one ? one.rest : added.map(shortName).join(" and ")}</span>
+          <ChevronDown aria-hidden size={16} strokeWidth={1.75} className={clsx("shrink-0 text-fig transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
+        </span>
+      </button>
+      <Fold id={id} open={open}>
+        <div className={clsx("pb-2", one?.amount && "pl-[90px]")}>
+          <SplitButton variant={variant} onSplit={onSplit} />
+        </div>
+      </Fold>
+    </li>
+  );
+}
+
+function Line({ row, edits, under, onSplit }: { row: Ingredient; edits: IngredientEdits; under?: Under[]; onSplit: Split }) {
   const { amount, rest } = splitAmount(row.raw);
   const [active, setActive] = useState(false);
   const id = useId();
   return (
     <li onFocus={() => setActive(true)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setActive(false)}>
       <Row amount={<Amount row={row} onLine={(l) => edits.change(row, l)} />}>
-      <InlineText
-        label="Ingredient"
-        value={amount ? rest : row.raw}
-        // Emptied: it comes off the list, with Undo.
-        onSave={(name) => (name ? edits.change(row, `${amount} ${name}`.trim()) : edits.remove(row))}
-        className="min-w-0 flex-1 self-center text-[15px] leading-5 text-ink"
-      />
+      <div className="min-w-0 flex-1 self-center">
+        <InlineText
+          label="Ingredient"
+          value={amount ? rest : row.raw}
+          // Emptied: it comes off the list, with Undo.
+          onSave={(name) => (name ? edits.change(row, `${amount} ${name}`.trim()) : edits.remove(row))}
+          className="w-full text-[15px] leading-5 text-ink"
+        />
+        <UnderNote under={under} chosen={row.raw} />
+      </div>
       </Row>
       {/* Offered only on the line being edited, so the list stays quiet. */}
       <Fold id={id} open={active}>
-        <div className="flex pl-[90px]">
-          <AddLine label="Add a swap" onAdd={(line) => edits.addSwap(row, line)} />
+        <div className="pl-[90px]">
+          {under?.map((u) => <SplitButton key={u.variant.mealId} variant={u.variant} onSplit={onSplit} />)}
+          <div className="flex">
+            <AddLine label="Add a swap" onAdd={(line) => edits.addSwap(row, line)} />
+          </div>
         </div>
       </Fold>
     </li>
@@ -185,7 +266,7 @@ function Row({ amount, children }: { amount: ReactNode; children: ReactNode }) {
  * Feedback r8: "the multiple ingredient one is styled so differently". A choice is a plain row like the others with a
  * small arrow; tapped, the options open under it as plain rows with a filled dot on the one in use.
  */
-function Choice({ options, edits }: { options: Ingredient[]; edits: IngredientEdits }) {
+function Choice({ options, edits, under, onSplit }: { options: Ingredient[]; edits: IngredientEdits; under?: Under[]; onSplit: Split }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const id = useId();
@@ -206,10 +287,13 @@ function Choice({ options, edits }: { options: Ingredient[]; edits: IngredientEd
           aria-expanded={open}
           aria-controls={id}
           onClick={() => setOpen((o) => !o)}
-          className="-my-2 flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-sm py-2 text-left text-[15px] leading-5 text-ink focus-visible:outline-ink"
+          className="-my-2 flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-sm py-3 text-left text-[15px] leading-5 text-ink focus-visible:outline-ink"
         >
-          <span className="min-w-0 [overflow-wrap:anywhere]">{several ? on.map((o) => o.raw).join(" + ") : nameOf(chosen)}</span>
-          <ChevronDown aria-hidden size={16} strokeWidth={1.75} className={clsx("shrink-0 text-fig transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {several ? on.map((o) => o.raw).join(" + ") : nameOf(chosen)}
+            <UnderNote under={under} chosen={chosen.raw} />
+          </span>
+          <ChevronDown aria-hidden size={16} strokeWidth={1.75} className={clsx("mt-0.5 shrink-0 self-start text-fig transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
         </button>
       </Row>
       <Fold id={id} open={open}>
@@ -244,6 +328,7 @@ function Choice({ options, edits }: { options: Ingredient[]; edits: IngredientEd
           ))}
         </div>
         )}
+          {under?.map((u) => <SplitButton key={u.variant.mealId} variant={u.variant} onSplit={onSplit} />)}
           <div className="flex items-center">
             <AddLine label="Add a swap" onAdd={(line) => edits.addSwap(chosen, line)} />
             <button type="button" onClick={() => setEditing((e) => !e)} className="min-h-11 shrink-0 rounded-sm pl-2 text-[13px] leading-5 text-fig hover:text-ink focus-visible:outline-ink">

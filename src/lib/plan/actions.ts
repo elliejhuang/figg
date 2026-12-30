@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { me } from "@/lib/auth/me";
 import { parseWeek } from "./format";
 import type { SavedTwin } from "./types";
-import { addMealAgain, findTwin, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, swapMeal, undoMeal } from "./server";
+import { addMealAgain, findTwin, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, splitVariant, swapMeal, undoMeal, unsplitVariant } from "./server";
 
 export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: string[] };
 
@@ -69,6 +69,20 @@ export async function deckAgain(mealId: number, date: string) {
 export async function deckUnagain(copyId: number) {
   await removeMealCopy(copyId);
   revalidatePath("/");
+}
+
+/** Makes a variant its own recipe, and hands back its id. */
+export async function splitOut(mealId: number) {
+  const id = await splitVariant(mealId);
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return id;
+}
+
+export async function undoSplit(recipeId: number) {
+  await unsplitVariant(recipeId);
+  revalidatePath("/");
+  revalidatePath("/profile");
 }
 
 export async function rateMeal(mealId: number, rating: number | null, note: string) {

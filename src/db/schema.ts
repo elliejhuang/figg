@@ -14,6 +14,7 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
+import type { MealVariant } from "@/lib/plan/types";
 
 /**
  * Everyone who can use this Figg. A row is an invite until `joinedAt` is set, and nobody can sign in without one.
@@ -346,6 +347,8 @@ export const planMeals = pgTable(
     fatG: real("fat_g"),
     fiberG: real("fiber_g"),
     note: text("note"),
+    // What's different from the recipe this time ("+ oranges"). Null means it's the recipe as saved.
+    variant: jsonb("variant").$type<MealVariant>(),
     rating: integer("rating"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },

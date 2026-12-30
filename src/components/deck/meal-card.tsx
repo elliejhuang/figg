@@ -58,6 +58,8 @@ type Props = {
   onDone(): void;
   onSkip(): void;
   onSwap(): void;
+  /** Makes a variant its own recipe. */
+  onSplit?(): void;
 };
 
 /** Height animates 0 → auto via grid rows. Closed content is inert (out of tab order and the a11y tree) and invisible once the fold ends. */
@@ -197,7 +199,7 @@ function tiles(x: number, w: number, armed: boolean): { key: ActionKey; size: nu
 }
 
 /** One meal as a solid coloured card. Tap to open it; swipe left for Swap and Skip, right for Made it. */
-export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onToggle, onDone, onSkip, onSwap }: Props) {
+export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onToggle, onDone, onSkip, onSwap, onSplit }: Props) {
   const [drag, setDrag] = useState<number | null>(null); // the card's offset while a finger is on it
   const [exit, setExit] = useState<"done" | "skip" | null>(null);
   const [folding, setFolding] = useState<number | null>(null); // the height it folds from once it has left
@@ -213,13 +215,14 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
   useEffect(() => () => clearTimeout(timer.current), []);
 
   // A swap changes the meal, not the card: the new one settles into the same place once the list has slid away.
-  const shownTitle = useRef(meal.title);
+  const now = `${meal.title}|${meal.variant ?? ""}`;
+  const shownTitle = useRef(now);
   useLayoutEffect(() => {
-    if (shownTitle.current === meal.title) return;
-    shownTitle.current = meal.title;
+    if (shownTitle.current === now) return;
+    shownTitle.current = now;
     const move = reduced ? null : { transform: ["translateY(6px)", "none"] };
     for (const el of face.current?.children ?? []) if (!el.querySelector('[role="tablist"]')) el.animate({ opacity: [0, 1], ...move }, { duration: 260, easing: EASE });
-  }, [meal.title, reduced]);
+  }, [now, reduced]);
 
   const rest = swiped === "left" ? -REST.left : swiped === "right" ? REST.right : 0;
   const x = exit ? (reduced ? 0 : (exit === "done" ? 1 : -1) * (w + GAP * 2)) : (drag ?? rest);
@@ -333,7 +336,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
     <article
       ref={box}
       data-meal-card={meal.id}
-      aria-label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`}
+      aria-label={`${PERIOD_LABEL[meal.period]}: ${meal.title}${meal.variant ? `, ${meal.variant}` : ""}`}
       onPointerDown={down}
       onPointerMove={move}
       onPointerUp={up}
@@ -399,6 +402,8 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
               <span data-meal-title className={clsx("text-[24px] leading-8 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]", open ? "block" : "line-clamp-4")}>
                 {meal.title}
               </span>
+              {/* Ellie, Dec 30: her own recipe, and what's different that day under its name. */}
+              {meal.variant && <span data-meal-variant className="mt-1 block text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
               {meal.leftoverOf && <span className="mt-1 block text-[13px] leading-5 text-fig">Leftover of {meal.leftoverOf}</span>}
             </span>
           </span>
@@ -429,6 +434,11 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
         </div>
 
         <Collapse open={open} reduced={reduced}>
+          {meal.variant && onSplit && (
+            <button type="button" onClick={onSplit} className="mx-5 flex min-h-11 items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
+              Make it its own recipe
+            </button>
+          )}
           <div className="h-4" />
         </Collapse>
       </div>

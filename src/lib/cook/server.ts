@@ -6,8 +6,9 @@ import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { groceryItems, ingredients, planMeals, planWeeks, recipes } from "@/db/schema";
 import { me, mealOf } from "@/lib/auth/me";
-import { getWeekListId } from "@/lib/plan/server";
+import { changesOf, getWeekListId } from "@/lib/plan/server";
 import type { PlanPeriod } from "@/lib/plan/types";
+import { addedSteps, applyChanges } from "@/lib/plan/variant";
 import { groupSlots } from "@/lib/slots";
 import type { CookData } from "./types";
 
@@ -69,11 +70,11 @@ export async function getCookData(mealId: number): Promise<CookData | null> {
       fiberG: meal.fiberG ?? recipe.fiberG ?? 0,
       carbsG: meal.carbsG ?? recipe.carbsG ?? null,
     },
-    slots: groupSlots(rows).map((slot) => ({
+    slots: groupSlots(applyChanges(rows, changesOf(meal))).map((slot) => ({
       name: slot.name,
       options: slot.options.map((o) => ({ line: o.raw, selected: o.selected })),
     })),
-    steps: stepsOf(recipe.method),
+    steps: [...stepsOf(recipe.method), ...(meal.variant ? addedSteps(changesOf(meal), meal.variant.dish) : [])],
     groceries,
     today: { eaten, targets: { calories: t.calories, proteinG: t.protein_g, fatG: t.fat_g, fiberG: t.fiber_g } },
   };
