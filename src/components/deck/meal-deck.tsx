@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { clearFinishedTimer } from "@/lib/voice/cook-memory";
 import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption } from "@/lib/plan/types";
 import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
-import { CookedSheet, type CookedActions } from "./cooked-sheet";
+import { CookedSheet, uploadToRecipe, type CookedActions } from "./cooked-sheet";
 import { SwapSheet } from "./swap-sheet";
 import { PlanReminder } from "./plan-next-week";
 import { TopBar } from "./top-bar";
@@ -63,6 +63,7 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
           minutes: s.minutes,
           imageUrl: s.imageUrl,
           swapPhotoUrl: s.imageUrl,
+          crop: null,
           leftoverOf: null,
           lastNote: null,
           recipeNotes: null,
@@ -371,7 +372,9 @@ export function MealDeck({
       inRotation: !!m.inRotation,
       period: m.period,
       photoUrl: null,
-      imageUrl: m.imageUrl,
+      // Ellie, Dec 30: "Old photo should show up if it's a repeat recipe". An older plan's copy of the dish can have it.
+      imageUrl: m.imageUrl ?? m.swapPhotoUrl,
+      crop: m.imageUrl ? m.crop : null,
     });
 
   // Feedback r5: "swap for any lunch in this week's meal plan": every other one, then what the server offers.
@@ -407,7 +410,15 @@ export function MealDeck({
 
   const sheets = (
     <>
-      {cooked && <CookedSheet key={cooked.mealId} meal={cooked} actions={cookedActions} onClose={closeCooked} />}
+      {cooked && <CookedSheet key={cooked.mealId} meal={cooked} actions={{
+            ...cookedActions,
+            async uploadPhoto(...upload) {
+              const url = await (cookedActions.uploadPhoto ?? uploadToRecipe)(...upload);
+              // An upload isn't a server action, so the page has to be told, or the old photo is back next time.
+              router.refresh();
+              return url;
+            },
+          }} onClose={closeCooked} />}
       {recipe && <RecipeSheet key={recipe.id} recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl }} photo={() => document.querySelector<HTMLElement>(`[data-row-photo="${recipe.id}"]`)} color={PERIOD_COLOR[recipe.period]} onClose={() => setRecipe(null)} />}
       <Toasts toast={covered ? null : toast} onUndo={undo} />
     </>

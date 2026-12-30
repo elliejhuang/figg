@@ -137,6 +137,51 @@ test("a photo added in the grid is sent with the meal it's of", async ({ page })
   expect(body).toMatch(new RegExp(`name="mealId"\\s+${id}\\s`));
 });
 
+// Ellie, Dec 30: "Old photo should show up if it's a repeat recipe maybe options to update photo but this feels like a brand new one".
+test("rating a repeat starts with the photo it already has, and a new one takes its place", async ({ page }) => {
+  sql("insert into photos (recipe_id, storage_path, url, is_cover) select recipe_id, 'x', '/next.svg', true from plan_meals where plan_key = 'mon-snack'");
+  sql("update recipes set photo_focus_x = 20, photo_zoom = 1.5 where title = 'Cottage cheese and pear'");
+  let body = "";
+  await page.route("**/api/photos", (r) => {
+    body = r.request().postDataBuffer()!.toString("latin1");
+    sql("update photos set url = '/vercel.svg'");
+    return r.fulfill({ json: { photos: [{ url: "/vercel.svg" }] } });
+  });
+  await page.goto(`/?${DS}`);
+  let sheet = await madeIt(page, "Cottage cheese and pear");
+  const photo = () => sheet.getByRole("button", { name: "Change photo" }).locator("img");
+  await expect(photo()).toHaveAttribute("src", "/next.svg");
+  await expect(photo()).toHaveCSS("object-position", "20% 50%");
+  await expect(sheet.getByRole("button", { name: "Add photo" })).toHaveCount(0);
+  // Only the photo is the old one: this time hasn't been rated yet.
+  await expect(sheet.getByRole("radio", { checked: true })).toHaveCount(0);
+
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  await sheet.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
+  await expect(photo()).toHaveAttribute("src", "/vercel.svg");
+  await expect(photo()).toHaveCSS("object-position", "50% 50%");
+  expect(body).toMatch(/name="cover"\s+1\s/);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  // Opened straight from its address, it's there too.
+  await page.goto(`/?${DS}&cooked=${sql("select id from plan_meals where plan_key = 'mon-snack'")}`);
+  sheet = page.getByRole("dialog", { name: "Cooked" });
+  await expect(photo()).toHaveAttribute("src", "/vercel.svg");
+});
+
+test("a repeat finds its photo on an older copy of the dish, and a dish with none still says Add photo", async ({ page }) => {
+  sql("insert into recipes (title, owner_id) values ('Cottage cheese and pear', 1)");
+  sql("insert into photos (recipe_id, storage_path, url, is_cover) select max(id), 'x', '/next.svg', true from recipes where title = 'Cottage cheese and pear'");
+  await page.goto(`/?${DS}`);
+  let sheet = await madeIt(page, "Cottage cheese and pear");
+  await expect(sheet.getByRole("button", { name: "Change photo" }).locator("img")).toHaveAttribute("src", "/next.svg");
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  sheet = await madeIt(page, "Black bean and sweet potato tacos");
+  await expect(sheet.getByRole("button", { name: "Add photo" })).toBeVisible();
+});
+
 test("with nothing made yet, the profile says what will be there", async ({ page }) => {
   await page.goto(`/profile?${DS}`);
   await expect(page.getByText("Meals you make show up here.")).toBeVisible();

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, ChevronRight, Star, X } from "lucide-react";
 import { shrinkPhoto } from "@/lib/shrink-photo";
 import { RecipeSheet } from "@/components/recipe-sheet";
+import { RecipeImage } from "@/components/recipe-image";
 import { useFocusTrap } from "./use-focus-trap";
 import { WheelStep } from "./wheel-step";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
@@ -45,7 +46,9 @@ export function CookedSheet({
   actions: CookedActions;
   onClose(): void;
 }) {
-  const [photo, setPhoto] = useState<string | null>(meal.photoUrl);
+  // Ellie, Dec 30: "Old photo should show up if it's a repeat recipe maybe options to update photo".
+  const before = meal.photoUrl ?? meal.imageUrl ?? null;
+  const [photo, setPhoto] = useState(before);
   const [busy, setBusy] = useState<"photo" | "save" | null>(null);
   const [rating, setRating] = useState(meal.rating ?? 0);
   // The recipe, opened over the rating to change it. "seen" once it has been, so adding to the wheel doesn't ask again.
@@ -131,7 +134,7 @@ export function CookedSheet({
 
   const recipe = (tweaking: "rated" | "added", close: () => void) => (
     <RecipeSheet
-      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo ?? meal.imageUrl ?? null }}
+      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo }}
       color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
       tweaking={tweaking}
       onClose={close}
@@ -155,7 +158,7 @@ export function CookedSheet({
             <button type="button" onClick={onClose} aria-label="Close" className="icon-btn !absolute top-4 right-4 z-10">
               <X size={20} strokeWidth={1.75} />
             </button>
-            <WheelStep title={meal.title} image={photo ?? meal.imageUrl ?? null} onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => (tweaks ? onClose() : setPage("tweak"))} onClose={onClose} />
+            <WheelStep title={meal.title} image={photo} onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => (tweaks ? onClose() : setPage("tweak"))} onClose={onClose} />
           </>
         ) : (
           <>
@@ -179,8 +182,8 @@ export function CookedSheet({
           <button type="button" onClick={() => file.current?.click()} disabled={busy === "photo"} className="group flex flex-col items-center gap-2 rounded-2xl px-3 text-[15px] leading-5 font-medium text-ink disabled:opacity-50">
             <span className="relative flex size-24 items-center justify-center overflow-hidden rounded-full bg-lilac text-fig group-hover:brightness-95">
               {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo} alt="" className="size-full object-cover" />
+                // The crop was set on the old photo and means nothing on a new one.
+                <RecipeImage src={photo} sizes="96px" eager crop={photo === before ? (meal.crop ?? undefined) : undefined} />
               ) : (
                 <Camera size={28} strokeWidth={1.75} />
               )}

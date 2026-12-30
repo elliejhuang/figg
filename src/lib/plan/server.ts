@@ -472,7 +472,7 @@ export async function getDeckData(): Promise<DeckData | null> {
   if (!week) return null;
 
   const rows = await db
-    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes })
+    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes, crop: { x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom } })
     .from(planMeals)
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(eq(planMeals.weekId, week.id))
@@ -557,7 +557,7 @@ export async function getDeckData(): Promise<DeckData | null> {
 
   const titleOf = new Map(rows.map((r) => [r.meal.id, r.meal.title]));
   const recipeTitle = new Map(rows.map((r) => [r.meal.recipeId, r.title]));
-  const toDeck = ({ meal, imageUrl, notes }: Pick<(typeof rows)[number], "meal" | "imageUrl" | "notes">): DeckMeal => {
+  const toDeck = ({ meal, imageUrl, notes, crop }: Pick<(typeof rows)[number], "meal" | "imageUrl" | "notes" | "crop">): DeckMeal => {
     const period = meal.period as PlanPeriod;
     const swapOptions: SwapOption[] = dedupeSwaps([
       ...rows
@@ -587,6 +587,7 @@ export async function getDeckData(): Promise<DeckData | null> {
       macros: macrosOf(meal),
       leftoverOf: meal.leftoverOfKey ? byKey.get(meal.leftoverOfKey)?.title ?? null : null,
       ...cookable(meal.recipeId, imageUrl, meal),
+      crop,
       swapPhotoUrl: optionPhoto(meal.recipeId, recipeTitle.get(meal.recipeId) ?? meal.title, imageUrl),
       status: meal.status as DeckMeal["status"],
       recipeId: meal.recipeId,
@@ -1000,8 +1001,13 @@ export async function getRotationRecipeIds(): Promise<Set<number>> {
 /** Read-only: what the cooked sheet needs for one plan meal, or null if it's gone. */
 export async function getCookedMeal(mealId: number): Promise<CookedMeal | null> {
   if (process.env.OFFLINE_DB === "1") return null;
-  const [meal] = await db.select().from(planMeals).where(and(eq(planMeals.id, mealId), mealOf(await me())));
-  if (!meal) return null;
+  const [row] = await db
+    .select({ meal: planMeals, imageUrl: recipes.imageUrl, crop: { x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom } })
+    .from(planMeals)
+    .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+    .where(and(eq(planMeals.id, mealId), mealOf(await me())));
+  if (!row) return null;
+  const { meal, imageUrl, crop } = row;
   const onWheel = await getOnWheel();
   const [photo] = await db
     .select({ url: photos.url })
@@ -1018,6 +1024,8 @@ export async function getCookedMeal(mealId: number): Promise<CookedMeal | null> 
     inRotation: onWheel(meal.recipeId),
     period: meal.period as PlanPeriod,
     photoUrl: photo?.url ?? null,
+    imageUrl,
+    crop,
   };
 }
 
