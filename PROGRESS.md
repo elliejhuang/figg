@@ -35,7 +35,7 @@ Live but switched off, like accounts (PR #67, merged Dec 29): friends. Ellie pic
 
 - What Ellie decided (Dec 27): everyone on Figg can see everyone's recipes, which for now means ones that have been made (`visible.ts`), because a profile shows meals made and not everything saved; following is one tap with no approval; a profile shows the meals someone made and their stars. Notes, goals, weight, activity, food and emails always stay private.
 - `src/lib/friends/server.ts` reads and `actions.ts` saves. Everything starts from `viewer()`, so with accounts off or nobody signed in no friends table is touched. Every column is named, never a whole row, because meals and recipes carry private notes: keep it that way.
-- `0018_friends.sql` adds only new tables, so the app works before and after it runs. Run it before switching accounts on.
+- `0018_friends.sql` adds only new tables, so the app works before and after it runs. It ran on the live database on Dec 29.
 - The feed (`/friends`, its own tab once signed in): plain white, words on the left, the whole plate on the right, about four to a screen. Tapping a meal opens it like one of your own recipes, then a line, the word Comments, and the comments ("I kind of want to see like the actual recipe and then the comments"). Save recipe is only in there.
 - A friend's profile is yours with Follow where Edit profile is. Both share `ProfileTop` and `MadeGrid`.
 - Others see your fig and its plate, never a photo. The phone is still where they're kept. `KeepFace`, on Friends, Profile and Edit profile, sends what was changed on this phone and takes what was changed on another since, by when the account's copy was saved.
@@ -52,7 +52,7 @@ Live but switched off, like accounts (PR #67, merged Dec 29): friends. Ellie pic
 - `/sign-in` (Ellie, Dec 27, picked it: "I love the first one"): beige, and the big fig leaning in from the right with its foot out of sight (`peeking-fig.tsx`). No label over the field, the example text says what it's for.
 - `/account` is Edit profile, and works without accounts too (then it's only the name, fig, plate, page color and About me; the name is the first person's in `people`). Ellie, Dec 27: the name is the heading and is edited in place. The About me fields sit under it with no label and no gray box, after one line saying Claude uses them. Goals shows the ones picked, and drops down for the rest. They're one saved copy, on the phone, shared with Plan next week (`use-saved-checkin.ts`). Deleting an account clears it from the phone. Inviting happens on a dark purple card, email and all, with two small figs hugging on top of the button; Sign out is under it.
 - With Apple Health on, weight and activity say "From Apple Health" on both pages (no lock icon, no explaining: Ellie). Tapping one offers "Fill it in myself", and "Use Apple Health" gives it back (`HealthLink.own`). Something typed over Health's value before this goes back to Health's.
-- To switch it on, in this order, each needing Ellie's yes (paused by Ellie on Dec 27, so wait for a go-ahead): run `0016_accounts_finish.sql`; give person 1 an email; set up an email sender in Supabase and put `{{ .Token }}` in its Magic link email; set `ACCOUNTS=on` and redeploy.
+- Switching it on: `0016` and `0018` ran on the live database and person 1 has an email (Dec 29, Ellie: "Yes, go ahead"; every table is copied in `backup_20261229`). Left: a real code has to arrive first (Supabase sends through Gmail, and the first try timed out), then `ACCOUNTS=on` in Vercel and a redeploy. Turned on before that, nobody can sign in, Ellie included.
 - `0015_accounts.sql` ran on the live database on Dec 27, with Ellie's yes, after every table was copied.
 - Not tried yet: a real emailed code. The tests use a fixed one.
 - Photo files stay at their long, unguessable public addresses for now. Making them private belongs with step 2, when things are first shared.
@@ -61,7 +61,7 @@ Live (PR #57; Ellie, Dec 27, 11:43 PM: "clicking on the recipe should pull up th
 
 - A made meal opens its recipe first, in Your meals, Last week and Recipe history, as it already did in Plan's History. The recipe shows "Made Dec 14" with that time's stars; tapping that opens the rating sheet. Stars on the cards aren't a button of their own: they sit in the middle, where a tap for the recipe lands. A recipe opened from a made meal can't be deleted there, because every time it was made would go with it.
 - The three boxes on Plan next week are kept each time they're copied for Claude, one entry per day (`week_notes`), and each box has its own "Past notes" inside it, showing only what was in that box (Ellie, Dec 28: "separated by input field and should be near the input fields"). What was on the phone before this goes in first. The boxes still keep their words from week to week.
-- `drizzle/0017_week_notes.sql` (one empty table) ran on the live database on Dec 28, with Ellie's yes. `0016` stays unrun.
+- `drizzle/0017_week_notes.sql` (one empty table) ran on the live database on Dec 28, with Ellie's yes.
 
 Live (merged Dec 27 as PR #48; "notes for next time" and "a history of all the meals you've made ... in like a grid on your profile"). `drizzle/0014_photo_meal.sql` ran on the live database on Dec 27, with Ellie's yes.
 
