@@ -140,7 +140,7 @@ test("a photo added in the grid is sent with the meal it's of", async ({ page })
 // Ellie, Dec 30: "Old photo should show up if it's a repeat recipe maybe options to update photo but this feels like a brand new one".
 test("rating a repeat starts with the photo it already has, and a new one takes its place", async ({ page }) => {
   sql("insert into photos (recipe_id, storage_path, url, is_cover) select recipe_id, 'x', '/next.svg', true from plan_meals where plan_key = 'mon-snack'");
-  sql("update recipes set photo_focus_x = 20, photo_zoom = 1.5 where title = 'Cottage cheese and pear'");
+  sql("update recipes set plate = 'cherries', photo_focus_x = 20, photo_zoom = 1.5 where title = 'Cottage cheese and pear'");
   let body = "";
   await page.route("**/api/photos", (r) => {
     body = r.request().postDataBuffer()!.toString("latin1");
@@ -153,6 +153,8 @@ test("rating a repeat starts with the photo it already has, and a new one takes 
   await expect(photo()).toHaveAttribute("src", "/next.svg");
   await expect(photo()).toHaveCSS("object-position", "20% 50%");
   await expect(sheet.getByRole("button", { name: "Add photo" })).toHaveCount(0);
+  // Ellie, Dec 30: "It should have the plate around it too".
+  await expect(sheet.locator("[data-plate=cherries]")).toBeVisible();
   // Only the photo is the old one: this time hasn't been rated yet.
   await expect(sheet.getByRole("radio", { checked: true })).toHaveCount(0);
 
@@ -160,6 +162,7 @@ test("rating a repeat starts with the photo it already has, and a new one takes 
   await sheet.locator("input[type=file]").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: png });
   await expect(photo()).toHaveAttribute("src", "/vercel.svg");
   await expect(photo()).toHaveCSS("object-position", "50% 50%");
+  await expect(sheet.locator("[data-plate=cherries]")).toBeVisible();
   expect(body).toMatch(/name="cover"\s+1\s/);
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -179,7 +182,7 @@ test("a repeat finds its photo on an older copy of the dish, and a dish with non
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   sheet = await madeIt(page, "Black bean and sweet potato tacos");
-  await expect(sheet.getByRole("button", { name: "Add photo" })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Add photo" }).locator("[data-plate]")).toBeVisible();
 });
 
 test("with nothing made yet, the profile says what will be there", async ({ page }) => {

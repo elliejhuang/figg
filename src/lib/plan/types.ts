@@ -83,6 +83,8 @@ export type DeckMeal = {
   /** Title of the meal this is leftovers of, if any: "Leftover beef skillet". */
   leftoverOf: string | null;
   imageUrl: string | null;
+  /** The plate picked for the recipe, if any. */
+  plate?: string | null;
   /** How that photo sits in its circle. */
   crop?: Crop | null;
   /** For the swap sheet: the same, or a photo of the same dish from another week. */
@@ -191,6 +193,8 @@ export type CookedMeal = {
   photoUrl: string | null;
   /** The recipe's picture, for when this time has no photo of its own. */
   imageUrl?: string | null;
+  /** The plate picked for the recipe, if any. */
+  plate?: string | null;
   /** How the photo shown first sits in its circle. */
   crop?: Crop | null;
 };
