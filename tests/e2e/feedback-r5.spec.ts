@@ -246,7 +246,7 @@ test("R5-9 'The undo should only appear after you do something', and goes away w
 const LEFT = "Leftover ingredients"; // round 6: "Ingredients for next week or like leftover ingredients"
 const OLD_LEFT = "What do you have left over that you want to use next week?";
 // Round 6: How / Leftover / Notes are the boxes' filler text now, and "Media" says "Additional media".
-const HEADS = ["Last week", "Anything coming up?", "Other factors", "Additional media"];
+const HEADS = ["Last week", "Try something new?", "Anything coming up?", "Other factors", "Additional media"];
 const KEY = "recipe-box:week-checkin@1";
 
 async function week(page: Page, saved?: unknown) {

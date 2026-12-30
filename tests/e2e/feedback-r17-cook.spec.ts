@@ -73,7 +73,14 @@ for (const width of [320, 390])
     await page.setViewportSize({ width, height: width === 320 ? 568 : 844 });
     const { card, toggle } = await openCard(page);
     const [face, tabs] = [(await card.boundingBox())!, card.getByRole("tablist")];
-    expect((await tabs.boundingBox())!.width).toBeCloseTo(face.width - 40, 0);
+    // Closed, it fills the row. Open, it stops 12px short of the fig that starts cooking (its tap area is 4px bigger all round).
+    const closed = page.locator("[data-meal-card]").filter({ has: page.locator('[data-meal-toggle][aria-expanded="false"]') }).first();
+    expect((await closed.getByRole("tablist").boundingBox())!.width).toBeCloseTo((await closed.boundingBox())!.width - 40, 0);
+    const fig = (await card.getByRole("link", { name: "Start cooking" }).boundingBox())!;
+    const open = (await tabs.boundingBox())!;
+    expect(open.x - face.x).toBeCloseTo(20, 0);
+    expect(fig.x + 4 - (open.x + open.width)).toBeCloseTo(12, 0);
+    expect(face.x + face.width - (fig.x + fig.width - 4)).toBeCloseTo(20, 0);
     const [a, b] = await Promise.all(["Ingredients", "Steps"].map((name) => tabs.getByRole("tab", { name }).boundingBox()));
     expect(a!.width).toBeCloseTo(b!.width, 0);
     await card.getByRole("tab", { name: "Steps" }).click();

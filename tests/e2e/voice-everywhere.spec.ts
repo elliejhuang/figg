@@ -63,7 +63,7 @@ for (const [period, ground] of [["breakfast", "rgb(251, 234, 194)"], ["snack", "
     for (const sel of ["h1", "[data-step]:not([aria-current])", '[aria-label="Talk"] p']) expect(await contrast(page, sel, ground), sel).toBeGreaterThanOrEqual(4.5);
   });
 
-test("an open card's corner button opens that meal on its ingredients, with the microphone off until a tap", async ({ page }) => {
+test("an open card's fig, at the end of the switch's row, opens that meal on its ingredients, with the microphone off until a tap", async ({ page }) => {
   await phone(page);
   await pinClock(page);
   await page.goto(`/?${DS}`);
@@ -76,9 +76,8 @@ test("an open card's corner button opens that meal on its ingredients, with the 
   const [c, o, t] = [await card.boundingBox(), await orb.boundingBox(), await card.locator("[data-meal-title]").boundingBox()];
   expect(o!.width).toBeGreaterThanOrEqual(44);
   expect(c!.x + c!.width - (o!.x + o!.width)).toBeLessThanOrEqual(16);
-  expect(o!.y - c!.y).toBeLessThanOrEqual(16);
-  // Clear of the title: only the 4px of tap area around the orb may reach its line.
-  expect(o!.y + o!.height - 4).toBeLessThanOrEqual(t!.y + 1);
+  // Clear of the title, which has the plate beside it now (Ellie, Dec 29).
+  expect(o!.y).toBeGreaterThanOrEqual(t!.y + t!.height);
   await orb.click();
   await page.waitForURL(new RegExp(`/cook/${await card.getAttribute("data-meal-card").catch(() => "\\d+")}`));
   await expect(page.getByRole("button", { name: "Show Ingredients page" })).toHaveAttribute("aria-current", "true");

@@ -44,9 +44,9 @@ export function DetailTabs({ label, tab, onTab, panelId, idFor, className }: { l
           tabIndex={tab === t.key ? 0 : -1}
           onClick={() => onTab(t.key)}
           // The whole 44px takes the tap; the white half sits 3px inside it.
-          className="relative flex h-11 flex-1 items-center rounded-btn text-[15px] leading-5 font-medium focus-visible:outline-ink"
+          className="relative flex h-11 min-w-0 flex-1 items-center rounded-btn text-[15px] leading-5 font-medium focus-visible:outline-ink"
         >
-          <span data-pill={t.key} className={clsx("flex h-[38px] w-full items-center justify-center rounded-[11px] px-4 transition-colors duration-150", tab === t.key ? "bg-white text-ink" : "text-fig")}>{t.label}</span>
+          <span data-pill={t.key} className={clsx("flex h-[38px] w-full items-center justify-center rounded-[11px] px-2 transition-colors duration-150", tab === t.key ? "bg-white text-ink" : "text-fig")}>{t.label}</span>
         </button>
       ))}
     </div>

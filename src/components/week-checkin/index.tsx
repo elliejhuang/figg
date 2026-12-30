@@ -25,6 +25,7 @@ import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
 import { ComingUp } from "./coming-up";
+import { NewShare } from "./new-share";
 import { PastNotes } from "./past-notes";
 import { useSavedCheckin } from "./use-saved-checkin";
 import { FactorRow } from "./factor-row";
@@ -246,6 +247,10 @@ export function WeekCheckin() {
         <Box label="How last week went" value={state.text.how ?? ""} onChange={(v) => write("how", v)} onPast={lookBack("how")} />
         <Box label="Leftover ingredients" value={state.text.leftovers ?? ""} onChange={(v) => write("leftovers", v)} onPast={lookBack("leftovers")} />
       </div>
+
+      <Section id="sec-new" title="Try something new?">
+        <NewShare value={state.newShare} onChange={(newShare) => patch({ newShare })} />
+      </Section>
 
       <Section id="sec-coming" title="Anything coming up?">
         <ComingUp
