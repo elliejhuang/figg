@@ -16,6 +16,7 @@ import { MacroLine, useMacros } from "./recipe-view";
 import { InlineText, SheetIngredients, SheetSteps, linesOf, type IngredientEdits, type StepEdits } from "./recipe-fields";
 import { DetailTabs, type DetailTab } from "./detail-tabs";
 import { addIngredientLine, addSwap, chooseOption, removeIngredient, removeRecipe, restoreIngredient, setMealPeriods, setServings, updateIngredientLine, updateRecipeField } from "@/lib/actions";
+import { splitOut, undoSplit } from "@/lib/plan/actions";
 import { EASE_SHEET } from "@/lib/motion/curves";
 import { flyPhoto, landPhoto } from "@/lib/motion/photo-flight";
 import { createFlick } from "@/lib/flick";
@@ -23,6 +24,7 @@ import { plateFor } from "@/lib/plates";
 import { parseIngredientLine } from "@/lib/parse-ingredient";
 import { afterTap, choiceSlots, nextPick, type Choice } from "@/lib/slots";
 import type { Ingredient } from "@/db/schema";
+import type { VariantLine } from "@/lib/plan/types";
 import { TOAST_MS, TRY_AGAIN_MS } from "@/lib/toast";
 import { useFocusTrap } from "./deck/use-focus-trap";
 import { Stars } from "./week-checkin/made-card";
@@ -41,7 +43,7 @@ export type SheetRecipe = Pick<RecipeWithCover, "id" | "title" | "imageUrl"> &
 /** Something taken off the recipe, with what it takes to put it back. */
 type Removed = { step: { index: number; text: string } } | { row: Ingredient; /** What was chosen among its swaps, before this and anything removed with it, earliest first. */ was: Choice[]; gone: Promise<boolean> };
 /** `again`: these are what Undo couldn't put back, so the button tries them once more. */
-type SheetToast = { text: string; removed?: Removed[]; again?: boolean };
+type SheetToast = { text: string; removed?: Removed[]; again?: boolean; undo?(): void };
 
 const labelOf = (r: Removed) => ("step" in r ? "a step" : (r.row.name ?? r.row.raw));
 const removedText = (removed: Removed[]) => {
@@ -305,6 +307,29 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
     })();
   };
 
+  /** Figg guessed wrong: this variant is a recipe of its own. */
+  const [splitting, setSplitting] = useState(false);
+  const splitVariant = async (v: VariantLine) => {
+    if (splitting) return;
+    setSplitting(true);
+    const put = (change: (all: VariantLine[]) => VariantLine[]) => setData((d) => (d && d !== "missing" ? { ...d, variants: change(d.variants) } : d));
+    try {
+      const made = await splitOut(v.mealId);
+      put((all) => all.filter((x) => x.mealId !== v.mealId));
+      setToast({
+        text: "Now its own recipe",
+        undo: () => {
+          setToast(null);
+          undoSplit(made).then(reload, () => setToast({ text: "Couldn’t undo that. Try again." }));
+        },
+      });
+    } catch {
+      failed()();
+    } finally {
+      setSplitting(false);
+    }
+  };
+
   const changeMeals = (next: string[]) => {
     patch(() => ({ mealPeriods: next }));
     setMealPeriods(id, next).catch(failed(() => patch(() => ({ mealPeriods: periods }))));
@@ -508,6 +533,7 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
               <p className="py-10 text-center text-[15px] text-ink/75">Couldn&apos;t open that recipe.</p>
             ) : null}
           </div>
+          {loaded && loaded.variants.length > 0 && <Variants lines={loaded.variants} busy={splitting} onSplit={(v) => void splitVariant(v)} />}
           {loaded && !tweaking && !made && (
             <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
               Delete recipe
@@ -524,9 +550,9 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
         <div role="status" className="pointer-events-none absolute inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] flex justify-center px-5">
           {toast && (
             <div className="wheel-fade pointer-events-auto flex min-h-[52px] max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white">
-              <span className={clsx("truncate text-[15px] leading-5", !toast.removed && "pr-4")}>{toast.text}</span>
-              {toast.removed && (
-                <button type="button" onClick={undoRemoved} className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white">
+              <span className={clsx("truncate text-[15px] leading-5", !toast.removed && !toast.undo && "pr-4")}>{toast.text}</span>
+              {(toast.removed || toast.undo) && (
+                <button type="button" onClick={toast.undo ?? undoRemoved} className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white">
                   {toast.again ? "Try again" : "Undo"}
                 </button>
               )}
@@ -553,6 +579,30 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
         {loaded && editing === "calories" && <Calories loaded={loaded} servings={count ?? loaded.recipe.servings} onSaved={reload} onClose={() => setEditing(null)} />}
       </div>
     </div>
+  );
+}
+
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** Ellie, Dec 30: one card per dish, with its variants inside. */
+function Variants({ lines, busy, onSplit }: { lines: VariantLine[]; busy: boolean; onSplit(v: VariantLine): void }) {
+  return (
+    <section data-variants aria-label="Variants" className="mt-6">
+      <h3 className="text-[13px] leading-5 text-fig">Variants</h3>
+      <ul>
+        {lines.map((v) => (
+          <li key={v.mealId} className="flex min-h-14 items-center gap-3 py-1.5">
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] leading-5 text-ink [overflow-wrap:anywhere]">{v.label}</span>
+              <span className="block text-[13px] leading-5 text-fig">{`${v.made ? "Made" : "Planned for"} ${shortDay(v.date)}`}</span>
+            </span>
+            <button type="button" disabled={busy} aria-label={`Make it its own recipe: ${v.label}`} onClick={() => onSplit(v)} className="h-11 shrink-0 rounded-btn bg-white/60 px-4 text-[13px] leading-5 font-medium text-ink hover:bg-white/80 focus-visible:outline-ink disabled:opacity-50">
+              Make it its own recipe
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

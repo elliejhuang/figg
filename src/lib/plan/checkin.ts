@@ -6,13 +6,14 @@ import { dishKey } from "@/lib/dish-key";
 import { COPY_TITLE } from "./claude-trip";
 import { comingUpLines, reviveDays, weekAhead, type Days } from "./coming-up";
 import { CLAUDE_PROMPT } from "./prompt";
+import { shortName } from "./variant";
 import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
 
 /** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
 type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; };
 /** A recipe on the wheel, as the Recipes page has it. */
 export type WheelRecipe = { recipeId: number; title: string; periods: string[]; lastMade: string | null; photoUrl: string | null } & Look;
-export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
+export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; /** "+ oranges" */ variant?: string | null; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
 
 /** What she didn't cook: skipped, or swapped (and for what). */
 export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null };
@@ -216,7 +217,7 @@ const dayName = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(
 const oneLine = (v: string | undefined) => (v ?? "").trim().replace(/\n+/g, " / ");
 
 export function mealLine(m: MadeMeal) {
-  return `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title}${m.rating ? ` — rated ${m.rating}/5` : ""}${oneLine(m.note ?? "") ? ` — "${oneLine(m.note ?? "")}"` : ""}`;
+  return `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title}${m.variant ? ` (${m.variant})` : ""}${m.rating ? ` — rated ${m.rating}/5` : ""}${oneLine(m.note ?? "") ? ` — "${oneLine(m.note ?? "")}"` : ""}`;
 }
 
 const missedLine = (m: MissedMeal) =>
@@ -243,7 +244,12 @@ export function reusable(s: Pick<CheckinState, "deleted" | "leftOut">, saved: Sa
     .sort((a, b) => (lastMade.get(dishKey(b.title)) ?? "").localeCompare(lastMade.get(dishKey(a.title)) ?? "") || a.title.localeCompare(b.title))
     .slice(0, MAX_SAVED);
 }
-const savedLine = (r: SavedNumbers) => `- ${oneLine(r.title)}: ${[r.calories, r.proteinG, r.carbsG, r.fatG, r.fiberG].map((n) => (n === null ? "?" : Math.round(n))).join(" / ")}, makes ${r.servings}`;
+/** What's in it, so Claude can change one thing and leave the rest as it is. */
+const foods = (r: SavedNumbers) => {
+  const names = (r.slots ?? []).flatMap((s) => s.options.filter((o) => o.selected).map((o) => shortName(o.line)));
+  return names.length ? `; ${oneLine([...new Set(names)].join(", "))}` : "";
+};
+const savedLine = (r: SavedNumbers) => `- ${oneLine(r.title)}: ${[r.calories, r.proteinG, r.carbsG, r.fatG, r.fiberG].map((n) => (n === null ? "?" : Math.round(n))).join(" / ")}, makes ${r.servings}${foods(r)}`;
 
 /** Everything Claude gets: each filled field on its own line, the ratings, then the reply-format instructions. */
 export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: Date, photos: number, rest: Omit<LastWeek, "made"> = { missed: [], targets: "" }): string {
@@ -269,7 +275,7 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
     field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek).slice(0, 40))),
   );
   const mine = reusable(s, rest.saved ?? [], rest.history ?? [], rest.ratings ?? []);
-  if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g):", ...mine.map(savedLine));
+  if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g), and what's in them:", ...mine.map(savedLine));
   const meaning = ACTIVITY_MEANS[s.activity as (typeof ACTIVITY)[number]];
   const about = [
     field("Goals", [...s.goals.map((g) => (GOAL_MEANS[g] ? `${g} (${GOAL_MEANS[g]})` : g)), s.otherGoal.trim()].filter(Boolean).join(", ")),

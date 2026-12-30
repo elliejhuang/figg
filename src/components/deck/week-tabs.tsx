@@ -122,6 +122,7 @@ function Row({ meal, line, onOpen, end, children }: { meal: DeckMeal; line: stri
           </span>
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">{meal.title}</span>
+            {meal.variant && <span className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
             <span className="line-clamp-2 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{line}</span>
           </span>
         </button>
