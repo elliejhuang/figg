@@ -11,12 +11,15 @@ const SIZES = [
  * How much of the recipe she's making right now. Ellie, Dec 26: "you can double it when you're actually cooking", and
  * "just ... for the time I'm making it", so it lives only here and never touches the saved recipe. A size asked for by
  * voice that isn't one of these ("make it three servings") leaves them all unpicked.
+ *
+ * Ellie, Dec 30: "change amts should go somewhere more intuitive". It sits over the amounts it changes, built like the
+ * Ingredients and Steps switch, and says how much that makes.
  */
-export function ScaleButtons({ value, onPick }: { value: number; onPick(size: number): void }) {
+export function ScaleButtons({ value, servings, onPick }: { value: number; servings: number; onPick(size: number): void }) {
+  const makes = Math.round(servings * 10) / 10;
   return (
-    <div role="group" aria-label="Change all amounts" className="flex shrink-0 items-center justify-between gap-2 px-6 pt-2">
-      <span aria-hidden className="text-[13px] leading-5 text-fig">Change all amounts</span>
-      <span className="flex gap-1.5">
+    <div role="group" aria-label="Change all amounts" className="shrink-0 px-6 pt-4">
+      <div className="flex rounded-btn bg-fig/[0.14] px-[3px]">
         {SIZES.map(({ size, shown, said }) => {
           const on = Math.abs(value / size - 1) < 0.01;
           return (
@@ -26,13 +29,17 @@ export function ScaleButtons({ value, onPick }: { value: number; onPick(size: nu
               aria-label={said}
               aria-pressed={on}
               onClick={() => !on && onPick(size)}
-              className={clsx("h-11 min-w-11 rounded-btn px-2 text-[15px] leading-5 font-medium tabular-nums focus-visible:outline-ink", on ? "bg-fig text-white" : "bg-white/60 text-ink hover:bg-white")}
+              // The whole 44px takes the tap; the white part sits 3px inside it.
+              className="flex h-11 min-w-0 flex-1 items-center rounded-btn text-[15px] leading-5 font-medium tabular-nums focus-visible:outline-ink"
             >
-              {shown}
+              <span className={clsx("flex h-[38px] w-full items-center justify-center rounded-[11px] transition-colors duration-150", on ? "bg-white text-ink" : "text-fig")}>{shown}</span>
             </button>
           );
         })}
-      </span>
+      </div>
+      <p aria-live="polite" className="mt-2 text-center text-[13px] leading-5 text-fig tabular-nums">
+        Makes {makes} serving{makes === 1 ? "" : "s"}
+      </p>
     </div>
   );
 }

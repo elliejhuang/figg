@@ -118,7 +118,7 @@ test("R10-4 the switch is on a closed card, and Steps opens the card to the step
   await card.getByRole("tab", { name: "Steps" }).click();
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await expect(card.getByRole("tab", { name: "Steps" })).toHaveAttribute("aria-selected", "true");
-  await toggle.click();
+  await card.getByRole("button", { name: "Show less" }).click();
   await expect(card.getByRole("tab", { name: "Ingredients" })).toHaveAttribute("aria-selected", "true");
   await toggle.click();
   await expect(card.getByRole("tab", { name: "Ingredients" }), "opens to what it showed").toHaveAttribute("aria-selected", "true");

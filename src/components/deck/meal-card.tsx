@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { VoiceLink } from "../voice/voice-link";
 import { Notes } from "../last-note";
@@ -204,6 +205,8 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
     for (const el of face.current?.children ?? []) if (!el.matches('[role="tablist"]')) el.animate({ opacity: [0, 1], ...move }, { duration: 260, easing: EASE });
   }, [now, reduced]);
 
+  const router = useRouter();
+  const leaving = useRef(false); // one tap, one trip to the cooking screen
   const rest = swiped === "left" ? -REST.left : swiped === "right" ? REST.right : 0;
   const x = exit ? (reduced ? 0 : (exit === "done" ? 1 : -1) * (w + GAP * 2)) : (drag ?? rest);
   const armed = exit !== null || (drag !== null && (drag <= -fullLeft(w) || drag >= fullRight(w)));
@@ -288,13 +291,40 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
   const meta = [PERIOD_LABEL[meal.period], meal.minutes ? `${meal.minutes} min` : null].filter(Boolean).join(" · ");
   const rows = useMemo(() => meal.ingredients.map((i) => splitIngredient(i.amount, i.name)), [meal.ingredients]);
   const tab = open ? tabWanted : "ingredients";
+  // Cooking opens on the half she was reading.
+  const cookPage = `${cookHref}?page=${tab}`;
+  const grow = async () => {
+    if (face.current) await growFromCard(meal.id, face.current);
+  };
+  const toggle = () => onToggle(box.current?.querySelector<HTMLElement>("[data-meal-toggle]") ?? box.current!);
+  /** A closed card opens. Ellie, Dec 30: a card that's already open goes to the cooking screen. */
   const tap = () => {
     if (moved.current) moved.current = false;
     else if (swiped) onSwiped(null);
-    else {
+    else if (open) {
+      if (leaving.current) return;
+      leaving.current = true;
+      void grow().then(() => {
+        router.push(cookPage);
+        // Still here long after: the page didn't come, so a tap may try again.
+        setTimeout(() => (leaving.current = false), 4000);
+      });
+    } else {
       // Closed, the switch says Ingredients, so that's what a tap on the card opens to.
-      if (!open) setTab("ingredients");
-      onToggle(box.current?.querySelector<HTMLElement>("[data-meal-toggle]") ?? box.current!);
+      setTab("ingredients");
+      toggle();
+    }
+  };
+  /** The way back to a small card, now that a tap on it goes to cooking. */
+  const fold = () => {
+    if (moved.current) moved.current = false;
+    else if (swiped) onSwiped(null);
+    else {
+      toggle();
+      const el = box.current!;
+      el.querySelector<HTMLElement>("[data-meal-toggle]")?.focus({ preventScroll: true });
+      // Closed from the bottom of a long card, its name can be off the top of the screen.
+      if (el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: "start", behavior: reduced ? "instant" : "smooth" });
     }
   };
   /** Feedback r10: the switch is on closed cards too; choosing a half opens the card to it. */
@@ -322,7 +352,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={cancel}
-      className="relative rounded-[24px] text-ink select-none"
+      className="relative scroll-mt-[calc(16px+env(safe-area-inset-top))] rounded-[24px] text-ink select-none"
       style={{
         touchAction: "pan-y",
         ...(folding !== null ? { height: folding, marginBottom: folding ? 0 : -12, overflow: "hidden", transition: "height 220ms cubic-bezier(0.23,1,0.32,1), margin-bottom 220ms cubic-bezier(0.23,1,0.32,1)" } : null),
@@ -369,6 +399,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
         <button
           type="button"
           aria-expanded={open}
+          aria-describedby={open ? `${uid}-tap` : undefined}
           data-meal-toggle={meal.id}
           onClick={tap}
           className="block w-full cursor-pointer rounded-none p-5 pb-3 text-left hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
@@ -396,16 +427,18 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
           </span>
         </button>
 
+        {open && <span id={`${uid}-tap`} hidden>Opens the cooking screen</span>}
+
         {/* The open card's way into cooking it: in the corner beside the meal label, clear of the title, so nothing moves when it
             appears. Only the open card has one, since every orb on the page keeps animating. */}
         {open && (
-          <VoiceLink href={`${cookHref}?page=ingredients`} label="Start cooking" onOpen={async () => face.current && growFromCard(meal.id, face.current)} size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
+          <VoiceLink href={cookPage} label="Start cooking" onOpen={grow} size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
         )}
 
         <DetailTabs label="Meal details" className="mx-5 mt-1" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
 
-        {/* Feedback r1: tapping the preview opens it too (the button above is the keyboard path). Open, it's for reading: a tap there only puts a swiped card back. */}
-        <div onClick={open && !swiped ? undefined : tap} className={open ? undefined : "cursor-pointer"}>
+        {/* Feedback r1: a tap down here does what a tap on the button above does (that one is the keyboard path). */}
+        <div onClick={tap} className="cursor-pointer">
           <Details items={rows} steps={meal.steps} notes={<Notes recipe={meal.recipeNotes} last={meal.lastNote} className="pt-3" />} tab={tab} open={open} reduced={reduced} panelId={`${uid}-panel`} tabId={`${uid}-${tab}`} />
         </div>
 
@@ -415,7 +448,10 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
               Make it its own recipe
             </button>
           )}
-          <div className="h-4" />
+          {/* Words, not an arrow (feedback r1: "I don't love the arrow"). */}
+          <button type="button" onClick={fold} className="flex h-11 w-full items-center justify-center rounded-none text-[13px] leading-5 text-fig hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">
+            Show less
+          </button>
         </Collapse>
       </div>
       {/* Feedback r9: no buttons on the card, the swipes do it. Keyboards and VoiceOver can't swipe, so the same three

@@ -57,7 +57,7 @@ test("the card's colour grows into the cooking screen, and closing brings the sa
   await expect(card.locator("[data-meal-toggle]")).toHaveAttribute("aria-expanded", "true");
   expect(Math.abs((await card.boundingBox())!.y - top)).toBeLessThanOrEqual(2);
   // Nothing is left in the way.
-  await card.locator("[data-meal-toggle]").click();
+  await card.getByRole("button", { name: "Show less" }).click();
   await expect(card.locator("[data-meal-toggle]")).toHaveAttribute("aria-expanded", "false");
   expect(errors).toEqual([]);
 });

@@ -432,10 +432,11 @@ export function CookScreen({
       if (el && el.clientWidth) setPageIx(Math.min(lastPage, Math.max(0, Math.round(el.scrollLeft / el.clientWidth))));
     });
   };
-  /* Opened from a card, it starts on the ingredients: the recipe comes first, talking is there if she wants it. */
+  /* Opened from a card, it starts on the half that was showing there: the recipe comes first, talking is there if she wants it. */
   useLayoutEffect(() => {
     const el = pagerRef.current;
-    if (talk && el && new URLSearchParams(window.location.search).get("page") === "ingredients") el.scrollTo({ left: el.clientWidth, behavior: "instant" });
+    const at = ["ingredients", "steps"].indexOf(new URLSearchParams(window.location.search).get("page") ?? "");
+    if (el && at >= 0) el.scrollTo({ left: (at + (talk ? 1 : 0)) * el.clientWidth, behavior: "instant" });
   }, [talk]);
   useLayoutEffect(cookScreenShown, []);
   const showPage = (i: number) => {
@@ -560,6 +561,9 @@ export function CookScreen({
           </div>}
 
           <div role="group" aria-label="Ingredients" className="flex h-full w-full shrink-0 snap-start snap-always flex-col">
+            {ctx.ingredients.length > 0 && (
+              <ScaleButtons servings={ctx.recipeServings} value={ctx.recipeServings / data.recipeServings} onPick={(size) => commit(applyEffect(ctxRef.current, { type: "scale", factor: (size * data.recipeServings) / ctxRef.current.recipeServings }))} />
+            )}
             <div role="region" aria-label="Ingredients" ref={ingRef} tabIndex={scrolls ? 0 : undefined} className={clsx("relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 pb-6 pt-5", css.fade)}>
               {/* No label on screen (feedback r11); VoiceOver still gets a heading to jump to, as on Steps. */}
               <h2 className="sr-only">Ingredients</h2>
@@ -588,9 +592,6 @@ export function CookScreen({
                 </ul>
               )}
             </div>
-            {ctx.ingredients.length > 0 && (
-              <ScaleButtons value={ctx.recipeServings / data.recipeServings} onPick={(size) => commit(applyEffect(ctxRef.current, { type: "scale", factor: (size * data.recipeServings) / ctxRef.current.recipeServings }))} />
-            )}
           </div>
 
           <StepsWheel steps={ctx.steps} step={ctx.step} announced={announced} onStep={(step, byScroll) => commit({ ...ctxRef.current, step }, byScroll)} />
