@@ -14,7 +14,7 @@ In review (Dec 30, branch `claude/project-thread-5t1d79`): from Ellie's "The car
 - Plan: a tap on a closed card opens it, and a tap on an open one goes to the cooking screen, on Ingredients or Steps, whichever the card was showing. The microphone still waits for a tap on the fig. "Show less" at the bottom closes a card (our addition, since the tap no longer does; words because of "I don't love the arrow").
 - ½×, 1×, 2× and 4× moved from under the ingredients to right above them, as one full-width switch that says "Makes 2 servings".
 - The Ingredients and Steps switch fills its row on Plan cards, the recipe sheet and a friend's meal.
-- Tests: `feedback-r17-cook.spec.ts`. The locked R1-3 fails on `main` too, on its fade check.
+- Tests: `feedback-r17-cook.spec.ts`. R1-3 (its fade check), R6-4 and sometimes R3-14 fail on `main` too, so they aren't from this.
 
 Live (PR #79, Dec 30): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.
 
