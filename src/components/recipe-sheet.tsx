@@ -524,7 +524,18 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
             {loaded ? (
               <div key={tab} className="transition-opacity duration-200 ease-out starting:opacity-0">
                 {tab === "ingredients" ? (
-                  <SheetIngredients rows={loaded.recipe.ingredients} servings={count ?? loaded.recipe.servings} onServings={changeServings} edits={edits} />
+                  <SheetIngredients
+                    rows={loaded.recipe.ingredients}
+                    servings={count ?? loaded.recipe.servings}
+                    onServings={changeServings}
+                    edits={edits}
+                    extras={
+                      <>
+                        <Variants title="Sides" lines={loaded.variants.filter(isSide)} busy={splitting} onSplit={(v) => void splitVariant(v)} />
+                        <Variants title="Swaps" lines={loaded.variants.filter((v) => !isSide(v))} busy={splitting} onSplit={(v) => void splitVariant(v)} />
+                      </>
+                    }
+                  />
                 ) : (
                   <SheetSteps method={loaded.recipe.method} notes={loaded.recipe.notes} lastNote={loaded.lastNote} edits={stepEdits} />
                 )}
@@ -533,7 +544,6 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
               <p className="py-10 text-center text-[15px] text-ink/75">Couldn&apos;t open that recipe.</p>
             ) : null}
           </div>
-          {loaded && loaded.variants.length > 0 && <Variants lines={loaded.variants} busy={splitting} onSplit={(v) => void splitVariant(v)} />}
           {loaded && !tweaking && !made && (
             <button type="button" onClick={() => setEditing("delete")} className="mt-4 flex min-h-11 w-max items-center rounded-sm text-[13px] leading-5 text-fig underline-offset-4 hover:underline focus-visible:outline-ink">
               Delete recipe
@@ -584,11 +594,15 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
 
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
-/** Ellie, Dec 30: one card per dish, with its variants inside. */
-function Variants({ lines, busy, onSplit }: { lines: VariantLine[]; busy: boolean; onSplit(v: VariantLine): void }) {
+/** Only something added, nothing swapped or left out. */
+const isSide = (v: VariantLine) => v.label.startsWith("+ ");
+
+/** Ellie, Dec 30: "maybe call it sides and put it above the serving". A swap isn't a side, so those have their own heading. */
+function Variants({ title, lines, busy, onSplit }: { title: string; lines: VariantLine[]; busy: boolean; onSplit(v: VariantLine): void }) {
+  if (!lines.length) return null;
   return (
-    <section data-variants aria-label="Variants" className="mt-6">
-      <h3 className="text-[13px] leading-5 text-fig">Variants</h3>
+    <section data-variants aria-label={title} className="mt-6">
+      <h3 className="text-[13px] leading-5 text-fig">{title}</h3>
       <ul>
         {lines.map((v) => (
           <li key={v.mealId} className="flex min-h-14 items-center gap-3 py-1.5">

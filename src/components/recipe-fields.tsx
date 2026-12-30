@@ -115,7 +115,7 @@ export type IngredientEdits = {
   addSwap(row: Ingredient, line: string): void;
 };
 
-export function SheetIngredients({ rows, servings, onServings, edits }: { rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
+export function SheetIngredients({ rows, servings, onServings, edits, extras }: { /** Between the list and the servings: what goes with it on some days. */ extras?: ReactNode; rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
   // A plain ingredient that was left out isn't listed.
   const slots = choiceSlots(rows).filter((s) => s.options.length > 1 || s.options[0].selected);
   return (
@@ -130,6 +130,7 @@ export function SheetIngredients({ rows, servings, onServings, edits }: { rows: 
       <div className="flex">
         <AddLine label="Add an ingredient" placeholder={ADD_INGREDIENT} onAdd={edits.add} />
       </div>
+      {extras}
       <Servings value={servings} onChange={onServings} />
     </>
   );

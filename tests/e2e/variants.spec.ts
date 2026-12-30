@@ -9,7 +9,7 @@ test.beforeEach(() => reseed());
 const sql = (q: string) => sandboxQuery(q.replace(/\s+/g, " "));
 const SHOTS = process.env.VARIANT_SHOTS;
 const shot = async (page: Page, name: string) => {
-  if (SHOTS) await page.waitForTimeout(700).then(() => page.screenshot({ path: `${SHOTS}/${name}.png` }));
+  if (SHOTS) await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).then(() => page.waitForTimeout(700)).then(() => page.screenshot({ path: `${SHOTS}/${name}.png` }));
 };
 const count = (table: string) => Number(sql(`select count(*) from ${table}`));
 const latest = (key: string, what: string) => sql(`select ${what} from plan_meals where plan_key = '${key}' order by id desc limit 1`);
@@ -105,10 +105,13 @@ test("V-3 the recipe lists its variants, and one can be split out and put back",
   const history = await weekTab(page, "History");
   await history.getByRole("button", { name: /^Turkey sandwich/ }).first().click();
   const sheet = page.getByRole("dialog", { name: "Turkey sandwich" });
-  const variants = sheet.getByRole("region", { name: "Variants" });
+  const variants = sheet.getByRole("region", { name: "Sides" });
   await expect(variants.getByRole("listitem")).toHaveCount(1);
   await expect(variants).toContainText("+ oranges");
-  await variants.scrollIntoViewIfNeeded();
+  const servings = sheet.getByRole("group", { name: "Servings" });
+  expect((await variants.boundingBox())!.y, "above the servings").toBeLessThan((await servings.boundingBox())!.y);
+  await expect(sheet.getByRole("region", { name: "Swaps" })).toHaveCount(0);
+  await servings.scrollIntoViewIfNeeded();
   await shot(page, "recipe-variants");
 
   await variants.getByRole("button", { name: "Make it its own recipe: + oranges" }).click();
@@ -167,4 +170,16 @@ test("V-5 a variant Claude offers instead can be swapped in, and a split one is 
   const own = sql("select id from recipes where title = 'Turkey sandwich with oranges'");
   await paste(page, [on("wed-lunch", "2026-12-16", "lunch", oranges)]);
   expect(latest("wed-lunch", "recipe_id || coalesce(variant::text, ' plain')")).toBe(`${own} plain`);
+});
+
+test("V-6 a swap is listed under Swaps, since it isn't a side", async ({ page }) => {
+  await twoVariants(page);
+  await page.goto(`/?${DS}`);
+  const history = await weekTab(page, "History");
+  await history.getByRole("button", { name: /^Breakfast sandwich/ }).first().click();
+  const sheet = page.getByRole("dialog", { name: /^Breakfast sandwich/ });
+  await expect(sheet.getByRole("region", { name: "Swaps" })).toContainText("Burger bun instead of English muffin");
+  await expect(sheet.getByRole("region", { name: "Sides" })).toHaveCount(0);
+  await sheet.getByRole("group", { name: "Servings" }).scrollIntoViewIfNeeded();
+  await shot(page, "recipe-swaps");
 });

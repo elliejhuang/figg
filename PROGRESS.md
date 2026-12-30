@@ -14,7 +14,7 @@ In review (Dec 30, branch `claude/project-thread-gix450`): a dish that's one of 
 - What's different is counted, not scored as a percentage. One or two foods added, swapped or left out, cooked the same way, is a variant. Three, or another main cooking method, is a new recipe. `src/lib/plan/variant.ts` decides, for the import and its preview alike.
 - An add stays on that day's meal (`plan_meals.variant`), which says "+ oranges"; the recipe is untouched. A swap also becomes an option on the recipe's own ingredient, and only that day has it picked.
 - Claude names the recipe in `variant_of`, and the ingredients have to agree. If Claude names none, the titles must share two words and the calories be within 25%, because showing the wrong recipe is worse than a second one.
-- The recipe's sheet lists its variants. "Make it its own recipe", there and on the open Plan card, splits one out with Undo; a split one isn't matched again.
+- The recipe's sheet lists what was added under Sides, above the servings (Ellie: "maybe call it sides and put it above the serving"), and swaps under Swaps, because a swap isn't a side. "Make it its own recipe", there and on the open Plan card, splits one out with Undo; a split one isn't matched again.
 - Copy for Claude now lists what's in each saved recipe, so the message is longer than before.
 - Left as they are: recipes already saved twice under near-alike names (an exact name still wins), a change of amount only ("extra broccoli" is a new recipe), and the grocery list, which still comes from Claude's reply. A swap doesn't reword the saved steps.
 - Tests: `tests/unit/variant.test.ts`, `variants.spec.ts` (neither locked).
