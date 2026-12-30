@@ -9,6 +9,13 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+In review (Dec 30, branch `plan-card-plates`; Ellie picked it from mockups in Paper): every meal card on Plan has a plate left of its title, and the line with the meal and the time is gone.
+
+- On the wheel already: its photo on its own plate, just as the wheel has it (`wheel` on `DeckMeal`, from `getWheelRecipe` in `lib/plan/server.ts`, which also matches by name because older plans made copies). On the wheel without a photo: the faded fig on its plate. Not on the wheel: the meal's icon on a plain plate, even when there's a photo, so a photo always means a repeat.
+- The plate is the same size in the same place on every card (Ellie: "without messing up the symmetry of the cards"), smaller under 360px. Ingredients line up under the title. The open card's fig is at the end of the Ingredients and Steps row.
+- VoiceOver still hears which meal it is, and "on your wheel".
+- A variant's "+ oranges" sits under the title, beside the plate. The plate shows the recipe it's a variant of.
+- Tests: `plan-plates.spec.ts`. `food-icons.spec.ts`, `fig-look.spec.ts` and `voice-everywhere.spec.ts` were changed to match.
 In review (Dec 30, branch `claude/project-thread-h8am87`): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.
 
 In review (Dec 30, branch `claude/project-thread-gix450`): a dish that's one of her recipes with a small change shows up as a variant of it, not a new recipe (Ellie: "it should just use my old turkey sandwich recipe and then like add oranges", "if it's like just like swapping out one ingredient, you should just add that as a swap"). `0019_variants.sql` (one new column) is already on the live database (Dec 30, with Ellie's OK).
@@ -124,7 +131,7 @@ Live (PR #38, round 14, Ellie, Dec 26): Plan's switch is Make and History. Histo
 
 Live (PR #40, Ellie, Dec 26: "making the animations more intentional like the card color expanding to fill the background"): a card's colour grows into the cooking screen with its title, and closing shrinks it back onto that card, still open and where it was; a recipe's photo travels between the wheel, or a History row, and its sheet; one white pill slides between tabs while the list fades in; a swapped meal settles into its card and the word History answers a skip. Tests: `feedback-r14-motion.spec.ts`. Not yet seen on an iPhone.
 
-Live (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every meal card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Groceries is still an apple.
+Live (PR #44, Dec 26): small painted icons for breakfast, lunch, snack, dinner and dessert, on every new meal's card, the swap sheet, the Recipes menu and the Meals choices, and the tab bar and the add-to-wheel page redrawn to match. Tests: `food-icons.spec.ts`. Groceries is still an apple.
 
 Live (PR #49, round 15, Ellie, Dec 26: "I want the old recipe card to show up and not a new one"): a dish Claude plans again uses the recipe already saved, from any week, on the wheel or not. Adding a recipe that's already on the Recipes page, by hand or from a link, text or photo, shows the saved one first. Tests: `feedback-r15-repeats.spec.ts`, `dish-key.test.ts`. Plans imported before this left hidden copies of the same dishes in the database; nothing was merged or deleted.
 
