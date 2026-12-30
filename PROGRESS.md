@@ -5,7 +5,7 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-30
-**Live version:** `main` after PR #66, deployed on Vercel.
+**Live version:** `main` after PR #79, deployed on Vercel.
 
 ## Now
 
@@ -35,6 +35,13 @@ In review (Dec 29, branch `claude/project-thread-jr2vzk`): the grocery list says
 - The prompt for Claude now asks for groceries the way they're bought. Those amounts are shown as they come.
 - Renaming an item keeps its amount; typing "bell pepper, 3" changes both.
 - Tests: `tests/unit/buyable.test.ts`, `groceries-buyable.spec.ts`.
+
+In review (Dec 30, branch `claude/project-thread-5t1d79`): from Ellie's "The card on main page should go to the 'voice mode' page on tap. If it's alr expanded", "Change amts should go somewhere more intuitive also make ingredients and steps full width".
+
+- Plan: a tap on a closed card opens it, and a tap on an open one goes to the cooking screen, on Ingredients or Steps, whichever the card was showing. The microphone still waits for a tap on the fig. "Show less" at the bottom closes a card (our addition, since the tap no longer does; words because of "I don't love the arrow").
+- ½×, 1×, 2× and 4× moved from under the ingredients to right above them, as one full-width switch that says "Makes 2 servings".
+- The Ingredients and Steps switch fills its row on Plan cards, the recipe sheet and a friend's meal. On an open Plan card it makes room at the end for the fig that starts cooking.
+- Tests: `feedback-r17-cook.spec.ts`. R1-3 (its fade check), R6-4 and sometimes R3-14 fail on `main` too, so they aren't from this.
 
 Live (PR #65, Dec 28; Ellie picked it from mockups in Paper): the profile is filled with your fig's color.
 

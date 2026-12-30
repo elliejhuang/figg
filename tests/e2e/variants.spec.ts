@@ -109,7 +109,8 @@ test("V-3 the recipe lists its variants, and one can be split out and put back",
   await expect(variants.getByRole("listitem")).toHaveCount(1);
   await expect(variants).toContainText("oranges");
   const servings = sheet.getByRole("group", { name: "Servings" });
-  expect((await variants.boundingBox())!.y, "above the servings").toBeLessThan((await servings.boundingBox())!.y);
+  // Both read at once: the sheet may still be sliding up.
+  expect(await variants.evaluate((v, s) => v.getBoundingClientRect().y < s!.getBoundingClientRect().y, await servings.elementHandle()), "above the servings").toBe(true);
   await expect(sheet.getByRole("region", { name: "Swaps" })).toHaveCount(0);
   await servings.scrollIntoViewIfNeeded();
   await shot(page, "recipe-variants");
