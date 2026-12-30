@@ -46,6 +46,9 @@ export const PERIOD_COLOR: Record<PlanPeriod, string> = {
 
 export type MealStatus = "queued" | "done" | "skipped" | "swapped";
 
+/** How a dish on the wheel looks there: its photo, if it has one, and the plate it's on. */
+export type WheelLook = { id: number; plate: string | null; photoUrl: string | null; crop: { x: number; y: number; zoom: number } | null };
+
 /** Something a card can be swapped for. */
 export type SwapOption = {
   /** Stable key to pass back to onSwap. */
@@ -58,6 +61,8 @@ export type SwapOption = {
   imageUrl: string | null;
   /** Feedback r5: which day a "week" option is on now, or "Skipped". */
   when?: string;
+  /** Set when the dish is on the wheel, so a card just swapped in shows it. */
+  wheel?: WheelLook | null;
   /** "+ oranges": what this one changes about the recipe. */
   variant?: string | null;
   /** Feedback r7: so a card just swapped in has its two tabs filled before the page refreshes. */
@@ -94,6 +99,8 @@ export type DeckMeal = {
   recipeId: number;
   /** True when the recipe is already in the Rotation list (the wheel). */
   inRotation?: boolean;
+  /** How it looks on the wheel, for its plate on the Plan card. Null when it isn't there. */
+  wheel?: WheelLook | null;
   /** What she thought of it, once made. */
   rating?: number | null;
   note?: string | null;

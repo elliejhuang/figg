@@ -65,6 +65,8 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
           swapPhotoUrl: s.imageUrl,
           plate: null,
           crop: null,
+          wheel: s.wheel ?? null,
+          inRotation: !!s.wheel,
           leftoverOf: null,
           lastNote: null,
           recipeNotes: null,

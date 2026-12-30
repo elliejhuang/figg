@@ -58,8 +58,8 @@ test("the tab bar's highlight keeps its round ends while it slides", async ({ pa
 test("breakfast and lunch are different colours", async ({ page }) => {
   await pinClock(page);
   await page.goto(`/?${DS}`);
-  const ground = (meal: string) => page.locator("article").filter({ hasText: meal }).first().locator(":scope > .overflow-hidden").evaluate((e) => getComputedStyle(e).backgroundColor);
-  expect(await ground("Breakfast ·")).not.toBe(await ground("Lunch ·"));
+  const ground = (meal: string) => page.locator(`article[aria-label^="${meal}:"]`).first().locator(":scope > .overflow-hidden").evaluate((e) => getComputedStyle(e).backgroundColor);
+  expect(await ground("Breakfast")).not.toBe(await ground("Lunch"));
 });
 
 test("the fig rolls from Make to History and back, and never takes the tap", async ({ page }) => {

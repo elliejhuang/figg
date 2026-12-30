@@ -2,10 +2,11 @@
 import { expect, test } from "@playwright/test";
 import { DS, pinClock } from "./helpers";
 
-test("each meal card on Plan shows its own meal's icon, beside the word", async ({ page }) => {
+test("each new meal's card on Plan has its own meal's icon on its plate", async ({ page }) => {
   await pinClock(page);
   await page.goto(`/?${DS}`);
-  const cards = page.locator("article[data-meal-card]");
+  // A meal on the wheel has its photo there instead: plan-plates.spec.ts.
+  const cards = page.locator('article[data-meal-card]:has([data-meal-plate="new"])');
   await expect(cards.first()).toBeVisible();
   const seen = new Set<string>();
   for (const card of await cards.all()) {

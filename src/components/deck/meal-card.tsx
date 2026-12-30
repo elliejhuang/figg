@@ -5,14 +5,21 @@ import { clsx } from "clsx";
 import { VoiceLink } from "../voice/voice-link";
 import { Notes } from "../last-note";
 import { DetailTabs, type DetailTab } from "../detail-tabs";
+import { FigPhoto } from "../fig";
 import { FoodIcon } from "../food-icons";
+import { GLAZE, Plate } from "../plate";
+import { RecipeImage } from "../recipe-image";
 import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal } from "@/lib/plan/types";
 import { EASE } from "@/lib/motion/curves";
 import { growFromCard } from "@/lib/motion/card-reveal";
+import { plateFor } from "@/lib/plates";
 import { macroRow, splitIngredient } from "./format";
 
 // Feedback r1: one glide curve and length for every open/close, matching the swipe snap.
 const GLIDE = "duration-[320ms] ease-[cubic-bezier(0.23,1,0.32,1)]";
+// Ellie, Dec 29: the plate beside the title. The ingredients line up under the title, so their amounts are as wide as the plate.
+const PLATE = "size-19 max-[359px]:size-14";
+const AMOUNTS = "w-19 max-[359px]:w-14";
 const PREVIEW_LINES = 3; // Feedback r1: a closed card shows this many ingredient lines, fading out.
 const FADE = 40; // px of the fade at the bottom of the preview
 
@@ -126,7 +133,7 @@ function Details({ items, steps, notes, tab, open, reduced, panelId, tabId }: { 
             <ul>
               {items.map((row, n) => (
                 <li key={n} className="flex gap-3 py-1 text-[15px] leading-5">
-                  <span className="w-16 shrink-0 text-fig tabular-nums">{row.amount}</span>
+                  <span className={clsx(AMOUNTS, "shrink-0 text-fig tabular-nums")}>{row.amount}</span>
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {row.name}
                     {row.note && <span className="ml-1.5 text-[13px] text-fig">{row.note}</span>}
@@ -152,6 +159,19 @@ function Details({ items, steps, notes, tab, open, reduced, panelId, tabId }: { 
         {tab === "steps" && notes}
       </div>
     </div>
+  );
+}
+
+/** What the card is of: the photo and plate it has on the wheel, or the meal's icon on a plain plate when it isn't there. */
+function MealPlate({ meal: { period, wheel } }: { meal: DeckMeal }) {
+  return (
+    <span data-meal-plate={wheel ? "wheel" : "new"} className={clsx(PLATE, "relative flex shrink-0 items-center justify-center rounded-full")} style={{ backgroundColor: GLAZE }}>
+      {wheel ? (
+        <Plate name={plateFor(wheel)}>{wheel.photoUrl ? <RecipeImage src={wheel.photoUrl} sizes="76px" draggable={false} crop={wheel.crop ?? undefined} /> : <FigPhoto />}</Plate>
+      ) : (
+        <FoodIcon name={period} size={36} />
+      )}
+    </span>
   );
 }
 
@@ -201,7 +221,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
     if (shownTitle.current === now) return;
     shownTitle.current = now;
     const move = reduced ? null : { transform: ["translateY(6px)", "none"] };
-    for (const el of face.current?.children ?? []) if (!el.matches('[role="tablist"]')) el.animate({ opacity: [0, 1], ...move }, { duration: 260, easing: EASE });
+    for (const el of face.current?.children ?? []) if (!el.querySelector('[role="tablist"]')) el.animate({ opacity: [0, 1], ...move }, { duration: 260, easing: EASE });
   }, [now, reduced]);
 
   const rest = swiped === "left" ? -REST.left : swiped === "right" ? REST.right : 0;
@@ -285,7 +305,6 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
   };
 
   const macros = macroRow(meal.macros);
-  const meta = [PERIOD_LABEL[meal.period], meal.minutes ? `${meal.minutes} min` : null].filter(Boolean).join(" · ");
   const rows = useMemo(() => meal.ingredients.map((i) => splitIngredient(i.amount, i.name)), [meal.ingredients]);
   const tab = open ? tabWanted : "ingredients";
   const tap = () => {
@@ -373,17 +392,21 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
           onClick={tap}
           className="block w-full cursor-pointer rounded-none p-5 pb-3 text-left hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink"
         >
-          {/* Feedback r9: "even more subtle": smaller, and as light as it can go and still read on all three card colours. */}
-          <span className="flex items-center gap-1.5">
-            <FoodIcon name={meal.period} size={24} className="-my-0.5 -ml-0.5 shrink-0" />
-            <span data-meal-meta className="block text-[12px] leading-5 text-fig">{meta}</span>
+          {/* Ellie, Dec 29: "tell which recipes are from my wheel already ... without messing up the symmetry of the cards", then
+              "left of the title and ... got rid of the meal & time labels". Every card has the same plate in the same place:
+              its photo on its own plate when it's on the wheel, its meal's icon on a plain one when it's new. */}
+          <span className="flex gap-3">
+            <MealPlate meal={meal} />
+            <span className="flex min-w-0 flex-1 flex-col justify-center">
+              <span className="sr-only">{`${PERIOD_LABEL[meal.period]}${meal.wheel ? ", on your wheel" : ""}: `}</span>
+              <span data-meal-title className={clsx("text-[24px] leading-8 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]", open ? "block" : "line-clamp-4")}>
+                {meal.title}
+              </span>
+              {/* Ellie, Dec 30: her own recipe, and what's different that day under its name. */}
+              {meal.variant && <span data-meal-variant className="mt-1 block text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
+              {meal.leftoverOf && <span className="mt-1 block text-[13px] leading-5 text-fig">Leftover of {meal.leftoverOf}</span>}
+            </span>
           </span>
-          <span data-meal-title className={clsx("mt-2 text-[24px] leading-8 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]", open ? "block" : "line-clamp-4")}>
-            {meal.title}
-          </span>
-          {/* Ellie, Dec 30: her own recipe, and what's different that day under its name. */}
-          {meal.variant && <span data-meal-variant className="mt-1 block text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
-          {meal.leftoverOf && <span className="mt-1 block text-[13px] leading-5 text-fig">Leftover of {meal.leftoverOf}</span>}
           {/* Ellie, Dec 26: "macros can be a little bit more prominent. Right now, that's a little hard to see". Still plain
               numbers, no rings (feedback r1): each one bold over its name, in the card's own dark ink. */}
           <span data-meal-macros className="mt-3 grid grid-cols-4 gap-2 tabular-nums">
@@ -396,13 +419,14 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
           </span>
         </button>
 
-        {/* The open card's way into cooking it: in the corner beside the meal label, clear of the title, so nothing moves when it
+        {/* The open card's way into cooking it: at the end of the switch's row, clear of the title, so nothing moves when it
             appears. Only the open card has one, since every orb on the page keeps animating. */}
-        {open && (
-          <VoiceLink href={`${cookHref}?page=ingredients`} label="Start cooking" onOpen={async () => face.current && growFromCard(meal.id, face.current)} size={36} className="wheel-fade absolute top-2 right-2 size-11 focus-visible:outline-ink" />
-        )}
-
-        <DetailTabs label="Meal details" className="mx-5 mt-1" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
+        <div className="mt-1 flex items-center justify-between pr-4 pl-5">
+          <DetailTabs label="Meal details" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
+          {open && (
+            <VoiceLink href={`${cookHref}?page=ingredients`} label="Start cooking" onOpen={async () => face.current && growFromCard(meal.id, face.current)} size={36} className="wheel-fade size-11 shrink-0 focus-visible:outline-ink" />
+          )}
+        </div>
 
         {/* Feedback r1: tapping the preview opens it too (the button above is the keyboard path). Open, it's for reading: a tap there only puts a swiped card back. */}
         <div onClick={open && !swiped ? undefined : tap} className={open ? undefined : "cursor-pointer"}>

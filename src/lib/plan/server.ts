@@ -26,7 +26,7 @@ import { addedSteps, applyChanges, changeLabel, findVariant, foodKey, variantMac
 import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
 import { me, mealOf, recipesOf } from "@/lib/auth/me";
-import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine } from "./types";
+import { slotPosition, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -99,20 +99,28 @@ export const isOnWheel = (r: { id: number; tags: string[]; mealPeriods: string[]
   r.mealPeriods.length > 0 && (!r.tags.includes("meal plan") || saved.has(r.id));
 
 /**
- * Whether a recipe, or another with its name, is on the wheel already. By name too, because until
- * Dec 26 every imported plan made new recipes, so one dish can have many ids.
+ * The recipe on the wheel that is this dish: itself, or another with its name. By name too, because until
+ * Dec 26 every imported plan made new recipes, so one dish can have many ids. Null when it isn't on the wheel.
  */
-export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
-  if (process.env.OFFLINE_DB === "1") return () => false;
+async function getWheelRecipe(): Promise<(recipeId: number) => number | null> {
+  if (process.env.OFFLINE_DB === "1") return () => null;
   const owner = await me();
   const [saved, all] = await Promise.all([
     getRotationRecipeIds(),
     db.select({ id: recipes.id, title: recipes.title, tags: recipes.tags, mealPeriods: recipes.mealPeriods }).from(recipes).where(eq(recipes.ownerId, owner)),
   ]);
   const shown = all.filter((r) => isOnWheel(r, saved));
-  const names = new Set(shown.map((r) => dishKey(r.title)));
+  const ids = new Set(shown.map((r) => r.id));
+  const byName = new Map<string, number>();
+  for (const r of shown) if (!byName.has(dishKey(r.title))) byName.set(dishKey(r.title), r.id);
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
-  return (recipeId: number) => saved.has(recipeId) || names.has(dishKey(titleOf.get(recipeId) ?? ""));
+  return (recipeId: number) => (saved.has(recipeId) || ids.has(recipeId) ? recipeId : (byName.get(dishKey(titleOf.get(recipeId) ?? "")) ?? null));
+}
+
+/** Whether a dish is on the wheel already. */
+export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
+  const wheelRecipe = await getWheelRecipe();
+  return (recipeId) => wheelRecipe(recipeId) !== null;
 }
 
 /** Her newest note on each dish, by name, because older plans left one dish with several recipes. */
@@ -486,7 +494,8 @@ export async function getDeckData(): Promise<DeckData | null> {
     .innerJoin(recipes, eq(listMembers.recipeId, recipes.id))
     .where(and(eq(lists.ownerId, await me()), eq(lists.name, ROTATION_LIST)));
 
-  const [onWheel, lastNote] = [await getOnWheel(), await getLastNotes()];
+  const [wheelRecipe, lastNote] = [await getWheelRecipe(), await getLastNotes()];
+  const onWheel = (recipeId: number) => wheelRecipe(recipeId) !== null;
   const queued = rows.filter((r) => r.meal.status === "queued");
   const planned = new Set(queued.map((r) => dishKey(r.meal.title)));
   // Feedback r5: skipped meals she can still make. One already swapped into another slot (its copy's key ends
@@ -529,6 +538,23 @@ export async function getDeckData(): Promise<DeckData | null> {
   const photoByName = new Map<string, string>();
   for (const s of namesakes) if (!photoByName.has(dishKey(s.title))) photoByName.set(dishKey(s.title), s.url);
   const optionPhoto = (recipeId: number, title: string, imageUrl: string | null) => photoOf.get(recipeId) ?? imageUrl ?? photoByName.get(dishKey(title)) ?? null;
+  // A repeat shows on its card the way it does on the wheel: that recipe's photo, crop and plate, which can be another recipe than the plan's.
+  const wheelIds = [...new Set(recipeIds.map(wheelRecipe).filter((id) => id !== null))];
+  const [wheelRows, wheelShots] = wheelIds.length
+    ? await Promise.all([
+        db.select({ id: recipes.id, imageUrl: recipes.imageUrl, plate: recipes.plate, x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom }).from(recipes).where(inArray(recipes.id, wheelIds)),
+        db.select({ recipeId: photos.recipeId, url: photos.url }).from(photos).where(inArray(photos.recipeId, wheelIds)).orderBy(desc(photos.isCover), asc(photos.position)),
+      ])
+    : [[], []];
+  const wheelLooks = new Map(
+    wheelRows.map(({ id, imageUrl, plate, x, y, zoom }) => [id, { id, plate, photoUrl: wheelShots.find((s) => s.recipeId === id)?.url ?? imageUrl, crop: { x, y, zoom } }]),
+  );
+  /** `photo` is the plan's own picture of the dish, for when the wheel has none. The crop was set on the wheel's, so it means nothing there. */
+  const wheelLook = (recipeId: number, photo: string | null): WheelLook | null => {
+    const look = wheelLooks.get(wheelRecipe(recipeId) ?? -1);
+    if (!look) return null;
+    return look.photoUrl ? look : { ...look, photoUrl: photo, crop: null };
+  };
   const stepsBy = new Map<number, string[]>();
   for (const r of rows) if (!stepsBy.has(r.meal.recipeId)) stepsBy.set(r.meal.recipeId, stepsOf(r.method));
   for (const r of rotation) if (!stepsBy.has(r.id)) stepsBy.set(r.id, stepsOf(r.method));
@@ -547,6 +573,7 @@ export async function getDeckData(): Promise<DeckData | null> {
     const changes = meal ? changesOf(meal) : [];
     return {
       imageUrl: photoOf.get(recipeId) ?? imageUrl,
+      wheel: wheelLook(recipeId, photoOf.get(recipeId) ?? imageUrl),
       ingredients: applyChanges(rowsByRecipe.get(recipeId) ?? [], changes).flatMap((r): DeckIngredient[] => {
         const { amount, rest } = splitAmount(r.raw);
         return r.selected ? [{ amount: shortenAmount(amount), name: rest }] : [];
