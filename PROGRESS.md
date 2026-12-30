@@ -14,7 +14,7 @@ In review (Dec 30, branch `plan-card-plates`; Ellie picked it from mockups in Pa
 - On the wheel already: its photo on its own plate, just as the wheel has it (`wheel` on `DeckMeal`, from `getWheelRecipe` in `lib/plan/server.ts`, which also matches by name because older plans made copies). On the wheel without a photo: the faded fig on its plate. Not on the wheel: the meal's icon on a plain plate, even when there's a photo, so a photo always means a repeat.
 - The plate is the same size in the same place on every card (Ellie: "without messing up the symmetry of the cards"), smaller under 360px. Ingredients line up under the title. The open card's fig is at the end of the Ingredients and Steps row.
 - VoiceOver still hears which meal it is, and "on your wheel".
-- Tests: `plan-plates.spec.ts`. `food-icons.spec.ts` and `voice-everywhere.spec.ts` were changed to match.
+- Tests: `plan-plates.spec.ts`. `food-icons.spec.ts`, `fig-look.spec.ts` and `voice-everywhere.spec.ts` were changed to match.
 
 In review (Dec 29, branch `claude/project-thread-jr2vzk`): the grocery list says what to buy, not grams (Ellie: "I want it in like the buyable amount"). Bell pepper 660 g is 5, cottage cheese 2130 g is 3 tubs (24 oz), meat is by the half pound.
 
