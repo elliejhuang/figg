@@ -130,7 +130,7 @@ function Details({ items, steps, notes, tab, open, reduced, panelId, tabId }: { 
           items.length ? (
             <ul>
               {items.map((row, n) => (
-                <li key={n} className="flex gap-3.5 py-1 text-[15px] leading-5">
+                <li key={n} className="flex gap-3 py-1 text-[15px] leading-5">
                   <span className={clsx(AMOUNTS, "shrink-0 text-fig tabular-nums")}>{row.amount}</span>
                   <span className="min-w-0 [overflow-wrap:anywhere]">
                     {row.name}
@@ -392,7 +392,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
           {/* Ellie, Dec 29: "tell which recipes are from my wheel already ... without messing up the symmetry of the cards", then
               "left of the title and ... got rid of the meal & time labels". Every card has the same plate in the same place:
               its photo on its own plate when it's on the wheel, its meal's icon on a plain one when it's new. */}
-          <span className="flex gap-3.5">
+          <span className="flex gap-3">
             <MealPlate meal={meal} />
             <span className="flex min-w-0 flex-1 flex-col justify-center">
               <span className="sr-only">{`${PERIOD_LABEL[meal.period]}${meal.wheel ? ", on your wheel" : ""}: `}</span>
