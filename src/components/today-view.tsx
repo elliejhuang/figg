@@ -8,7 +8,13 @@ import { Check, ChevronDown, Plus } from "lucide-react";
 import { periodNow, type MealPeriod } from "@/lib/meal-periods";
 import { primeWheelSound, wheelClick } from "@/lib/wheel-sound";
 import type { RecipeWithCover } from "@/lib/queries";
-import { PERIOD_COLOR } from "@/lib/plan/types";
+import { madeThis, rateMeal, saveToWheel, unmadeThis } from "@/lib/plan/actions";
+import { localDay } from "@/lib/plan/checkin";
+import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
+import { TOAST_MS } from "@/lib/toast";
+import { CookedSheet } from "./deck/cooked-sheet";
+import { FirstSteps, type Steps } from "./first-steps";
+import { ToastBar } from "./toast";
 import { FigPhoto, FigSlice } from "./fig";
 import { plateFor, type PlateName } from "@/lib/plates";
 import type { LearnedFoods } from "@/lib/nutrition";
@@ -50,8 +56,10 @@ const MEAL_WORDS: { key: MealWord; period: MealPeriod; menu: string; inline: str
  * Recipes: "What's for dinner?" with the meal as the control, and one dial of
  * dishes beneath it. It opens on whatever the clock says is next.
  */
-export function TodayView({ recipes, adding = false, uploadsEnabled, learnedFoods, plate }: {
+export function TodayView({ recipes, steps, adding = false, uploadsEnabled, learnedFoods, plate }: {
   recipes: RecipeWithCover[];
+  /** How far someone new has got. Missing without accounts. */
+  steps?: Steps | null;
   /** Opens with the "Add a recipe" sheet up, as a first visit does. */
   adding?: boolean;
   uploadsEnabled: boolean;
@@ -73,6 +81,37 @@ export function TodayView({ recipes, adding = false, uploadsEnabled, learnedFood
   const meal = MEAL_WORDS.find((m) => m.key === word);
   const [openId, setOpenId] = useState<number | null>(null);
   const openRecipe = recipes.find((r) => r.id === openId);
+  const [cooked, setCooked] = useState<CookedMeal | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; undo?: number } | null>(null);
+  const said = useRef(0);
+  const say = (text: string, undo?: number) => setToast({ id: ++said.current, text, undo });
+  // Its clock starts once the sheets are out of the way.
+  const covered = !!cooked || !!openRecipe || addOpen;
+  useEffect(() => {
+    if (!toast || covered) return;
+    const t = setTimeout(() => setToast(null), TOAST_MS);
+    return () => clearTimeout(t);
+  }, [toast, covered]);
+
+  const logging = useRef(false);
+  const made = async (id: number, word: MealWord) => {
+    if (logging.current) return;
+    logging.current = true;
+    try {
+      const meal = await madeThis(id, localDay(new Date()), word);
+      setCooked(meal);
+      say("Added to your profile", meal.mealId);
+    } catch {
+      say("Couldn’t save that. Try again.");
+    } finally {
+      logging.current = false;
+    }
+  };
+  const unmake = () => {
+    if (!toast?.undo) return;
+    setToast(null);
+    unmadeThis(toast.undo).catch(() => say("Couldn’t undo that. Try again in a moment."));
+  };
 
   return (
     <div data-fits className="mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-1.25rem-var(--page-bottom))] max-w-md flex-col items-center sm:min-h-[calc(100dvh-2rem-var(--page-bottom))]">
@@ -90,6 +129,15 @@ export function TodayView({ recipes, adding = false, uploadsEnabled, learnedFood
           onOpen={(id) => setOpenId(id)}
           onAdd={() => setAddOpen(true)}
           landOn={added}
+        />
+      )}
+
+      {steps && !(recipes.length && steps.made) && (
+        <FirstSteps
+          steps={steps}
+          recipe={recipes.length ? { id: recipes[0].id, plate: plateFor(recipes[0]), photo: recipes[0].coverPhotoUrl ?? recipes[0].imageUrl } : undefined}
+          onAdd={() => setAddOpen(true)}
+          onOpen={setOpenId}
         />
       )}
 
@@ -114,8 +162,21 @@ export function TodayView({ recipes, adding = false, uploadsEnabled, learnedFood
       {/* Feedback r1: a recipe opens as a tall sheet over this view, tinted like the meal cards. */}
       {/* Feedback r5: the sheet gets what the wheel already knows, so it slides up with photo, name and tags in place. */}
       {openRecipe && meal && (
-        <RecipeSheet key={openRecipe.id} recipe={openRecipe} photo={() => document.getElementById(`wheel-${openRecipe.id}`)} color={PERIOD_COLOR[meal.key]} onClose={() => setOpenId(null)} />
+        <RecipeSheet key={openRecipe.id} recipe={openRecipe} photo={() => document.getElementById(`wheel-${openRecipe.id}`)} color={PERIOD_COLOR[meal.key]} onMade={() => void made(openRecipe.id, meal.key)} onClose={() => setOpenId(null)} />
       )}
+      {cooked && (
+        <CookedSheet
+          key={cooked.mealId}
+          meal={cooked}
+          actions={{ rate: rateMeal, saveToWheel }}
+          onClose={() => {
+            setCooked(null);
+            // It may have a new photo.
+            router.refresh();
+          }}
+        />
+      )}
+      <ToastBar toast={covered ? null : toast} onUndo={unmake} />
     </div>
   );
 }

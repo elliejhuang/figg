@@ -13,7 +13,7 @@ import {
   uniqueIndex,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import type { MealVariant } from "@/lib/plan/types";
 
 /**
@@ -294,8 +294,25 @@ export const planWeeks = pgTable("plan_weeks", {
   // The pasted reply, kept so a bad import can be looked at or redone.
   raw: text("raw").notNull(),
   groceryListId: integer("grocery_list_id").references(() => groceryLists.id, { onDelete: "set null" }),
+  // Holds the meals made without a plan ("I made this"). Never the current week. At most one per person.
+  isLog: boolean("is_log").default(false).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
-});
+}, (t) => [uniqueIndex("plan_weeks_one_log").on(t.ownerId).where(sql`is_log`)]);
+
+/** Whether a dish should be planned again, when that was said outright. Without a row, its stars decide (lib/plan/checkin). */
+export const dishVerdicts = pgTable(
+  "dish_verdicts",
+  {
+    ownerId: integer("owner_id").notNull().references(() => people.id, { onDelete: "cascade" }),
+    dishKey: text("dish_key").notNull(), // lib/dish-key, because one dish can have several recipes
+    title: text("title").notNull(),
+    verdict: text("verdict").$type<"again" | "no">().notNull(),
+    reasons: jsonb("reasons").$type<string[]>().default([]).notNull(),
+    note: text("note").default("").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.ownerId, t.dishKey] })],
+);
 
 /** What she wrote on Plan next week, one row per day she copied it for Claude, so writing the next week's doesn't lose it. */
 export const weekNotes = pgTable(

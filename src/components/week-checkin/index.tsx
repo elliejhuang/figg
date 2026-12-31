@@ -10,17 +10,17 @@ import Link from "next/link";
 import { ChevronLeft, Droplet, Flower2, Leaf, Moon, Snowflake, Sprout, Sun, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { copyMessage } from "@/lib/copy-message";
-import { rateMeal, saveToWheel } from "@/lib/plan/actions";
+import { judgeMeal, rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
 import { CLAUDE_URL, COPY_TITLE, awaitsReply, pastedOnTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
-  AUTO, CYCLE, SEASONS, buildCopyText, localDay, pastWords, ratingsOf, seasonOf, weekWords,
-  type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WeekWords, type WheelRecipe,
+  AUTO, CYCLE, SEASONS, buildCopyText, dishOf, localDay, noMore, pastWords, ratingsOf, seasonOf, weekWords,
+  type HistoryMeal, type LastWeek, type MadeMeal, type MissedMeal, type WeekNote, type WeekWords, type WheelRecipe,
 } from "@/lib/plan/checkin";
 import { setDay, weekAhead } from "@/lib/plan/coming-up";
-import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
+import { PERIOD_COLOR, type CookedMeal, type DishVerdict } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
-import { MadeCard, MissedCard } from "./made-card";
+import { LastMeals } from "./last-meals";
 import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
@@ -85,6 +85,7 @@ export function WeekCheckin() {
   const { state, latest, patch } = useSavedCheckin();
   const [meals, setMeals] = useState<MadeMeal[] | null>(null);
   const [lastFailed, setLastFailed] = useState(false);
+  const [judgeFailed, setJudgeFailed] = useState(false);
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
@@ -203,12 +204,38 @@ export function WeekCheckin() {
   const waiting = meals === null && !lastFailed;
   const skipped = rest.missed.filter((m) => !m.swappedFor).length;
   const missed = [count(skipped, "skipped"), count(rest.missed.length - skipped, "swapped")].filter(Boolean).join(", ");
-  // Ellie, Dec 30: "maybe last week it should show like the ones that you skipped".
-  const missedCards = rest.missed.length
-    ? rest.missed.map((m) => (
-        <MissedCard key={m.id} meal={m} onOpen={() => m.recipeId !== undefined && setRecipe({ recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop })} />
-      ))
-    : null;
+  const dontPlan = (verdicts?: DishVerdict[]) => new Set(noMore(ratingsOf(history), verdicts, state.leftOut).map((d) => d.key));
+  const judge = (m: MadeMeal | MissedMeal, no: boolean) => {
+    const key = dishOf(m);
+    const was = rest.verdicts?.find((v) => v.key === key);
+    // Back to what its stars say already: nothing to keep, so a new rating counts again.
+    const next = no === dontPlan().has(key) ? null : { verdict: no ? ("no" as const) : ("again" as const), reasons: [], note: "" };
+    const put = (v: DishVerdict | undefined) => setRest((all) => ({ ...all, verdicts: [...(all.verdicts ?? []).filter((x) => x.key !== key), ...(v ? [v] : [])] }));
+    const mine = ++changes.current;
+    setJudgeFailed(false);
+    put(next ? { ...next, key, title: m.dish ?? m.title } : undefined);
+    judgeMeal(m.id, next).catch(() => {
+      setJudgeFailed(true);
+      if (mine === changes.current) put(was);
+    });
+  };
+  const lastMeals = (
+    <>
+      <LastMeals
+        made={kept}
+        // Ellie, Dec 30: "maybe last week it should show like the ones that you skipped".
+        missed={rest.missed}
+        no={dontPlan(rest.verdicts)}
+        onJudge={judge}
+        onOpen={(m) => {
+          if (m.recipeId === undefined) return;
+          setRecipe("rating" in m ? m : { recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
+        }}
+        onRemove={(id) => patch({ leftOut: [...latest.current.leftOut, id] })}
+      />
+      <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
+    </>
+  );
   // Which week comes next depends on the plan she has, so the dates wait for it.
   const week = waiting ? null : weekAhead(today(), rest.weekOf);
   const shownSeason = state.season === AUTO ? season : state.season;
@@ -234,17 +261,12 @@ export function WeekCheckin() {
           <>
             {/* Feedback r10: one short line, above the meals. */}
             <p className="-mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Swipe left to leave out{missed && ` · ${missed}`}</p>
-            <div className="space-y-2 rounded-2xl bg-white p-3">
-              {kept.map((m) => (
-                <MadeCard key={m.id} meal={m} onOpen={() => m.recipeId !== undefined && setRecipe(m)} onRemove={() => patch({ leftOut: [...latest.current.leftOut, m.id] })} />
-              ))}
-              {missedCards}
-            </div>
+            {lastMeals}
           </>
         ) : (
           <>
             <p className={clsx(sheet, "text-[15px] leading-6 text-secondary")}>{meals.length ? "Everything is left out." : "No meals marked made yet."}{missed && ` ${missed}.`}</p>
-            {missedCards && <div className="mt-2 space-y-2 rounded-2xl bg-white p-3">{missedCards}</div>}
+            {rest.missed.length > 0 && <div className="mt-2">{lastMeals}</div>}
           </>
         )}
         {/* Left-out meals stay left out, so there has to be a way back. */}

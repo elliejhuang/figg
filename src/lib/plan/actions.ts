@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { me } from "@/lib/auth/me";
 import { parseWeek } from "./format";
-import type { SavedTwin } from "./types";
-import { addMealAgain, findTwin, importWeek, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, splitVariant, swapMeal, undoMeal, unsplitVariant } from "./server";
+import type { CookedMeal, PlanPeriod, SavedTwin, Verdict } from "./types";
+import { addMealAgain, findTwin, getCookedMeal, importWeek, judgeDish, logMade, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, splitVariant, swapMeal, undoMeal, unlogMade, unsplitVariant } from "./server";
 
 export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: string[] };
 
@@ -69,6 +69,28 @@ export async function deckAgain(mealId: number, date: string) {
 export async function deckUnagain(copyId: number) {
   await removeMealCopy(copyId);
   revalidatePath("/");
+}
+
+/** Whether a meal's dish should be planned again. Hands back what was said before. */
+export async function judgeMeal(mealId: number, verdict: Verdict | null): Promise<Verdict | null> {
+  const was = await judgeDish(mealId, verdict);
+  revalidatePath("/");
+  return was;
+}
+
+/** "I made this" on a recipe. Hands back the meal, ready to rate. `date` is the phone's. */
+export async function madeThis(recipeId: number, date: string, period: PlanPeriod): Promise<CookedMeal> {
+  const meal = await getCookedMeal(await logMade(recipeId, date, period));
+  if (!meal) throw new Error("That meal is gone.");
+  revalidatePath("/");
+  revalidatePath("/profile");
+  return meal;
+}
+
+export async function unmadeThis(mealId: number) {
+  await unlogMade(mealId);
+  revalidatePath("/");
+  revalidatePath("/profile");
 }
 
 /** Makes a variant its own recipe, and hands back its id. */

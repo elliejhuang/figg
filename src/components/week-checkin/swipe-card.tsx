@@ -13,7 +13,7 @@ export type SwipeAction = { label: string; danger?: boolean; onPress(): void };
  * A coloured card that slides like an iOS list row. Swiped left it uncovers `end` at its right edge, swiped right `start`
  * at its left. From the keyboard the arrows do the same, and Delete goes to the red one. Tapping the card is `onOpen`.
  */
-export function SwipeCard({ label, openLabel, color, start, end, clip, className, onOpen, children }: {
+export function SwipeCard({ label, openLabel, color, start, end, clip, className, foot, onOpen, children }: {
   label: string;
   openLabel: string;
   color: string;
@@ -23,6 +23,8 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
   clip?: boolean;
   /** The corners and padding. */
   className: string;
+  /** Controls of its own along the bottom, over the part that opens it. */
+  foot?: ReactNode;
   onOpen(): void;
   children: ReactNode;
 }) {
@@ -120,7 +122,7 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
       {end && tile(end, "right")}
       <div
         data-card
-        className={clsx("relative flex min-h-[76px] items-center gap-3 motion-reduce:!transition-none", round, className)}
+        className={clsx("relative flex min-h-[76px] items-center gap-3 motion-reduce:!transition-none", foot && "flex-wrap", round, className)}
         style={{ backgroundColor: color, transform: `translate3d(${x}px,0,0)`, transition: dragging ? "none" : "transform 260ms cubic-bezier(0.23,1,0.32,1)" }}
       >
         {children}
@@ -134,6 +136,7 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
           }}
           className={clsx("absolute inset-0 focus-visible:outline-2 focus-visible:outline-ink", round, clip ? "focus-visible:-outline-offset-2" : "focus-visible:outline-offset-2")}
         />
+        {foot}
       </div>
     </Card>
   );

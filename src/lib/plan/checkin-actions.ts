@@ -2,10 +2,10 @@
 
 import { and, asc, desc, eq, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";
-import { planMeals, weekNotes } from "@/db/schema";
+import { planMeals, recipes, weekNotes } from "@/db/schema";
 import { PLAN_PERIODS, type PlanPeriod } from "./types";
 import { me, mealOf } from "@/lib/auth/me";
-import { getCurrentWeek, getOnWheel, getRotationRecipeIds, isOnWheel, savedCookbook, changesOf } from "./server";
+import { getCurrentWeek, getOnWheel, getRotationRecipeIds, getVerdicts, isOnWheel, savedCookbook, changesOf } from "./server";
 import { listRecipes } from "@/lib/queries";
 import { WEEK_WORDS, type LastWeek, type WeekNote, type WeekWords } from "./checkin";
 import type { SavedNumbers } from "./types";
@@ -33,25 +33,29 @@ async function savedNumbers(): Promise<SavedNumbers[]> {
 /** Last week's check-in input: what she made on the newest imported week (rating, note, photo), what she skipped or swapped, and every recipe she has. */
 export async function lastWeekAction(): Promise<LastWeek> {
   const week = await getCurrentWeek();
-  const [{ look, wheel }, saved] = await Promise.all([recipeBook(), savedNumbers()]);
-  if (!week) return { made: [], missed: [], targets: "", history: [], wheel, saved };
-  const all = await db
-    .select()
-    .from(planMeals)
-    .where(eq(planMeals.weekId, week.id))
-    .orderBy(asc(planMeals.date), asc(planMeals.position), asc(planMeals.id));
+  const [{ look, wheel }, saved, verdicts, owner] = await Promise.all([recipeBook(), savedNumbers(), getVerdicts(), me()]);
+  const found = week
+    ? await db
+        .select({ meal: planMeals, recipe: recipes.title })
+        .from(planMeals)
+        .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+        .where(eq(planMeals.weekId, week.id))
+        .orderBy(asc(planMeals.date), asc(planMeals.position), asc(planMeals.id))
+    : [];
+  const all = found.map(({ meal, recipe }) => ({ ...meal, dish: meal.leftoverOfKey ? recipe : meal.title }));
   const rows = all.filter((r) => r.status === "done");
   // Everything she has made or rated in any week: her history, and the ratings Claude hears about.
   const past = await db
     .select({ id: planMeals.id, title: planMeals.title, rating: planMeals.rating, date: planMeals.date, weekId: planMeals.weekId, period: planMeals.period, minutes: planMeals.minutes, note: planMeals.note, recipeId: planMeals.recipeId })
     .from(planMeals)
-    .where(and(mealOf(week.ownerId), or(eq(planMeals.status, "done"), isNotNull(planMeals.rating))));
+    .where(and(mealOf(owner), or(eq(planMeals.status, "done"), isNotNull(planMeals.rating))));
   const onWheel = await getOnWheel();
-  const history = past.map(({ weekId, ...r }) => ({ ...r, period: periodOf(r.period), thisWeek: weekId === week.id, inRotation: onWheel(r.recipeId), ...look(r.recipeId) }));
+  const history = past.map(({ weekId, ...r }) => ({ ...r, period: periodOf(r.period), thisWeek: weekId === week?.id, inRotation: onWheel(r.recipeId), ...look(r.recipeId) }));
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
   const missed = all
     .filter((r) => r.status === "skipped" || r.status === "swapped")
-    .map((r) => ({ id: r.id, date: r.date, period: periodOf(r.period), title: r.title, swappedFor: r.status === "swapped" ? (titleOf.get(r.swappedTo ?? -1) ?? "something else") : null, recipeId: r.recipeId, ...look(r.recipeId) }));
+    .map((r) => ({ id: r.id, date: r.date, period: periodOf(r.period), title: r.title, dish: r.dish, swappedFor: r.status === "swapped" ? (titleOf.get(r.swappedTo ?? -1) ?? "something else") : null, recipeId: r.recipeId, ...look(r.recipeId) }));
+  if (!week) return { made: [], missed: [], targets: "", history, wheel, saved, verdicts };
   const t = week.targets;
   const targets = [t.calories && `${t.calories} calories`, t.protein_g && `${t.protein_g} g protein`, t.fat_g && `${t.fat_g} g fat`, t.fiber_g && `${t.fiber_g} g fiber`].filter(Boolean).join(", ");
   const made = rows.map((r) => ({
@@ -59,6 +63,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
     date: r.date,
     period: periodOf(r.period),
     title: r.title,
+    dish: r.dish,
     variant: changeLabel(changesOf(r)) || null,
     minutes: r.minutes,
     rating: r.rating,
@@ -67,7 +72,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
     recipeId: r.recipeId,
     inRotation: onWheel(r.recipeId),
   }));
-  return { made, missed, targets, history, wheel, saved, weekOf: week.weekOf };
+  return { made, missed, targets, history, wheel, saved, verdicts, weekOf: week.weekOf };
 }
 
 /** What she wrote in earlier weeks, newest first. */

@@ -3,17 +3,19 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { clearFinishedTimer } from "@/lib/voice/cook-memory";
-import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption } from "@/lib/plan/types";
+import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption, Verdict } from "@/lib/plan/types";
 import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "./cooked-sheet";
+import { NoMoreSheet } from "./no-more-sheet";
 import { SwapSheet } from "./swap-sheet";
+import { ToastBar } from "../toast";
 import { NoMeals, PlanReminder } from "./plan-next-week";
 import { TopBar } from "./top-bar";
 import { MealCard, type SwipeSide } from "./meal-card";
 import { History, WeekTabs, weekday, type WeekTab } from "./week-tabs";
 import { RecipeSheet } from "@/components/recipe-sheet";
 import { returningTo, shrinkToCard } from "@/lib/motion/card-reveal";
-import { TOAST_MS } from "@/lib/toast";
+import { ASK_MS, TOAST_MS } from "@/lib/toast";
 import { useReducedMotion } from "./use-reduced-motion";
 import { useToday } from "./use-today";
 import { dayLabel } from "./format";
@@ -26,7 +28,8 @@ type Override = Change & { from?: MealStatus };
 /** How to take the last action back: what each card showed before, and the call that reverses it on the server. */
 type Undo = { before: [id: number, prev: Override | undefined][]; saved: Promise<boolean>; call(): Promise<void> };
 /** `skips`: how many skipped meals this one Undo brings back. */
-type Toast = { id: number; text: string; undo?: Undo; skips?: number };
+/** `left`: the meal that just left the plan, whose dish she might not want again. */
+type Toast = { id: number; text: string; undo?: Undo; skips?: number; left?: DeckMeal };
 
 
 /** Puts each card back to what it showed before. */
@@ -111,6 +114,7 @@ export function MealDeck({
   const [cooked, setCooked] = useState<CookedMeal | null>(initialCooked ?? null);
   const [cookedFrom, setCookedFrom] = useState<"rate" | "wheel">("rate");
   const [recipe, setRecipe] = useState<DeckMeal | null>(null);
+  const [noMore, setNoMore] = useState<DeckMeal | null>(null);
   const [tab, setTab] = useState<WeekTab>("todo");
   const [swiped, setSwiped] = useState<{ id: number; side: SwipeSide } | null>(null);
   // Amounts being changed: shown at once, until the server's copy of them arrives.
@@ -161,10 +165,10 @@ export function MealDeck({
 
   // The toast clears itself.
   // Its clock starts once the sheets are out of the way, so it's seen for its full 8 s.
-  const covered = cooked !== null || swapping !== null || recipe !== null;
+  const covered = cooked !== null || swapping !== null || recipe !== null || noMore !== null;
   useEffect(() => {
     if (!toast || covered) return;
-    const t = setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), TOAST_MS);
+    const t = setTimeout(() => setToast((cur) => (cur?.id === toast.id ? null : cur)), toast.left ? ASK_MS : TOAST_MS);
     return () => clearTimeout(t);
   }, [toast, covered]);
 
@@ -179,12 +183,12 @@ export function MealDeck({
     return () => document.removeEventListener("pointerdown", onDown);
   }, [swipedId]);
 
-  const notify = useCallback((text: string, undo?: Undo, skips?: number) => {
-    setToast({ id: ++seq.current, text, undo, skips });
+  const notify = useCallback((text: string, undo?: Undo, skips?: number, left?: DeckMeal) => {
+    setToast({ id: ++seq.current, text, undo, skips, left });
   }, []);
 
   /** Show the change now, save it behind, and offer Undo; if saving fails, put it back and say so. */
-  const run = (wanted: [id: number, next: Change][], text: string, call: () => Promise<void>, reverse: () => Promise<void>, skipping = false) => {
+  const run = (wanted: [id: number, next: Change][], text: string, call: () => Promise<void>, reverse: () => Promise<void>, { skipping = false, left }: { skipping?: boolean; left?: DeckMeal } = {}) => {
     const changes = wanted.map(([id, next]): [number, Override] => [id, { ...next, from: savedStatus.get(id) }]);
     const before: Undo["before"] = changes.map(([id]) => [id, live(id)]);
     setSwiped(null);
@@ -196,8 +200,8 @@ export function MealDeck({
         setOver((o) => (changes.every(([id, next]) => o[id] === next) ? revert(o, before) : o));
         // Meals skipped just before it keep their Undo, which already leaves this one alone.
         setToast((t) => {
-          const left = skipping && t?.skips ? t.skips - 1 : 0;
-          return left ? { ...t!, id: ++seq.current, text: `Didn’t save. Skipped ${left} ${left === 1 ? "meal" : "meals"}`, skips: left } : { id: ++seq.current, text: "Couldn’t save that. The card is back." };
+          const others = skipping && t?.skips ? t.skips - 1 : 0;
+          return others ? { ...t!, id: ++seq.current, text: `Didn’t save. Skipped ${others} ${others === 1 ? "meal" : "meals"}`, skips: others, left: undefined } : { id: ++seq.current, text: "Couldn’t save that. The card is back." };
         });
         return false;
       },
@@ -205,7 +209,7 @@ export function MealDeck({
     // Meals skipped one after another, while the message is up, share its one Undo.
     const last = skipping && toast?.skips ? toast.undo : undefined;
     const skips = skipping ? (last ? toast!.skips! : 0) + 1 : undefined;
-    if (!last) return notify(text, { before, saved, call: reverse }, skips);
+    if (!last) return notify(text, { before, saved, call: reverse }, skips, left);
     notify(
       `Skipped ${skips} meals`,
       {
@@ -217,7 +221,26 @@ export function MealDeck({
         },
       },
       skips,
+      left,
     );
+  };
+
+  /** Ellie, Dec 31: a dish she doesn't want planned again, and why. */
+  const dontGive = (m: DeckMeal, reasons: string[], note: string) => {
+    const { judge } = actions;
+    if (!judge) return;
+    let was: Verdict | null = null;
+    const saved = judge(m.id, { verdict: "no", reasons, note }).then(
+      (before) => {
+        was = before;
+        return true;
+      },
+      () => {
+        setToast({ id: ++seq.current, text: "Couldn’t save that. Try again.", left: m });
+        return false;
+      },
+    );
+    notify("Claude won’t plan it again", { before: [], saved, call: async () => void (await judge(m.id, was)) });
   };
 
   const undo = () => {
@@ -248,7 +271,7 @@ export function MealDeck({
         trade,
       );
     } else {
-      run([[meal.id, { ...live(meal.id), status: "queued", swap: o }]], `Swapped for ${o.title}`, () => actions.swap(meal.id, o.key), () => actions.undo(meal.id));
+      run([[meal.id, { ...live(meal.id), status: "queued", swap: o }]], "Swapped", () => actions.swap(meal.id, o.key), () => actions.undo(meal.id), { left: meal });
     }
   };
 
@@ -405,7 +428,7 @@ export function MealDeck({
 
   // After Made it / Skip removes a card, focus would fall to <body>: send it to the toast's Undo, else the next card.
   useEffect(() => {
-    if (refocus.current === null || cooked || swapping) return;
+    if (refocus.current === null || cooked || swapping || noMore) return;
     const target =
       document.querySelector<HTMLElement>("[data-toast-undo]") ??
       document.querySelector<HTMLElement>(`[data-meal-toggle="${refocus.current}"]`);
@@ -413,7 +436,7 @@ export function MealDeck({
       target.focus({ preventScroll: true });
       refocus.current = null;
     }
-  }, [cooked, swapping, toast, queue.length]);
+  }, [cooked, swapping, noMore, toast, queue.length]);
 
   const sheets = (
     <>
@@ -427,7 +450,18 @@ export function MealDeck({
             },
           }} onClose={closeCooked} />}
       {recipe && <RecipeSheet key={recipe.id} recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl, plate: recipe.plate, ...(recipe.crop && { photoFocusX: recipe.crop.x, photoFocusY: recipe.crop.y, photoZoom: recipe.crop.zoom }) }} photo={() => document.querySelector<HTMLElement>(`[data-row-photo="${recipe.id}"]`)} color={PERIOD_COLOR[recipe.period]} onClose={() => setRecipe(null)} />}
-      <Toasts toast={covered ? null : toast} onUndo={undo} />
+      {noMore && (
+        <NoMoreSheet
+          title={noMore.title}
+          onDone={(reasons, note) => dontGive(noMore, reasons, note)}
+          onClose={() => {
+            // Back to the message it was opened from.
+            refocus.current = -1;
+            setNoMore(null);
+          }}
+        />
+      )}
+      <ToastBar toast={covered || !toast ? null : { ...toast, ask: toast.left && actions.judge ? { label: "Don’t give me this again", onPress: () => setNoMore(toast.left!) } : undefined }} onUndo={undo} />
     </>
   );
 
@@ -510,7 +544,7 @@ export function MealDeck({
                   }}
                   onSkip={() => {
                     refocus.current = queue[i + 1]?.id ?? queue[i - 1]?.id ?? -1;
-                    run([[m.id, { ...live(m.id), status: "skipped" }]], `Skipped ${PERIOD_LABEL[m.period].toLowerCase()}`, () => actions.skip(m.id), () => actions.undo(m.id), true);
+                    run([[m.id, { ...live(m.id), status: "skipped" }]], "Skipped", () => actions.skip(m.id), () => actions.undo(m.id), { skipping: true, left: m });
                   }}
                   onSwap={() => setSwapFor(m)}
                   onSplit={actions.split && (() => void split(m))}
@@ -532,35 +566,6 @@ export function MealDeck({
       )}
 
       {sheets}
-    </div>
-  );
-}
-
-function Toasts({ toast, onUndo }: { toast: Toast | null; onUndo(): void }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none fixed inset-x-0 bottom-[calc(7.5rem+env(safe-area-inset-bottom))] z-50 flex justify-center px-5"
-    >
-      {toast && (
-        <div
-          key={toast.id}
-          className="wheel-fade pointer-events-auto flex max-w-full items-center gap-3 rounded-toast bg-ink py-1 pr-1 pl-5 text-white shadow-[0_8px_32px_rgba(0,0,0,0.16)]"
-        >
-          <span className="truncate text-[15px] leading-5">{toast.text}</span>
-          {toast.undo && (
-            <button
-              type="button"
-              onClick={onUndo}
-              data-toast-undo
-              className="h-11 shrink-0 rounded-btn px-4 text-[15px] font-medium text-white hover:bg-white/15 focus-visible:outline-white"
-            >
-              Undo
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 }

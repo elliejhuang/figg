@@ -56,7 +56,7 @@ const removedText = (removed: Removed[]) => {
  * Feedback r1: a recipe as a tall bottom sheet over the Recipes view (instead of a separate page), tinted like the meal cards.
  * Glides up; swipe the top down, tap the backdrop, press Escape or the close button to dismiss.
  */
-export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
+export function RecipeSheet({ recipe, color, photo, tweaking, made, onMade, onClose }: {
   recipe: SheetRecipe;
   color: string;
   /** The round photo it was opened from, which travels into the sheet and back. */
@@ -68,6 +68,8 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
    * Can't be deleted from here either: that would take every time it was made with it.
    */
   made?: { date: string; rating: number | null; onRate(): void; onWheel?(): void };
+  /** Asks whether she made it, plan or no plan. Closes the recipe first. */
+  onMade?(): void;
   onClose(): void;
 }) {
   const { id } = recipe;
@@ -530,6 +532,20 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
             >
               <span className="flex-1">Add to your wheel</span>
               <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0 text-fig" />
+            </button>
+          )}
+
+          {/* Ellie, Dec 31: a friend who only keeps recipes still has meals to show. */}
+          {onMade && (
+            <button
+              type="button"
+              onClick={() => {
+                next.current = onMade;
+                close();
+              }}
+              className="mt-4 h-12 w-full rounded-btn bg-fig text-[15px] leading-5 font-medium text-white hover:opacity-90 focus-visible:outline-ink"
+            >
+              I made this
             </button>
           )}
 
