@@ -100,6 +100,10 @@ test("R20-17 the first steps under the wheel go as they're done, and never ask t
   await expect(steps.getByRole("listitem")).toHaveText([/Your fig/, /First recipe/, /First meal made/]);
   await expect(page.getByText(/follow/i)).toHaveCount(0);
   await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
+  // Safari's own bars leave about 664px, and the first visit is in Safari.
+  await page.setViewportSize({ width: 390, height: 664 });
+  const [guide, bar] = [await box(steps), await box(page.locator("[data-tab-bar]"))];
+  expect(guide.y + guide.height, "clear of the bottom bar").toBeLessThanOrEqual(bar.y);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/first-steps.png` });
   await page.setViewportSize({ width: 320, height: 640 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

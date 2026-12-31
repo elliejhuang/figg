@@ -603,7 +603,7 @@ function MealWheel({ recipes, label, onOpen, onAdd, landOn }: {
       </div>
 
       {/* Under the pick: its name and calories, and Spin. */}
-      <div className="flex min-h-[110px] w-full max-w-md flex-col items-center gap-1 px-6 text-center">
+      <div className={clsx("flex w-full max-w-md flex-col items-center gap-1 px-6 text-center", n ? "min-h-[110px]" : "min-h-16")}>
         <span key={current?.id ?? "add"} className="wheel-fade flex max-w-full flex-col items-center gap-1">
           <span className="line-clamp-2 max-w-full text-[24px] leading-7 font-medium tracking-[-0.01em] text-balance [overflow-wrap:anywhere]">{current ? current.title : n ? "Add a recipe" : `Add your first ${label === "Snacks" ? "snack" : label.toLowerCase()}`}</span>
           <span className="min-h-4 text-[13px] leading-4 font-medium text-secondary tabular-nums">
