@@ -14,6 +14,12 @@ In review (Dec 31, branch `claude/project-thread-h8am87`), from Ellie's Dec 30 l
 - A made meal that isn't on the wheel has Add to your wheel in History, and in its recipe when opened from the profile or Plan next week.
 - Return starts a new line in Notes to yourself. In steps and ingredients it still saves.
 
+In review (Dec 30, branch `bottom-bar-plates`; Ellie picked it from mockups in Paper): the bottom bar's icons sit on little plates, like the meals on their cards (Ellie: "make the bottom icons match what we have today for like breakfast, lunch, snack, dinner").
+
+- Plan, Recipes and Groceries are redrawn with fewer, bolder shapes and the meals' purple line. The meal icons are unchanged.
+- Friends is two Figgs looking at each other, drawn like the app icon (Ellie: "make it look like the icon Figg"). Small, they have bigger eyes and no seeds, because outlined seeds had turned into teeth. From 64px they have the app icon's seeds.
+- The bar is 72px tall, from 68. Plates are smaller under 360px, so a word clears the round corners of its pill. Tests: `food-icons.spec.ts`.
+
 Live (PR #81, Dec 30): the photo on "How did it go?" sits on the recipe's plate, and with no photo yet the plate is empty (Ellie: "It should have the plate around it too").
 
 Live (PR #79, Dec 30): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.

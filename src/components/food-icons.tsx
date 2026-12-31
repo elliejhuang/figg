@@ -1,24 +1,51 @@
 import type { CSSProperties } from "react";
-import { BLUSH, FLESH, GLAZE, LEAF, MAUVE, ROSE, SKIN } from "./plate";
-import { FIG_FLESH, FIG_SKIN, SEEDS } from "@/lib/app-icon";
-import { FigBody } from "./fig";
+import { FLESH, GLAZE, LEAF, MAUVE, ROSE, SKIN } from "./plate";
+import { FIG_COLOR, FIG_FLESH, FIG_SKIN, SEEDS } from "@/lib/app-icon";
 import type { PlanPeriod } from "@/lib/plan/types";
 
 /**
  * Small painted icons in the style of the recipe plates (Ellie, Dec 26: "little Fig style hand-drawn icons to represent,
  * like, breakfast, lunch, snack, dinner, dessert"): flat plate colours inside a fig-skin line, with edges drawn a little
- * uneven on purpose. No eyes; those belong to Figg.
+ * uneven on purpose. A few bold shapes each, so they still read small. No eyes; those belong to Figg, who is on Friends.
  */
 const YOLK = "#f4b860";
-const CRUST = "#e3ab72";
 const LEAF_LIGHT = "#b9cc9f";
 const PEAR = "#d9d27c";
 const COCOA = "#8f5a4c";
 const COCOA_LIGHT = "#b47a66";
 
-/** The line round everything. On the tab bar, which is the same purple, it turns cream so the shapes still stand out. */
+/** The line round everything. On a picked button, which is the same purple, it turns cream so the shapes still stand out. */
 const LINE = "var(--food-line)";
 const ink = { stroke: LINE, strokeWidth: 2.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+const BACK_SKIN = "#8a6496";
+
+/** One Figg, side-eye and all. `close` is the size where seeds can be seen; smaller, they turn to specks, so the eyes get bigger instead. */
+function Figg({ skin, look, close, at }: { skin: string; look: -1 | 1; close: boolean; at: string }) {
+  const [eye, pupil, apart] = close ? [9, 5, 11] : [11, 6.4, 12];
+  return (
+    <g data-figg transform={at}>
+      {close && <path d={FIG_SKIN} fill="#fff" stroke="#fff" strokeWidth="9" strokeLinejoin="round" />}
+      <path d={FIG_SKIN} fill={skin} />
+      <path d={FIG_FLESH} fill={FIG_COLOR.flesh} />
+      {close && SEEDS.map(({ x, y, turn }) => <ellipse key={`${x} ${y}`} cx={x} cy={y} rx="1.6" ry="2.4" fill={FIG_COLOR.seed} transform={`rotate(${turn} ${x} ${y})`} />)}
+      {[50 - apart, 50 + apart].map((x) => (
+        <g key={x}>
+          <circle cx={x} cy="64" r={eye} fill="#fff" />
+          <circle cx={x + look * (eye - pupil - 0.4)} cy="64" r={pupil} fill={FIG_COLOR.pupil} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/** Friends: two Figgs with an eye on each other (Ellie, Dec 30: "make it look like the icon Figg"). */
+const twoFiggs = (close: boolean) => (
+  <>
+    <Figg skin={BACK_SKIN} look={-1} close={close} at="translate(17.2 -.8) scale(.35) rotate(6 50 50)" />
+    <Figg skin={SKIN} look={1} close={close} at="translate(-6 5.4) scale(.435) rotate(-5 50 50)" />
+  </>
+);
 
 const ART = {
   /** A fried egg. */
@@ -80,41 +107,31 @@ const ART = {
       ))}
     </g>
   ),
-  /** Plan: a calendar page. */
+  /** Plan: a calendar page, with a yolk for the day. */
   plan: (
     <>
-      <path d="M12.4 9.4L35.8 9C39.4 9 41.6 11 41.8 14.6C42.2 21.6 42.2 28.6 41.8 35.6C41.6 39.4 39.6 41.4 36 41.6C28 42.2 20 42.2 12.2 41.6C8.4 41.4 6.4 39.4 6.2 35.8C5.8 28.8 5.8 21.8 6.2 14.8C6.4 11.4 8.6 9.4 12.4 9.4Z" fill={GLAZE} {...ink} />
-      <path d="M12.4 10.6L35.8 10.4C38.6 10.4 40.2 12 40.4 14.6L40.6 19.6L7.4 19.8L7.6 15C7.8 12.2 9.4 10.6 12.4 10.6Z" fill={FLESH} />
-      <path d="M15.6 5.4V12.6M32.4 5.2V12.4" fill="none" stroke={LINE} strokeWidth="7" strokeLinecap="round" />
-      <path d="M15.6 5.4V12.6M32.4 5.2V12.4" fill="none" stroke={ROSE} strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M15 27.2H15.1M24 27H24.1M33 27.2H33.1M15 35H15.1" stroke={MAUVE} strokeWidth="5" strokeLinecap="round" />
-      <path d="M24 34.9H24.1" stroke={FLESH} strokeWidth="6.4" strokeLinecap="round" />
+      <path d="M12 8.6L36 8.2C40 8.2 42.4 10.6 42.6 14.4C43 21.4 43 28.6 42.4 35.8C42.2 40 39.8 42.2 35.8 42.4C28 43 20 43 12.2 42.4C8 42.2 5.8 39.8 5.6 35.8C5 28.6 5 21.6 5.4 14.6C5.6 10.8 8 8.6 12 8.6Z" fill={GLAZE} {...ink} />
+      <path d="M12 8.6L36 8.2C40 8.2 42.4 10.6 42.6 14.4L42.8 19.4C30 20.2 18 20.2 5.2 19.6L5.4 14.6C5.6 10.8 8 8.6 12 8.6Z" fill={FLESH} {...ink} />
+      <path d="M15.4 4.6V11M32.6 4.4V10.8" fill="none" {...ink} />
+      <path d="M24.2 25.2C27.8 25.2 30 27.6 30 31C30 34.4 27.6 36.8 24 36.8C20.4 36.8 18 34.4 18 31C18 27.4 20.6 25.2 24.2 25.2Z" fill={YOLK} />
     </>
   ),
-  /** Recipes: an open cookbook with a ribbon. */
+  /** Recipes: an open cookbook. */
   recipes: (
     <>
-      <path d="M4.4 12.4L43.6 12.2C44.6 21.4 44.6 30.8 43.6 40L26.8 40.4L24 42.4L21.2 40.4L4.4 40C3.4 30.8 3.4 21.4 4.4 12.4Z" fill={FLESH} {...ink} />
-      <path d="M24 11.6C20 7.4 13.6 6.2 7.8 7.4C7.2 16.6 7.2 25.6 7.8 34.8C13.8 33.6 19.8 34.6 24 38.4C28.2 34.6 34.2 33.6 40.2 34.8C40.8 25.6 40.8 16.6 40.2 7.4C34.4 6.2 28 7.4 24 11.6Z" fill={GLAZE} {...ink} />
-      <path d="M24 12V37" fill="none" stroke={MAUVE} strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M12.8 15.6C14.8 15.4 16.6 15.8 18.6 16.8M12.8 22.8C14.8 22.6 16.6 23 18.6 24" fill="none" stroke={MAUVE} strokeWidth="2.8" strokeLinecap="round" />
-      <path d="M30 8.4L36.4 7.2V22.4L33.2 19.8L30 23.4Z" fill={LEAF} />
+      <path d="M24 12.4C19.4 7.8 12 6.6 4.8 8.2C4 17.6 4 27.2 4.8 36.8C12 35.4 19 36.6 24 41.4C29 36.6 36 35.4 43.2 36.8C44 27.2 44 17.6 43.2 8.2C36 6.6 28.6 7.8 24 12.4Z" fill={GLAZE} {...ink} />
+      <path d="M25.4 13C29.6 9.2 35.8 8.2 41.8 9.3C42.4 17.9 42.4 26.6 41.8 35.1C35.6 34.2 29.8 35.4 25.4 38.6Z" fill={ROSE} />
+      <path d="M24 12.6V40.6" fill="none" {...ink} />
+      <path d="M11 17.4C13.6 17.2 15.8 17.7 18 18.8M11 25C13.6 24.8 15.8 25.3 18 26.4" fill="none" stroke={MAUVE} strokeWidth="3" strokeLinecap="round" />
     </>
   ),
   /** Groceries: an apple. */
   groceries: (
     <>
       <path d="M23.8 15.4C28 11.8 34.6 11.6 38.8 15.6C43.4 20 43 28.2 39.6 34.6C36.4 40.8 31.4 44.4 27.6 42.8C25 41.8 22.8 41.8 20.4 42.8C16.4 44.4 11.4 40.6 8.4 34.6C5 28 5 19.8 9.4 15.6C13.4 11.6 19.8 11.8 23.8 15.4Z" fill={FLESH} {...ink} />
-      <path d="M24 16.4C23.6 12.4 24 9.4 25.4 6.4" fill="none" stroke={CRUST} strokeWidth="3.2" strokeLinecap="round" />
-      <path d="M26.4 10C27.4 4.6 32.4 2 38.2 3C37.6 8.8 32.2 12 26.4 10Z" fill={LEAF} {...ink} strokeWidth="2" />
-      <path d="M12.4 25.6C12.2 22.4 13.4 20 16 18.8" fill="none" stroke={BLUSH} strokeWidth="3" strokeLinecap="round" />
-    </>
-  ),
-  /** Friends: two figs. */
-  friends: (
-    <>
-      <g transform="translate(17 1) scale(.32)" stroke={LINE} strokeWidth="7"><FigBody /></g>
-      <g transform="translate(-3 8) scale(.42)" stroke={LINE} strokeWidth="6"><FigBody /></g>
+      <path d="M24 15C23.6 12 23 9.6 21.4 7" fill="none" {...ink} />
+      <path d="M25.6 10.4C27.4 5 32.8 2.8 38.4 4.4C37 10.2 31 13.2 25.6 10.4Z" fill={LEAF} {...ink} />
+      <path d="M12.4 26C12.2 22.6 13.6 20.2 16.2 19" fill="none" stroke={GLAZE} strokeWidth="2.8" strokeLinecap="round" />
     </>
   ),
 };
@@ -122,10 +139,10 @@ const ART = {
 export type FoodIconName = PlanPeriod | "fig" | "plan" | "recipes" | "groceries" | "friends";
 
 /** Decoration beside a word that says the same thing, so screen readers skip it. */
-export function FoodIcon({ name, size = 22, onFig = false, className }: { name: FoodIconName; size?: number; /** On the fig-purple tab bar. */ onFig?: boolean; className?: string }) {
+export function FoodIcon({ name, size = 22, onFig = false, className }: { name: FoodIconName; size?: number; /** On fig purple. */ onFig?: boolean; className?: string }) {
   return (
     <svg aria-hidden data-food-icon={name} width={size} height={size} viewBox="0 0 48 48" fill="none" className={className} style={{ "--food-line": onFig ? GLAZE : SKIN } as CSSProperties}>
-      {ART[name]}
+      {name === "friends" ? twoFiggs(size >= 64) : ART[name]}
     </svg>
   );
 }
