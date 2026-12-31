@@ -168,7 +168,8 @@ test("R2-2 Last week: made meals as compact cards, each with the star rating she
     await expect(card).toBeVisible();
     await expect(card.getByRole("img", { name: `${m.rating} out of 5 stars` })).toBeVisible();
     const box = (await card.boundingBox())!;
-    expect(box.height, `${m.title} is compact`).toBeLessThanOrEqual(110);
+    // Its photo and name in a row, and since Dec 31 the switch for having it again.
+    expect(box.height, `${m.title} is compact`).toBeLessThanOrEqual(150);
     // A solid coloured card like the front page, not a white box.
     const { bg } = await paint(page, card);
     expect(bg.join(","), `${m.title} card has a colour fill`).not.toBe("255,255,255");

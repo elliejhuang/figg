@@ -5,11 +5,21 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-31
-**Live version:** `main` after PR #87, deployed on Vercel.
+**Live version:** `main` after PR #88, deployed on Vercel.
 
 ## Now
 
-Live (PR #87, Dec 31), the part of Ellie's Dec 31 list that needs no change to the database. Next is the rest of it: "Don't give me this again" after a skip or swap, a See again / No more switch on Last week's meals, and "I made this" without a plan.
+Live (PR #88, Dec 31), the rest of Ellie's Dec 31 list. `drizzle/0020_no_more.sql` only adds: a table for what each person said about a dish (`dish_verdicts`) and `plan_weeks.is_log`. **It has to run on the live database before this is merged,** because Plan reads both.
+
+- Skipping says only "Skipped", with Undo and "Don't give me this again". That opens a sheet with the dish's name and "Why?" (reasons and a note, both optional), and nothing is swapped in. Swapping offers the same for the meal that left. Back saves nothing, and Done has an Undo.
+- Plan next week, Last week: each meal has a See again / No more switch. It starts where the stars put it (1 or 2 is No more). The No more ones sit at the bottom under "Claude won't plan these again" ("i think i like the switch better but sort it with no more at the bottom").
+- Only what she says is saved. A dish with nothing saved follows its stars, so a better rating later brings it back. What Claude is told, by copy and through the connector, uses the same rule (`noMore` in `lib/checkin.ts`), and a No more dish isn't offered as a swap.
+- "I made this" is on every recipe, with a plan or without. Without one, the meal goes in a hidden week (`is_log`, one per person) that never counts as the plan. It shows on the profile and to friends like any other.
+- Someone new sees three first steps under the wheel until they're done: their fig, first recipe, first meal made. Following isn't one.
+- Not built: once a dish has left Last week, there's no page that lists the No more ones and lets her change her mind.
+- Tests: `feedback-r20b.spec.ts`, `tests/unit/no-more.test.ts`, and R20-17 (first steps) in `feedback-r20-accounts.spec.ts`. R2-2 allows the taller cards.
+
+Live (PR #87, Dec 31), the part of Ellie's Dec 31 list that needs no change to the database.
 
 - "How many new recipes?" runs from "All favorites" to "All new", with the percent back at the bottom, fading into whichever end it nears ("i liked how it faded into the labels").
 - With no plan yet, the purple banner says "Let's plan your first week", with nothing under it.

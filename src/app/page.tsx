@@ -2,15 +2,16 @@ import { MealDeck } from "@/components/deck";
 import { PlanReminder } from "@/components/deck/plan-next-week";
 import { TopBar } from "@/components/deck/top-bar";
 import { TodayView } from "@/components/today-view";
-import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel, splitOut, undoSplit } from "@/lib/plan/actions";
-import { getCookedMeal, getDeckData, getRotationRecipeIds, isOnWheel } from "@/lib/plan/server";
+import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel, splitOut, undoSplit, judgeMeal } from "@/lib/plan/actions";
+import { getCookedMeal, getDeckData, getRotationRecipeIds, hasMade, isOnWheel } from "@/lib/plan/server";
+import { getMyFace } from "@/lib/friends/server";
 import { dealPlate } from "@/lib/plates";
 import { getLearnedFoods, listRecipes } from "@/lib/queries";
 import { photosEnabled } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-const DECK_ACTIONS = { done: deckDone, skip: deckSkip, swap: deckSwap, restore: deckRestore, putBack: deckPutBack, undo: deckUndo, again: deckAgain, unagain: deckUnagain, split: splitOut, unsplit: undoSplit };
+const DECK_ACTIONS = { done: deckDone, skip: deckSkip, swap: deckSwap, restore: deckRestore, putBack: deckPutBack, undo: deckUndo, again: deckAgain, unagain: deckUnagain, split: splitOut, unsplit: undoSplit, judge: judgeMeal };
 const COOKED_ACTIONS = { rate: rateMeal, saveToWheel };
 
 /**
@@ -25,13 +26,13 @@ export default async function HomePage({
   const { view, cooked, add } = await searchParams;
 
   if (view === "recipes") {
-    const rotation = await getRotationRecipeIds();
+    const [rotation, face, made] = await Promise.all([getRotationRecipeIds(), getMyFace(), hasMade()]);
     const recipes = (await listRecipes()).filter((r) => isOnWheel(r, rotation));
     return (
       <>
         {/* Feedback r1: the h1 lives in the wheel view now ("Recipes for dinner"), so no title in the corner. */}
         {/* Feedback r1b: the "Add recipe" button moved onto the orbit as a + tile. */}
-        <TodayView recipes={recipes} adding={add === "1"} uploadsEnabled={photosEnabled()} learnedFoods={await getLearnedFoods()} plate={dealPlate()} />
+        <TodayView recipes={recipes} steps={face && { fig: !!face.fig, made }} adding={add === "1"} uploadsEnabled={photosEnabled()} learnedFoods={await getLearnedFoods()} plate={dealPlate()} />
       </>
     );
   }

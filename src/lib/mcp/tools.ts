@@ -2,8 +2,9 @@
 import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { groceryItems, planMeals } from "@/db/schema";
+import { dishKey } from "@/lib/dish-key";
 import { importWeekAction } from "@/lib/plan/actions";
-import { disliked, latestRatings, ratingsOf } from "@/lib/plan/checkin";
+import { latestRatings, noMore, ratingsOf } from "@/lib/plan/checkin";
 import { lastWeekAction } from "@/lib/plan/checkin-actions";
 import { parseWeek } from "@/lib/plan/format";
 import { CLAUDE_PROMPT } from "@/lib/plan/prompt";
@@ -75,6 +76,7 @@ async function readWeek(): Promise<ToolResult> {
         .orderBy(asc(groceryItems.position), asc(groceryItems.id))
     : [];
   const ratings = ratingsOf(last.history ?? []);
+  const no = noMore(ratings, last.verdicts);
   const rated = (r: { title: string; rating: number }) => ({ title: r.title, rating: r.rating });
   return json({
     week_of: week?.weekOf ?? null,
@@ -82,8 +84,8 @@ async function readWeek(): Promise<ToolResult> {
     made: last.made.map(({ date, period, title, rating, note }) => ({ date, period, title, rating, note })),
     skipped_or_swapped: last.missed.map(({ date, period, title, swappedFor }) => ({ date, period, title, swapped_for: swappedFor })),
     still_to_make: meals.filter((m) => m.status === "queued").map(({ date, period, title }) => ({ date, period, title })),
-    recipes_i_dont_like: disliked(ratings).map(rated),
-    recipes_i_like: latestRatings(ratings).filter((r) => r.rating >= 4).slice(0, 40).map(rated),
+    recipes_i_dont_like: no.map(({ title, rating, reasons, note }) => ({ title, rating, ...(reasons.length && { why: reasons }), ...(note && { note }) })),
+    recipes_i_like: latestRatings(ratings).filter((r) => r.rating >= 4 && !no.some((d) => d.key === dishKey(r.title))).slice(0, 40).map(rated),
     groceries,
     not_included:
       "Leftovers to use, goals, weight, activity, foods to avoid, season, cycle phase, what is coming up next week and how the week went stay on the user's own device. Ask about any that matter and that they haven't told you.",

@@ -183,12 +183,20 @@ export type DeckActions = {
   undo(mealId: number): Promise<void>;
   /** A variant that isn't one after all becomes a recipe of its own. Hands back that recipe's id. */
   split?(mealId: number): Promise<number>;
+  /** Whether this meal's dish should be planned again. Null leaves it to the stars. Hands back what it was before, for Undo. */
+  judge?(mealId: number, verdict: Verdict | null): Promise<Verdict | null>;
   /** Undoes a split: back to being a variant, and the recipe it made is gone. */
   unsplit?(recipeId: number): Promise<void>;
 };
 
 /** Her newest note on a dish, and the day of the meal it was about. */
 export type LastNote = { text: string; date: string };
+
+/** Why a dish shouldn't come back. Claude is told in these words. */
+export const NO_REASONS = ["Didn’t like it", "Sick of it", "Too much work", "Not filling"] as const;
+/** Said outright about a dish, by a tap. It wins over the stars. */
+export type Verdict = { verdict: "again" | "no"; reasons: string[]; note: string };
+export type DishVerdict = Verdict & { /** lib/dish-key */ key: string; title: string };
 
 /** What the cooked sheet shows and edits for one meal that was made. */
 export type CookedMeal = {

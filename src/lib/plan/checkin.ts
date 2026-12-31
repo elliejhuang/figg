@@ -8,21 +8,24 @@ import { comingUpLines, reviveDays, weekAhead, type Days } from "./coming-up";
 import { NEW_DEFAULT, newShareLine, reviveNew } from "./new-share";
 import { CLAUDE_PROMPT } from "./prompt";
 import { shortName } from "./variant";
-import { PERIOD_LABEL, type PlanPeriod, type SavedNumbers } from "./types";
+import { PERIOD_LABEL, type DishVerdict, type PlanPeriod, type SavedNumbers } from "./types";
 
 /** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
 type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; };
 /** A recipe on the wheel, as the Recipes page has it. */
 export type WheelRecipe = { recipeId: number; title: string; periods: string[]; lastMade: string | null; photoUrl: string | null } & Look;
-export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; /** "+ oranges" */ variant?: string | null; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
+export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; /** "+ oranges" */ variant?: string | null; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; dish?: string; recipeId?: number; inRotation?: boolean } & Look;
+
+/** A meal's dish: "Leftover chili" goes by the recipe it's leftovers of. */
+export const dishOf = (m: { title: string; dish?: string }) => dishKey(m.dish ?? m.title);
 
 /** What she didn't cook: skipped, or swapped (and for what). */
-export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; recipeId?: number; photoUrl?: string | null } & Look;
+export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; dish?: string; recipeId?: number; photoUrl?: string | null } & Look;
 /** One rating she gave, from any week. */
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** The Monday of the newest plan. */ weekOf?: string };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** What she said outright about a dish. */ verdicts?: DishVerdict[]; /** The Monday of the newest plan. */ weekOf?: string };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -80,8 +83,26 @@ export function putBackRecipes(s: CheckinState, history: HistoryMeal[]): Pick<Ch
 
 /** Ratings of meals she left out of the copy don't count, this week or later. */
 const counted = (all: Rated[], leftOut: number[]) => latestRatings(all.filter((r) => r.id === undefined || !leftOut.includes(r.id)));
-/** "Recipes I don't like" is whatever she rated 1 or 2. */
+/** Whatever she rated 1 or 2. */
 export const disliked = (all: Rated[], leftOut: number[] = []) => counted(all, leftOut).filter((r) => r.rating <= 2);
+
+/**
+ * The dishes not to plan again: whatever she said "No more" to, and whatever she rated 1 or 2 unless she said she'd have it
+ * again. The one place that decides this, for the check-in, what Claude is told, the connector and the swaps.
+ */
+export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string };
+export function noMore(all: Rated[], verdicts: DishVerdict[] = [], leftOut: number[] = []): NoMore[] {
+  const said = new Map(verdicts.map((v) => [v.key, v]));
+  const ratingOf = new Map(counted(all, leftOut).map((r) => [dishKey(r.title), r.rating]));
+  return [
+    ...disliked(all, leftOut).filter((r) => !said.has(dishKey(r.title))).map((r) => ({ key: dishKey(r.title), title: r.title.trim(), rating: r.rating, reasons: [], note: "" })),
+    ...verdicts.filter((v) => v.verdict === "no").map((v) => ({ key: v.key, title: v.title.trim(), rating: ratingOf.get(v.key) ?? null, reasons: v.reasons, note: v.note })),
+  ];
+}
+const noMoreLine = (d: NoMore) => {
+  const why = [d.rating && `${d.rating}/5`, ...d.reasons.map((r) => r.toLowerCase().replace("’", "'")), oneLine(d.note) && `"${oneLine(d.note)}"`].filter(Boolean).join(", ");
+  return why ? `${d.title} (${why})` : d.title;
+};
 
 export type CheckinState = {
   /** Free text by field: "how" and "leftovers". */
@@ -235,8 +256,8 @@ const MAX_SAVED = 80;
  * The recipes Claude can reuse, with Figg's own numbers so it doesn't guess them (Ellie, Dec 28). Not the ones she
  * dislikes, deleted, or left out every time she made them.
  */
-export function reusable(s: Pick<CheckinState, "deleted" | "leftOut">, saved: SavedNumbers[], history: HistoryMeal[], ratings: Rated[]): SavedNumbers[] {
-  const bad = new Set(disliked(ratings, s.leftOut).map((r) => dishKey(r.title)));
+export function reusable(s: Pick<CheckinState, "deleted" | "leftOut">, saved: SavedNumbers[], history: HistoryMeal[], ratings: Rated[], verdicts: DishVerdict[] = []): SavedNumbers[] {
+  const bad = new Set(noMore(ratings, verdicts, s.leftOut).map((d) => d.key));
   const lastMade = new Map<string, string>();
   for (const h of history) if (h.date > (lastMade.get(dishKey(h.title)) ?? "")) lastMade.set(dishKey(h.title), h.date);
   return saved
@@ -275,12 +296,17 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   // A meal of this week's that she swiped out of the copy stays out of the history too.
   const told = new Set((meals ?? []).map((m) => dishKey(m.title)));
   const rated = counted(rest.ratings ?? [], s.leftOut).filter((r) => !r.thisWeek || told.has(dishKey(r.title)));
+  // `rated` has the left-out ones gone already.
+  const no = noMore(rated, rest.verdicts);
+  const bad = new Set(no.map((d) => d.key));
   const line = (rs: Rated[]) => rs.map((r) => `${r.title.trim()} (${r.rating}/5)`).join(", ");
   block(
-    field("Recipes I don't like", line(rated.filter((r) => r.rating <= 2))),
-    field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek).slice(0, 40))),
+    field("Recipes I don't like", no.map(noMoreLine).join(", ")),
+    // Its low stars would otherwise say the opposite.
+    field("Rated low, but I'd have them again", line(rated.filter((r) => r.rating <= 2 && !bad.has(dishKey(r.title))))),
+    field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek && !bad.has(dishKey(r.title))).slice(0, 40))),
   );
-  const mine = reusable(s, rest.saved ?? [], rest.history ?? [], rest.ratings ?? []);
+  const mine = reusable(s, rest.saved ?? [], rest.history ?? [], rest.ratings ?? [], rest.verdicts);
   if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g), and what's in them:", ...mine.map(savedLine));
   const meaning = ACTIVITY_MEANS[s.activity as (typeof ACTIVITY)[number]];
   const about = [

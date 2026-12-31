@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { clsx } from "clsx";
 import { FigPhoto } from "../fig";
 import { Plate } from "../plate";
@@ -51,10 +52,10 @@ export function MealBody({ meal, rate = true }: {
 export const NotMade = ({ swapped }: { swapped: boolean }) => <span className="shrink-0 text-[13px] leading-5 text-secondary">{swapped ? "Swapped" : "Skipped"}</span>;
 
 /** One skipped or swapped meal of last week: gray where a made one has its meal's color. Tap it for the recipe. */
-export function MissedCard({ meal, onOpen }: { meal: MissedMeal; onOpen(): void }) {
+export function MissedCard({ meal, foot, onOpen }: { meal: MissedMeal; foot?: ReactNode; onOpen(): void }) {
   const src = meal.photoUrl ?? meal.imageUrl;
   return (
-    <button type="button" data-missed onClick={onOpen} className="flex w-full items-center gap-3 rounded-xl bg-card py-3 pr-5 pl-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
+    <article data-missed aria-label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`} className="relative flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
       <span aria-hidden className="relative isolate size-16 shrink-0 overflow-hidden rounded-full opacity-60 grayscale">
         <Plate name={plateFor({ id: meal.recipeId ?? 0, plate: meal.plate })}>{src ? <RecipeImage src={src} sizes="64px" draggable={false} crop={meal.crop} /> : <FigPhoto />}</Plate>
       </span>
@@ -65,7 +66,9 @@ export function MissedCard({ meal, onOpen }: { meal: MissedMeal; onOpen(): void 
           {meal.swappedFor && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">for {meal.swappedFor}</span>}
         </span>
       </span>
-    </button>
+      <button type="button" aria-label={`Open ${meal.title}`} onClick={onOpen} className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-ink" />
+      {foot}
+    </article>
   );
 }
 
@@ -73,14 +76,15 @@ export function MissedCard({ meal, onOpen }: { meal: MissedMeal; onOpen(): void 
  * One made meal as a compact card in the front page's colours. Tap it for the recipe, which has the rating in it. Swipe it
  * left, like an iOS list row, to leave it out.
  */
-export function MadeCard({ meal, onOpen, onRemove }: { meal: MadeMeal; onOpen(): void; onRemove(): void }) {
+export function MadeCard({ meal, foot, onOpen, onRemove }: { meal: MadeMeal; foot?: ReactNode; onOpen(): void; onRemove(): void }) {
   return (
     <SwipeCard
       label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`}
       openLabel={`Open ${meal.title}`}
       color={PERIOD_COLOR[meal.period]}
       end={{ label: "Remove", danger: true, onPress: onRemove }}
-      className="py-3 pr-5 pl-4"
+      className="p-3"
+      foot={foot}
       onOpen={onOpen}
     >
       {/* Ellie, Dec 27: not which meal it was or how long it took, "we just need the item". */}
