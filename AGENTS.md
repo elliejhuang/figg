@@ -13,5 +13,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - **At the start of every session, read [PROGRESS.md](PROGRESS.md)** before doing anything else.
 - **Before finishing, update it:** what's done, what's next, any key decision and why, and the date. Rewrite stale lines instead of adding to them.
 - **Commit and push after every working step**, with PROGRESS.md in the same commit when it changed. A step is working when its tests and the type check pass.
-- Work on a branch, not on `main`. Merging to `main` updates the live app, so ask Ellie first unless they've already said to.
+- Work on a branch, not on `main`. Merging to `main` updates the live app, so merge only finished work with passing tests, and tell Ellie what went live.
 - This repo is public. Keep health details, secrets, account ids and security gaps out of it.
