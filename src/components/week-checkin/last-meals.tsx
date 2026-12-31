@@ -61,7 +61,7 @@ export function LastMeals({ made, missed, no, onJudge, onOpen, onRemove }: {
         const foot = <AgainSwitch title={meal.title} no={no.has(dishOf(meal))} onChange={(next) => onJudge(meal, next)} />;
         return (
           <li key={i.key} data-key={i.key}>
-            {n === firstDown && <h3 className={`${n ? "pt-3 " : ""}px-1 pb-2 text-[15px] leading-5 font-medium text-ink`}>Claude won’t plan these again</h3>}
+            {n === firstDown && <h3 className={`${n ? "pt-3 " : ""}pb-2 text-[15px] leading-5 font-medium text-ink`}>Claude won’t plan these again</h3>}
             {i.made ? <MadeCard meal={i.made} foot={foot} onOpen={() => onOpen(meal)} onRemove={() => onRemove(meal.id)} /> : <MissedCard meal={i.missed!} foot={foot} onOpen={() => onOpen(meal)} />}
           </li>
         );

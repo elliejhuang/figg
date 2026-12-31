@@ -150,6 +150,7 @@ test("R20-14 the switch starts where the stars put it, best first and no more la
   await expect(side(last, low, "No more")).toBeChecked();
   const heading = await box(last.getByRole("heading", { name: "Claude won’t plan these again" }));
   expect(heading.y).toBeGreaterThan((await box(side(last, skipped, "No more"))).y);
+  expect(await last.getByRole("heading", { name: "Claude won’t plan these again" }).evaluate((h) => getComputedStyle(h).paddingLeft), "its words line up with the cards").toBe("0px");
   expect(heading.y).toBeLessThan((await box(side(last, low, "No more"))).y);
   if (process.env.SHOTS) await last.screenshot({ path: `${process.env.SHOTS}/last-week-390.png` });
   await page.setViewportSize({ width: 320, height: 844 });
