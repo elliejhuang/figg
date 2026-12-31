@@ -4,10 +4,15 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-30
+**Last updated:** 2026-12-31
 **Live version:** `main` after PR #81, deployed on Vercel.
 
 ## Now
+
+In review (Dec 31, branch `claude/project-thread-h8am87`), from Ellie's Dec 30 list:
+- "Add it to your wheel?" has the plates and Adjust photo (Ellie: "should be able to choose plate & adjust photo when adding to wheel"), both saved to the recipe as they're changed, and a back arrow to the rating. It shows the recipe's main photo, because that's the one the crop belongs to.
+- A made meal that isn't on the wheel has Add to your wheel in History, and in its recipe when opened from the profile or Plan next week.
+- Return starts a new line in Notes to yourself. In steps and ingredients it still saves.
 
 In review (Dec 30, branch `bottom-bar-plates`; Ellie picked it from mockups in Paper): the bottom bar's icons sit on little plates, like the meals on their cards (Ellie: "make the bottom icons match what we have today for like breakfast, lunch, snack, dinner").
 

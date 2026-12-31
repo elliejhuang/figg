@@ -51,7 +51,17 @@ export function EditSheet({ title, onClose, children }: { title: string; onClose
   );
 }
 
-export function PhotoSheet({ recipeId, src, crop, plate, uploads, onSaved, onClose }: { recipeId: number; src: string | null; crop: PhotoCrop; plate: PlateName; uploads: boolean; onSaved(): Promise<void>; onClose(): void }) {
+export function PhotoSheet({ recipeId, src, crop, plate, uploads, upload, onSaved, onClose }: {
+  recipeId: number;
+  src: string | null;
+  crop: PhotoCrop;
+  plate: PlateName;
+  uploads: boolean;
+  /** Sends a new photo and returns where it is. Without it, the photo goes to the recipe's cover. */
+  upload?(file: File): Promise<string>;
+  onSaved(now: { src: string | null; crop: PhotoCrop; plate: PlateName }): Promise<void> | void;
+  onClose(): void;
+}) {
   const [at, setAt] = useState(crop);
   const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
   const [on, setOn] = useState(plate);
@@ -86,11 +96,19 @@ export function PhotoSheet({ recipeId, src, crop, plate, uploads, onSaved, onClo
     setSaving(true);
     setError(null);
     try {
-      const failed = picked && (await uploadCoverPhoto(recipeId, picked.file, fetch, "Couldn’t upload that photo. Try again."));
+      let sent = src;
+      if (picked && upload) {
+        try {
+          sent = await upload(picked.file);
+        } catch (e) {
+          return setError(e instanceof Error ? e.message : "Couldn’t upload that photo. Try again.");
+        }
+      }
+      const failed = picked && !upload && (await uploadCoverPhoto(recipeId, picked.file, fetch, "Couldn’t upload that photo. Try again."));
       if (failed) return setError(failed);
       if (shown) await setPhotoCrop(recipeId, at);
       if (on !== plate) await setPlate(recipeId, on);
-      await onSaved();
+      await onSaved({ src: sent, crop: at, plate: on });
       onClose();
     } catch {
       setError("Couldn’t save that. Try again.");

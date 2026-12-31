@@ -109,6 +109,7 @@ export function MealDeck({
   const [swapFor, setSwapFor] = useState<DeckMeal | null>(null);
   const [openId, setOpenId] = useState<number | null>(returningTo);
   const [cooked, setCooked] = useState<CookedMeal | null>(initialCooked ?? null);
+  const [cookedFrom, setCookedFrom] = useState<"rate" | "wheel">("rate");
   const [recipe, setRecipe] = useState<DeckMeal | null>(null);
   const [tab, setTab] = useState<WeekTab>("todo");
   const [swiped, setSwiped] = useState<{ id: number; side: SwipeSide } | null>(null);
@@ -365,7 +366,8 @@ export function MealDeck({
     if (initialCooked) router.replace(pathname);
   };
 
-  const openCooked = (m: DeckMeal) =>
+  const openCooked = (m: DeckMeal, from: "rate" | "wheel" = "rate") => {
+    setCookedFrom(from);
     setCooked({
       mealId: m.id,
       recipeId: m.recipeId,
@@ -380,6 +382,7 @@ export function MealDeck({
       plate: m.plate,
       crop: m.imageUrl ? m.crop : null,
     });
+  };
 
   // Feedback r5: "swap for any lunch in this week's meal plan": every other one, then what the server offers.
   const swapMeal = swapping && {
@@ -414,7 +417,7 @@ export function MealDeck({
 
   const sheets = (
     <>
-      {cooked && <CookedSheet key={cooked.mealId} meal={cooked} actions={{
+      {cooked && <CookedSheet key={cooked.mealId} meal={cooked} start={cookedFrom} actions={{
             ...cookedActions,
             async uploadPhoto(...upload) {
               const url = await (cookedActions.uploadPhoto ?? uploadToRecipe)(...upload);
@@ -443,7 +446,8 @@ export function MealDeck({
       busy={adding}
       canUndoSwap={(m) => !!standIn(m)}
       onOpen={setRecipe}
-      onRate={openCooked}
+      onRate={(m) => openCooked(m)}
+      onWheel={(m) => openCooked(m, "wheel")}
       // One skipped this week moves; anything made, or from another week, stays in History and is copied.
       onAgain={(m) => (m.status !== "done" && savedStatus.has(m.id) ? restore(m, today) : void again(m))}
       onUndo={(m) => (m.status === "swapped" ? unswap(m) : restore(m, m.date))}

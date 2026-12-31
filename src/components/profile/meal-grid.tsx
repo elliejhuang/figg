@@ -85,6 +85,11 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
   const router = useRouter();
   const [open, setOpen] = useState<MadeTime | null>(null);
   const [rating, setRating] = useState<MadeTime | null>(null);
+  const [start, setStart] = useState<"rate" | "wheel">("rate");
+  const cook = (m: MadeTime, from: "rate" | "wheel") => {
+    setStart(from);
+    setRating(m);
+  };
 
   return (
     <div className="mx-auto max-w-md">
@@ -107,7 +112,7 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
           key={open.mealId}
           recipe={{ id: open.recipeId, title: open.title, imageUrl: open.imageUrl ?? null, plate: open.plate }}
           color={open.period ? PERIOD_COLOR[open.period] : "var(--color-card)"}
-          made={{ date: open.date, rating: open.rating, onRate: () => setRating(open) }}
+          made={{ date: open.date, rating: open.rating, onRate: () => cook(open, "rate"), onWheel: open.inRotation ? undefined : () => cook(open, "wheel") }}
           onClose={() => {
             setOpen(null);
             // Its photo or plate may have changed in there.
@@ -119,6 +124,7 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
         <CookedSheet
           key={rating.mealId}
           meal={rating}
+          start={start}
           actions={{
             ...actions,
             async uploadPhoto(...upload) {
@@ -128,7 +134,11 @@ export function MealGrid({ meals, name, actions }: { meals: MadeTime[]; name: st
               return url;
             },
           }}
-          onClose={() => setRating(null)}
+          onClose={() => {
+            setRating(null);
+            // Its plate, photo or place on the wheel may have changed.
+            router.refresh();
+          }}
         />
       )}
     </div>

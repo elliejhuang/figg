@@ -368,3 +368,84 @@ test("what was written each week is kept, and last week's words from the phone g
     await expect(sheet).toHaveCount(0);
   }
 });
+
+// Ellie, Dec 30: "should be able to choose plate & adjust photo when adding to wheel", "go back on that page to the previous page".
+test("adding to the wheel lets her pick the plate, adjust the photo and go back to the rating", async ({ page }) => {
+  sql("insert into photos (recipe_id, storage_path, url, is_cover) select recipe_id, 'x', '/next.svg', true from plan_meals where plan_key = 'mon-snack'");
+  const saved = () => sql("select coalesce(plate, '') || ' ' || (photo_zoom > 1) from recipes where title = 'Cottage cheese and pear'");
+  await page.goto(`/?${DS}`);
+  const sheet = await madeIt(page, "Cottage cheese and pear");
+  await sheet.getByRole("radio", { name: "5 stars" }).click();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await sheet.getByRole("button", { name: "Back to the rating" }).click();
+  await expect(sheet.getByRole("heading", { name: "How did it go?" })).toBeVisible();
+  await expect(sheet.getByRole("radio", { name: "5 stars" })).toHaveAttribute("aria-checked", "true");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  const other = sheet.getByRole("radiogroup", { name: "Plate" }).locator('[aria-checked="false"]').last();
+  const label = (await other.getAttribute("aria-label"))!;
+  await other.click();
+  await expect(sheet.getByRole("radio", { name: label })).toHaveAttribute("aria-checked", "true");
+  await expect.poll(saved).toMatch(/^\S+ false$/);
+  const plate = saved().split(" ")[0];
+
+  await sheet.getByRole("button", { name: "Adjust photo" }).click();
+  const photo = page.getByRole("dialog", { name: "Photo" });
+  await expect(photo.getByRole("radio", { name: label })).toHaveAttribute("aria-checked", "true");
+  await photo.getByRole("slider", { name: "Zoom" }).fill("2");
+  await photo.getByRole("button", { name: "Save photo" }).click();
+  await expect(photo).toHaveCount(0);
+  await expect.poll(saved).toBe(`${plate} true`);
+  await expect(sheet.locator("[data-dish] img")).toHaveCSS("transform", "matrix(2, 0, 0, 2, 0, 0)");
+
+  // Escape in the photo sheet closes only that.
+  await sheet.getByRole("button", { name: "Adjust photo" }).click();
+  await page.keyboard.press("Escape");
+  await expect(photo).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Add to wheel" }).click();
+  await expect(page.getByText("It’s on your wheel.")).toBeVisible({ timeout: 8000 });
+  expect(sql("select count(*) from list_recipes")).toBe("1");
+});
+
+test("a meal made earlier can go on the wheel from History and from the profile", async ({ page }) => {
+  made("mon-snack", ", rating = 3");
+  made("tue-dinner");
+  await page.goto(`/?${DS}`);
+  await page.getByRole("tab", { name: "History" }).click();
+  await page.getByRole("button", { name: "Add to your wheel: Cottage cheese and pear" }).click();
+  const sheet = page.getByRole("dialog", { name: "Cooked" });
+  await expect(sheet.getByRole("button", { name: "Back to the rating" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Add to wheel" }).click();
+  const recipe = page.getByRole("dialog", { name: "Cottage cheese and pear" });
+  await expect(recipe.getByText("It’s on your wheel.")).toBeVisible({ timeout: 8000 });
+  await recipe.getByRole("button", { name: "Done" }).click();
+  await expect(recipe).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add to your wheel: Cottage cheese and pear" })).toHaveCount(0);
+  expect(sql("select rating from plan_meals where plan_key = 'mon-snack'")).toBe("3");
+
+  await page.goto(`/profile?${DS}`);
+  await tiles(page).filter({ hasText: "Cottage cheese" }).click();
+  await expect(recipe.getByRole("button", { name: /^Change rating/ })).toBeVisible();
+  await expect(recipe.getByRole("button", { name: "Add to your wheel" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await tiles(page).filter({ hasText: "Chicken and broccoli" }).click();
+  await page.getByRole("button", { name: "Add to your wheel" }).click();
+  await sheet.getByRole("button", { name: "Add to wheel" }).click();
+  await expect.poll(() => sql("select count(*) from list_recipes")).toBe("2");
+});
+
+// Ellie, Dec 30: "Should be able to press enter in notes to self".
+test("return starts a new line in the notes", async ({ page }) => {
+  await page.goto(`/?${DS}`);
+  const sheet = await madeIt(page, "Cottage cheese and pear");
+  await sheet.getByRole("button", { name: "Any tweaks for next time?" }).click();
+  const recipe = page.getByRole("dialog", { name: "Cottage cheese and pear" });
+  const notes = recipe.getByRole("textbox", { name: "Notes" });
+  await notes.click();
+  await page.keyboard.type("Less pear");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("More honey");
+  await expect(notes).toBeFocused();
+  await recipe.getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => sql("select replace(notes, chr(10), '/') from recipes where title = 'Cottage cheese and pear'")).toBe("Less pear/More honey");
+});
