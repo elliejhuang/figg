@@ -6,7 +6,7 @@
   "tests/e2e/deck-race.spec.ts": "db5474f163249e3892fb90d9f1c58f2a6d809278df1275c336f6f64d74ec684d",
   "tests/e2e/deck-sheets.spec.ts": "01efbadeeabc6fa9d2d5da7733d0879aea6f5ff22ec8e3a1732111edc2710180",
   "tests/e2e/deck-today.spec.ts": "267cd14bd3b90d1dde4a7cdd03edab67375683c735bf5baaf5ef2d0b5d3e4118",
-  "tests/e2e/friends.spec.ts": "7208b91d76dd1c9864d284bb9470ba0aad8407fa60c049c439d63a4f40dc7932",
+  "tests/e2e/friends.spec.ts": "4aa9439b583ca910359e5467bb9bc6d4a08261797d1d372537ca2479a648d7f3",
   "tests/e2e/grader-ui.spec.ts": "cf77830dd31de258d114823275cf55d7ae2871cd91bcd000bb6fd74fddb3a464",
   "tests/e2e/groceries-order.spec.ts": "b623a649eaf646765c8911b7556b25bcaf407f56057ede0c47802dc638f3e04b",
   "tests/e2e/groceries.spec.ts": "35a7d0f92082e9b5afaff26b408d000a0328bb454b37f6f6aefd20210fe89437",
