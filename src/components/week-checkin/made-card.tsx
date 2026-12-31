@@ -47,10 +47,8 @@ export function MealBody({ meal, rate = true }: {
   );
 }
 
-/** Says a meal wasn't made, wherever one is listed. Filled in, so it's the first thing seen (Ellie, Dec 30: "the skipped ones should be more obvious"). */
-export const NotMade = ({ swapped }: { swapped: boolean }) => (
-  <span className="inline-flex h-6 shrink-0 items-center rounded-lg bg-fig px-2 text-[13px] leading-5 font-medium text-white">{swapped ? "Swapped" : "Skipped"}</span>
-);
+/** Says a meal wasn't made, wherever one is listed. Quiet, since its card is gray already (Ellie, Dec 31: "skipped label can be more subtle"). */
+export const NotMade = ({ swapped }: { swapped: boolean }) => <span className="shrink-0 text-[13px] leading-5 text-secondary">{swapped ? "Swapped" : "Skipped"}</span>;
 
 /** One skipped or swapped meal of last week: gray where a made one has its meal's color. Tap it for the recipe. */
 export function MissedCard({ meal, onOpen }: { meal: MissedMeal; onOpen(): void }) {
@@ -62,7 +60,7 @@ export function MissedCard({ meal, onOpen }: { meal: MissedMeal; onOpen(): void 
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
-        <span className="mt-1 flex items-center gap-2">
+        <span className="mt-0.5 flex items-center gap-1">
           <NotMade swapped={!!meal.swappedFor} />
           {meal.swappedFor && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">for {meal.swappedFor}</span>}
         </span>

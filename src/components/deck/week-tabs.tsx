@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
+import { CookingPot, Plus, RotateCw, Star, Undo2, type LucideIcon } from "lucide-react";
 import { FigPhoto } from "@/components/fig";
 import { Plate } from "@/components/plate";
 import { RecipeImage } from "@/components/recipe-image";
@@ -121,32 +122,51 @@ function Row({ meal, when, onOpen, rating, children }: { meal: DeckMeal; when: s
   const made = meal.status === "done";
   const swapped = meal.status === "swapped";
   return (
-    <li data-history={made ? "made" : meal.status} className={clsx("relative flex items-start gap-3 rounded-[24px] pt-4 pr-4 pb-1.5 pl-4 max-[359px]:gap-2 max-[359px]:px-3", !made && "bg-card")} style={made ? { backgroundColor: PERIOD_COLOR[meal.period] } : undefined}>
+    <li data-history={made ? "made" : meal.status} className={clsx("relative rounded-[24px] p-4 max-[359px]:p-3", !made && "bg-card")} style={made ? { backgroundColor: PERIOD_COLOR[meal.period] } : undefined}>
       {/* The whole card opens the recipe; what's in it that does something else sits above this. */}
       <button type="button" onClick={onOpen} aria-label={`${meal.title}, ${when}`} className="absolute inset-0 rounded-[24px] hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-ink" />
-      <span aria-hidden data-row-photo={meal.id} className={clsx("pointer-events-none relative isolate size-16 shrink-0 overflow-hidden rounded-full max-[359px]:size-12", !made && "opacity-60 grayscale")}>
-        <Plate name={plateFor({ id: meal.recipeId, plate: meal.plate })}>{meal.imageUrl ? <RecipeImage src={meal.imageUrl} sizes="64px" draggable={false} crop={meal.crop ?? undefined} /> : <FigPhoto />}</Plate>
-      </span>
-      <div className="pointer-events-none min-w-0 flex-1">
-        <div className="flex min-h-6 items-center justify-between gap-2">
-          <span className={clsx("min-w-0 text-[13px] leading-5 font-medium", made ? "text-fig" : "text-secondary")}>{when}</span>
-          {rating || <NotMade swapped={swapped} />}
-        </div>
-        <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">{meal.title}</span>
-        {meal.variant && <span className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
-        {swapped && <span className="line-clamp-2 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{meal.swappedFor ?? "Something else"} instead</span>}
-        <div className="flex flex-wrap items-center gap-x-5 max-[359px]:gap-x-3 [&>*]:pointer-events-auto [&>*]:relative">
-          {children}
+      <div className="pointer-events-none flex items-center gap-3 max-[359px]:gap-2">
+        <span aria-hidden data-row-photo={meal.id} className={clsx("relative isolate size-16 shrink-0 overflow-hidden rounded-full max-[359px]:size-12", !made && "opacity-60 grayscale")}>
+          <Plate name={plateFor({ id: meal.recipeId, plate: meal.plate })}>{meal.imageUrl ? <RecipeImage src={meal.imageUrl} sizes="64px" draggable={false} crop={meal.crop ?? undefined} /> : <FigPhoto />}</Plate>
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-h-5 items-center justify-between gap-2">
+            <span className={clsx("min-w-0 text-[13px] leading-5 font-medium", made ? "text-fig" : "text-secondary")}>{when}</span>
+            {rating || (!made && <NotMade swapped={swapped} />)}
+          </div>
+          <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">{meal.title}</span>
+          {meal.variant && <span className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
+          {swapped && <span className="line-clamp-2 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{meal.swappedFor ?? "Something else"} instead</span>}
         </div>
       </div>
+      <div data-history-actions className="relative mt-3 flex gap-2 max-[359px]:gap-1.5">{children}</div>
     </li>
+  );
+}
+
+/**
+ * Something to do with a meal: a tile with an icon, like the ones under a swiped card (Ellie, Dec 31: "should have icons and
+ * look more like action items"). The main one is fig purple. On the smallest phones the icon goes on top, so three still fit.
+ */
+function Act({ Icon, main, onGray, children, ...rest }: { Icon: LucideIcon; main?: boolean; /** On a gray card. */ onGray?: boolean; children: string } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      {...rest}
+      className={clsx(
+        "flex h-11 min-w-0 flex-auto items-center justify-center gap-1.5 rounded-xl px-2 text-[14px] leading-4 font-medium whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-50 max-[359px]:h-14 max-[359px]:flex-col max-[359px]:gap-1 max-[359px]:px-1 max-[359px]:text-[13px]",
+        main ? "bg-fig text-white hover:opacity-90" : onGray ? "bg-strong text-ink hover:brightness-95" : "bg-white text-ink hover:bg-white/80",
+      )}
+    >
+      <Icon aria-hidden size={16} strokeWidth={2} className={clsx("shrink-0", !main && "text-fig")} />
+      {children}
+    </button>
   );
 }
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary">{children}</p>;
 
 const FIRST = 10; // meals from earlier weeks shown before "Show all"
-const text = "flex h-11 items-center rounded-sm text-[13px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink disabled:opacity-50";
 
 /**
  * Ellie, Dec 26: "history can show both skipped and rated. The ones that say skip should just say like skipped instead of
@@ -181,26 +201,17 @@ export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRa
         when={when}
         onOpen={() => onOpen(m)}
         rating={
-          made && (
-            <button type="button" onClick={() => onRate(m)} aria-label={`${m.rating ? "Change rating" : "Rate"}: ${m.title}`} className="pointer-events-auto relative -my-2.5 flex h-11 min-w-11 shrink-0 items-center justify-end rounded-sm text-[13px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink">
-              {m.rating ? <Stars rating={m.rating} /> : "Rate"}
+          made && !!m.rating && (
+            <button type="button" onClick={() => onRate(m)} aria-label={`Change rating: ${m.title}`} className="pointer-events-auto relative -my-3 flex h-11 min-w-11 shrink-0 items-center justify-end rounded-sm focus-visible:outline-ink">
+              <Stars rating={m.rating} />
             </button>
           )
         }
       >
-        <button type="button" disabled={busy} onClick={() => onAgain(m)} className={text}>
-          {made ? "Make again" : "Make today"}
-        </button>
-        {made && !m.inRotation && (
-          <button type="button" onClick={() => onWheel(m)} aria-label={`Add to your wheel: ${m.title}`} className={text}>
-            Add to your wheel
-          </button>
-        )}
-        {undoable && (
-          <button type="button" onClick={() => onUndo(m)} className={text}>
-            {swapped ? "Undo swap" : "Undo skip"}
-          </button>
-        )}
+        {made && !m.rating && <Act Icon={Star} main onClick={() => onRate(m)} aria-label={`Rate: ${m.title}`}>Rate</Act>}
+        <Act Icon={made ? RotateCw : CookingPot} main={!made} disabled={busy} onClick={() => onAgain(m)}>{made ? "Make again" : "Make today"}</Act>
+        {made && !m.inRotation && <Act Icon={Plus} onClick={() => onWheel(m)} aria-label={`Add to your wheel: ${m.title}`}>Add to wheel</Act>}
+        {undoable && <Act Icon={Undo2} onGray onClick={() => onUndo(m)}>{swapped ? "Undo swap" : "Undo skip"}</Act>}
       </Row>
     );
   };

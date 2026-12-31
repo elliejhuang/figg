@@ -335,9 +335,18 @@ html:has([data-ground])::before {
     animation: fade-in 200ms ease-out;
   }
 }
+/* Figg's eyes, while it reads a recipe: along the line and back. */
+@keyframes reading {
+  0%, 100% { transform: translateX(-2.5px); }
+  45%, 55% { transform: translateX(2.5px); }
+}
+.reading-eye > :last-child {
+  animation: reading 1.8s ease-in-out infinite;
+}
 @media (prefers-reduced-motion: reduce) {
   .sheet-up,
-  .fade-in {
+  .fade-in,
+  .reading-eye > :last-child {
     animation: none;
   }
 }

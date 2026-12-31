@@ -44,6 +44,8 @@ function HuggingFigs({ className }: { className: string }) {
   );
 }
 
+/** Lined up with the button under it. */
+const box = "-mx-4 block h-12 w-[calc(100%+2rem)] border-0 bg-transparent px-4 text-[16px] leading-6 placeholder:text-secondary focus:outline-none";
 const round = "flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-white";
 
 /** Inviting, and who has been, all on the card (Ellie, Dec 27: "should have your friend's email and the invite button already", and the figs "smaller, sitting on top of the invite button"). */
@@ -80,40 +82,42 @@ export function InviteCard({ invited, onToast }: { invited: Invited[]; onToast(t
 
   return (
     <section aria-labelledby="invite-card" className="mt-6 rounded-[28px] bg-[#3a2142] px-5 pt-4 pb-5 text-white">
-      <div className="flex items-end justify-between gap-3">
-        <h2 id="invite-card" className="pb-3 text-[20px] leading-7 font-medium">Invite a friend</h2>
+      <h2 id="invite-card" className="text-[20px] leading-7 font-medium">Invite a friend</h2>
+      <form onSubmit={add} noValidate>
+        {/* Ellie, Dec 30: "when I invite a friend, it asks me what their name is", for the hello when they sign in. One box
+            with a line in it, so the two read as one small thing to fill in (Dec 31: they looked "too thick and too closer together"). */}
+        <div className="mt-3 rounded-btn bg-white px-4 text-ink focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white">
+          <input
+            aria-label="Their name"
+            type="text"
+            autoComplete="off"
+            maxLength={40}
+            placeholder="Their name"
+            className={box}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <div aria-hidden className="h-px bg-rule" />
+          <input
+            aria-label="Their email"
+            aria-invalid={!!error}
+            aria-describedby={error ? "invite-error" : undefined}
+            type="email"
+            inputMode="email"
+            autoCapitalize="none"
+            autoComplete="off"
+            placeholder="Their email"
+            className={box}
+            value={friend}
+            onChange={(e) => {
+              setFriend(e.target.value);
+              setError(null);
+            }}
+          />
+        </div>
         {/* Sitting on the button: its top edge is right under them. */}
-        <HuggingFigs className="-mr-1 -mb-px w-24 shrink-0" />
-      </div>
-      <form onSubmit={add} noValidate className="flex flex-wrap gap-2">
-        {/* Ellie, Dec 30: "when I invite a friend, it asks me what their name is", for the hello when they sign in. */}
-        <input
-          aria-label="Their name"
-          type="text"
-          autoComplete="off"
-          maxLength={40}
-          placeholder="Your friend’s name"
-          className="field border-transparent! bg-white! text-ink"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <input
-          aria-label="Their email"
-          aria-invalid={!!error}
-          aria-describedby={error ? "invite-error" : undefined}
-          type="email"
-          inputMode="email"
-          autoCapitalize="none"
-          autoComplete="off"
-          placeholder="Your friend’s email"
-          className="field min-w-0 flex-1 border-transparent! bg-white! text-ink"
-          value={friend}
-          onChange={(e) => {
-            setFriend(e.target.value);
-            setError(null);
-          }}
-        />
-        <button type="submit" disabled={busy} className="btn w-22 shrink-0 border-transparent! bg-rose! px-0! text-ink">Invite</button>
+        <HuggingFigs className="mx-auto mt-3 -mb-px block w-24" />
+        <button type="submit" disabled={busy} className="btn w-full border-transparent! bg-rose! text-ink">Invite</button>
       </form>
       {error && <p id="invite-error" role="alert" className="mt-2 text-[13px] leading-5 text-rose">{error}</p>}
       {invited.length > 0 && (

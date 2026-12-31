@@ -8,9 +8,14 @@ import { CODE_EVERY_MS, greetedName } from "@/lib/auth/rules";
 
 type Step = "email" | "code" | "name";
 
+/** Someone new is shown round first, unless they came for something in particular. */
+const firstStop = (next: string) => (next === "/" ? "/welcome" : next);
+/** They're giving their name for the first time. Saving it makes the page show <Enter> by itself, which has to know to show them round. */
+let isNew = false;
+
 /** Into the app with a full load, not a link or a redirect: the phone's own copy of things has to become this person's first (lib/auth/device). */
 export function Enter({ next }: { next: string }) {
-  useEffect(() => window.location.replace(next), [next]);
+  useEffect(() => window.location.replace(isNew ? firstStop(next) : next), [next]);
   return null;
 }
 
@@ -26,7 +31,7 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   const [canResend, setCanResend] = useState(false);
   const [sends, setSends] = useState(0);
   const field = useRef<HTMLInputElement>(null);
-  // Ellie, Dec 30: a friend gets "like a hi blank sign into Figg". Only from the invite's own link: bringing a name up once an
+  // Ellie, Dec 30: a friend is greeted by name ("Hi Ben, Welcome to Figg!", Dec 31). Only from the invite's own link: bringing a name up once an
   // email is typed would tell anyone who's invited.
   const hi = useSyncExternalStore(noChanges, () => greetedName(window.location.hash), () => null);
 
@@ -70,7 +75,10 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (step === "email") return void send();
-    if (step === "name") return void run(() => saveName(value), enter);
+    if (step === "name") {
+      isNew = true;
+      return void run(() => saveName(value), () => window.location.replace(firstStop(next)));
+    }
     let named = false;
     let invitedAs = "";
     void run(
@@ -85,9 +93,9 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   };
 
   const words = {
-    email: { title: hi ? `Hi ${hi}, sign in to Figg` : "Sign in to Figg", hint: hi ? "Thanks for testing Figg! Use the email you were invited with." : "Figg is invite only for now.", label: "Email", button: "Email me a code" },
+    email: { title: hi ? `Hi ${hi},\nWelcome to Figg!` : "Sign in to Figg", hint: hi ? "Sign in with the email you were invited with." : "Figg is invite only for now.", label: "Email", button: "Email me a code" },
     code: { title: "Check your email", hint: `If ${email.trim()} is invited, a code is on its way.`, label: "Code", button: "Sign in" },
-    name: { title: "What’s your name?", hint: "This is how friends will know you.", label: "Name", button: "Start cooking" },
+    name: { title: "What’s your name?", hint: "This is how friends will know you.", label: "Name", button: "Next" },
   }[step];
 
   return (
@@ -96,7 +104,7 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
         {/* Smaller beside the code, which has more under it: the words stay clear of the fig on a short phone. */}
         <PeekingFig size={step === "code" ? "min(110vw, 50svh, 40rem)" : "min(150vw, 75svh, 40rem)"} />
       </div>
-      <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em] [overflow-wrap:anywhere]">{words.title}</h1>
+      <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em] whitespace-pre-line [overflow-wrap:anywhere]">{words.title}</h1>
       <p className="mt-1 text-[15px] leading-5 text-fig [overflow-wrap:anywhere]">{words.hint}</p>
 
       <form onSubmit={submit} noValidate className="mt-6">

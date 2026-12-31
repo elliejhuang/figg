@@ -37,6 +37,6 @@ test("an invite's link says hi by name, and only ever a name", () => {
   for (const name of ["Ana", "Ana María O’Neil", "José & Sam", "小明"]) assert.equal(greetedName(hash(name)), name);
   assert.equal(inviteLink("https://figg.test", null), "https://figg.test");
   for (const nobody of ["", "#", "#hi=", "#hi=%20", "#hi=%E0%A4%A", "#other=Ana"]) assert.ok(!greetedName(nobody), nobody);
-  assert.match(inviteMessage("https://figg.test", "ana@example.com", "Ana"), /^Hi Ana, come cook with me/);
-  assert.match(inviteMessage("https://figg.test", "ana@example.com"), /^Come cook with me/);
+  assert.match(inviteMessage("https://figg.test", "ana@example.com", "Ana"), /^Hi Ana,\nWelcome to Figg!/);
+  assert.match(inviteMessage("https://figg.test", "ana@example.com"), /^Welcome to Figg!/);
 });

@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, Link2, Loader2 } from "lucide-react";
 import { AddWayFace, addWayClass } from "@/components/add-way";
 import { EMPTY_DRAFT, RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
-import { ImportClient, readPhoto, toDraft } from "../import/import-client";
+import { readPhoto, toDraft } from "@/lib/read-recipe";
+import { ImportClient } from "../import/import-client";
 import type { LearnedFoods } from "@/lib/nutrition";
 import type { PlateName } from "@/lib/plates";
 
@@ -174,14 +175,14 @@ export function NewRecipe({
           <div className="mb-3.5 hidden grid-cols-3 gap-1.5 sm:grid">
             <label
               htmlFor={DESKTOP_SCAN_INPUT_ID}
-              className={addWayClass("photo")}
+              className={addWayClass()}
             >
               <AddWayFace way="photo">Scan photo</AddWayFace>
             </label>
-            <Link href="/recipes/import?mode=text" className={addWayClass("text")}>
+            <Link href="/recipes/import?mode=text" className={addWayClass()}>
               <AddWayFace way="text" />
             </Link>
-            <Link href="/recipes/import" className={addWayClass("link")}>
+            <Link href="/recipes/import" className={addWayClass()}>
               <AddWayFace way="link">Paste link</AddWayFace>
             </Link>
           </div>
@@ -230,7 +231,7 @@ export function NewRecipe({
                 <label
                   htmlFor={SCAN_INPUT_ID}
                   data-add-way="photo"
-                  className={addWayClass("photo")}
+                  className={addWayClass()}
                 >
                   <AddWayFace way="photo" />
                 </label>
@@ -238,7 +239,7 @@ export function NewRecipe({
                   type="button"
                   onClick={() => setStep("link")}
                   data-add-way="link"
-                  className={addWayClass("link")}
+                  className={addWayClass()}
                 >
                   <AddWayFace way="link" />
                 </button>
@@ -246,7 +247,7 @@ export function NewRecipe({
                   type="button"
                   onClick={() => setStep("text")}
                   data-add-way="text"
-                  className={addWayClass("text")}
+                  className={addWayClass()}
                 >
                   <AddWayFace way="text" />
                 </button>

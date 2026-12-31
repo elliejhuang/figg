@@ -85,7 +85,7 @@ test("nothing runs off a small phone at either end", async ({ page }) => {
 });
 
 for (const width of [320, 390]) {
-  test(`both ends always say what they mean, and the percent stays clear of them, ${width}px wide`, async ({ page }) => {
+  test(`the ends say what they mean, and make way for the percent as it nears them, ${width}px wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await open(page);
     await slider(page).focus();
@@ -94,11 +94,12 @@ for (const width of [320, 390]) {
       await expect(slider(page)).toHaveValue(String(percent));
       await page.waitForTimeout(350);
       const shown: { left: number; right: number; top: number; bottom: number }[] = [];
-      for (const label of ["Only favorites", `${percent}% new`, "All new"]) {
+      for (const label of ["All favorites", `${percent}% new`, "All new"]) {
         const at = page.locator("[data-new-share]").getByText(label, { exact: true });
         const hidden = (await at.evaluate((e) => getComputedStyle(e).opacity)) === "0";
-        // At the very ends, the end's own label says it all.
-        expect(hidden, `${label} at ${percent}%`).toBe(label.includes("%") && (percent === 0 || percent === 100));
+        // At the very ends, the end's own label says it all; next to one, the percent does.
+        const near = label === "All new" ? percent > 70 && percent < 100 : percent > 0 && percent <= (width < 360 ? 40 : 30);
+        expect(hidden, `${label} at ${percent}%`).toBe(label.includes("%") ? percent === 0 || percent === 100 : near);
         if (hidden) continue;
         // The words themselves, not the box they're centred in.
         shown.push(await at.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; }));

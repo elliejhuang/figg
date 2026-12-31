@@ -156,16 +156,18 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
  * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Her fig is beside it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
-export function AboutMe({ state, patch, bare = false, made: recipes }: {
+export function AboutMe({ state, patch, bare = false, brief = false, made: recipes }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
   /** Only the fields, straight on the page for Account, under her fig and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
   bare?: boolean;
+  /** Only goals and food, for a first visit: the rest can wait for Edit profile. */
+  brief?: boolean;
   /** "Recipe history", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
 }) {
   const [open, setOpen] = useState(false);
-  const [moreGoals, setMoreGoals] = useState(false);
+  const [moreGoals, setMoreGoals] = useState(brief);
   const health = useHealth(patch);
   // Just taken over from Health, so it opens ready to change.
   const [taken, setTaken] = useState<"weight" | "activity" | null>(null);
@@ -285,18 +287,18 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
     <div className={clsx("divide-y divide-rule *:rounded-none!", !bare && "pb-2")}>
       {goalsField}
 
-      <HealthRow health={health} />
+      {!brief && <HealthRow health={health} />}
 
-      <div>
+      {!brief && <div>
         {health.synced("activity") && state.activity ? (
           <SyncedRow id="activity" label="Activity" onOwn={() => own("activity")}><span className="mt-2 block">{activity}</span></SyncedRow>
         ) : (
           activityField
         )}
         {health.owned("activity") && <UseHealth onClick={() => giveBack("activity")} />}
-      </div>
+      </div>}
 
-      <div>
+      {!brief && <div>
         {health.synced("weight") && state.weight ? (
           <SyncedRow id="weight" label="Weight" onOwn={() => own("weight")}><span className="tabular-nums">{state.weight}</span> <span className="text-secondary">lb</span></SyncedRow>
         ) : (
@@ -324,7 +326,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
           </label>
         )}
         {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
-      </div>
+      </div>}
       {/* Ellie, Dec 28: these "feel like they should be text boxes, not text lines", on Edit profile and Plan next week. */}
       <div className={clsx("flex flex-col gap-4 pt-3.5", !bare && "pb-5")}>
         {FOOD.map(([label, key, hint]) => (

@@ -72,6 +72,8 @@ export function RecipeEditor({
   header,
   corner,
   plate,
+  sheet = false,
+  onDirty,
   onClose,
   onSaved,
 }: {
@@ -88,8 +90,12 @@ export function RecipeEditor({
   corner?: ReactNode;
   /** The plate the photo sits on here, and is saved on. */
   plate: PlateName;
+  /** In the "Add a recipe" sheet, which has its own way out: no top bar, and the plate half out of its top edge. */
+  sheet?: boolean;
+  /** Whether there's anything to lose by closing. */
+  onDirty?(dirty: boolean): void;
   onClose: () => void;
-  onSaved: (id: number) => void;
+  onSaved: (id: number, meals: string[]) => void;
 }) {
   const [draft, setDraft] = useState(initial);
   const [photo, setPhoto] = useState<File | null>(null);
@@ -137,6 +143,8 @@ export function RecipeEditor({
 
   const dirty =
     photo !== null || JSON.stringify(draft) !== JSON.stringify(initial);
+
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
 
   const close = () => {
     if (dirty && !confirm("Discard your changes?")) return;
@@ -190,7 +198,7 @@ export function RecipeEditor({
           return;
         }
       }
-      onSaved(id);
+      onSaved(id, draft.mealPeriods ?? []);
     });
 
   return (
@@ -212,7 +220,7 @@ export function RecipeEditor({
           its own below — dropped there instead of leaving an empty gap. Kept
           on phone for Edit too, now that Save there is this hugging button
           rather than the bottom one. */}
-      <div
+      {!sheet && <div
         className={clsx("mb-4 flex items-center justify-between", mode === "edit" && "-mt-1")}
       >
         <button
@@ -234,16 +242,16 @@ export function RecipeEditor({
           {pending && <Loader2 size={14} className="animate-spin" />}
           Save
         </button>
-      </div>
+      </div>}
 
       {header}
 
       {(shownPhoto || uploadsEnabled) && (
-        <div className="flex flex-col items-center gap-2">
+        <div className={clsx("flex flex-col items-center gap-2", sheet && "-mt-[112px]")}>
           {/* Feedback r9: one round photo, placed right here, instead of a wide one with a small circle under it. */}
           {shownPhoto ? (
             <>
-              <PhotoCropper src={shownPhoto} crop={draft.photoCrop ?? CENTRE} onChange={(crop) => set("photoCrop", crop)} plate={plate} />
+              <PhotoCropper src={shownPhoto} crop={draft.photoCrop ?? CENTRE} onChange={(crop) => set("photoCrop", crop)} plate={plate} size={sheet ? 132 : undefined} />
               {uploadsEnabled && (
                 <button onClick={() => fileRef.current?.click()} className="flex min-h-11 items-center gap-1.5 rounded-btn bg-stone px-5 text-[15px] leading-5 font-semibold">
                   <Camera size={14} strokeWidth={2.2} />
@@ -280,15 +288,16 @@ export function RecipeEditor({
         </div>
       )}
 
-      <div className="pt-5 pb-4">
+      <div className={clsx("pt-5 pb-4", sheet && "text-center")}>
         <input
           value={draft.title}
           onChange={(e) => set("title", e.target.value)}
           aria-label="Recipe name"
           placeholder="Recipe name"
           autoFocus={mode === "new"}
-          className="w-full bg-transparent text-[28px] leading-9 font-medium tracking-[-0.02em] caret-faint outline-none placeholder:text-faint"
+          className={clsx("w-full bg-transparent text-[28px] leading-9 font-medium tracking-[-0.02em] caret-faint outline-none placeholder:text-faint", sheet && "text-center max-[359px]:text-[24px]")}
         />
+        {sheet && mode === "import" && <p className="mt-1 text-[14px] leading-5 text-secondary">Tap anything to change it</p>}
       </div>
 
       <div className="mb-6">
@@ -346,10 +355,10 @@ export function RecipeEditor({
         <button
           onClick={save}
           disabled={pending}
-          className={clsx("btn btn-primary w-full", mode === "edit" ? "hidden" : "sm:hidden")}
+          className={clsx("btn btn-primary w-full", mode === "edit" ? "hidden" : !sheet && "sm:hidden")}
         >
           {pending && <Loader2 size={14} className="animate-spin" />}
-          Save
+          {sheet ? "Put it on my wheel" : "Save"}
         </button>
 
         {mode === "edit" &&

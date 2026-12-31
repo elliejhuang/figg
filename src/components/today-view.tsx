@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { periodNow, type MealPeriod } from "@/lib/meal-periods";
@@ -9,8 +10,10 @@ import { primeWheelSound, wheelClick } from "@/lib/wheel-sound";
 import type { RecipeWithCover } from "@/lib/queries";
 import { PERIOD_COLOR } from "@/lib/plan/types";
 import { FigPhoto, FigSlice } from "./fig";
-import { plateFor } from "@/lib/plates";
-import { Plate, Rim } from "./plate";
+import { plateFor, type PlateName } from "@/lib/plates";
+import type { LearnedFoods } from "@/lib/nutrition";
+import { AddRecipeSheet } from "./add-recipe-sheet";
+import { Plate } from "./plate";
 import { RecipeImage } from "./recipe-image";
 import { RecipeSheet } from "./recipe-sheet";
 import { FoodIcon } from "./food-icons";
@@ -47,7 +50,23 @@ const MEAL_WORDS: { key: MealWord; period: MealPeriod; menu: string; inline: str
  * Recipes: "What's for dinner?" with the meal as the control, and one dial of
  * dishes beneath it. It opens on whatever the clock says is next.
  */
-export function TodayView({ recipes }: { recipes: RecipeWithCover[] }) {
+export function TodayView({ recipes, adding = false, uploadsEnabled, learnedFoods, plate }: {
+  recipes: RecipeWithCover[];
+  /** Opens with the "Add a recipe" sheet up, as a first visit does. */
+  adding?: boolean;
+  uploadsEnabled: boolean;
+  learnedFoods: LearnedFoods;
+  /** What the next recipe's photo sits on. */
+  plate: PlateName;
+}) {
+  const router = useRouter();
+  const [addOpen, setAddOpen] = useState(adding);
+  /** Just added: the wheel turns to it as soon as it's there. */
+  const [added, setAdded] = useState<number | null>(null);
+  // Said once: a reload, or coming back, is only the wheel.
+  useEffect(() => {
+    if (adding) window.history.replaceState(null, "", "/?view=recipes");
+  }, [adding]);
   const clockWord = useSyncExternalStore(subscribeMinute, clockSnapshot, serverClock);
   const [chosen, setChosen] = useState<MealWord | null>(null);
   const word = chosen ?? clockWord;
@@ -69,6 +88,26 @@ export function TodayView({ recipes }: { recipes: RecipeWithCover[] }) {
           recipes={recipes.filter((r) => r.mealPeriods.includes(meal.period))}
           label={meal.wheel}
           onOpen={(id) => setOpenId(id)}
+          onAdd={() => setAddOpen(true)}
+          landOn={added}
+        />
+      )}
+
+      {/* Ellie, Dec 30: "adding a recipe should be a bottom sheet because everything's kind of like a bottom sheet". */}
+      {addOpen && meal && (
+        <AddRecipeSheet
+          meal={meal.period}
+          uploadsEnabled={uploadsEnabled}
+          learnedFoods={learnedFoods}
+          plate={plate}
+          onClose={() => setAddOpen(false)}
+          onSaved={(id, meals) => {
+            setAddOpen(false);
+            setAdded(id);
+            // Saved for another meal: the wheel goes to that one, so it can be seen on it.
+            if (!meals.includes(meal.period)) setChosen(MEAL_WORDS.find((m) => meals.includes(m.period))?.key ?? null);
+            router.refresh();
+          }}
         />
       )}
 
@@ -222,9 +261,6 @@ const DECELERATION = 0.995;
 const FLICK_SPRING = { damping: 0.8, response: 0.4 };
 const TAP_SPRING = { damping: 1, response: 0.35 };
 
-/** What waits round an empty wheel: places from the middle, and the plate in each. */
-const EMPTY_PLATES = [[-2, "daisies"], [-1, "cherries"], [1, "checks"], [2, "vine"]] as const;
-
 /** Where a flick at `velocity` (items/s) would coast to (Apple's scroll projection). */
 function project(velocity: number) {
   return ((velocity / 1000) * DECELERATION) / (1 - DECELERATION);
@@ -234,7 +270,14 @@ function project(velocity: number) {
 const now = () => performance.now();
 const randomInt = (max: number) => Math.floor(Math.random() * max);
 
-function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; label: string; onOpen: (id: number) => void }) {
+function MealWheel({ recipes, label, onOpen, onAdd, landOn }: {
+  recipes: RecipeWithCover[];
+  label: string;
+  onOpen: (id: number) => void;
+  onAdd(): void;
+  /** Turns to this recipe once it's on the wheel. */
+  landOn: number | null;
+}) {
   const reduceMotion = useSyncExternalStore(subscribeReducedMotion, reducedMotionSnapshot, () => false);
   const n = recipes.length;
   const last = n; // item 0 is the "+" tile; items 1..n are recipes
@@ -300,6 +343,15 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
     };
     frame.current = requestAnimationFrame(run);
   };
+
+  const landed = useRef<number | null>(null);
+  const landing = landOn === null ? -1 : recipes.findIndex((r) => r.id === landOn);
+  useEffect(() => {
+    if (landing < 0 || landed.current === landOn) return;
+    landed.current = landOn;
+    settleTo(landing + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once for each recipe that's added
+  }, [landing, landOn]);
 
   /** Spin: an ease-out glide to a random recipe (never the + tile, never the current pick). */
   const spin = () => {
@@ -435,10 +487,11 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
             href="/recipes/new"
             aria-label="Add recipe"
             onClick={(e) => {
-              if (index !== 0) {
-                e.preventDefault();
-                settleTo(0);
-              }
+              // Opened in a new tab, it's still the page.
+              if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+              e.preventDefault();
+              if (index !== 0) settleTo(0);
+              else onAdd();
             }}
             className="relative flex h-full w-full items-center justify-center text-white"
           >
@@ -447,17 +500,6 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
           </Link>,
           { id: "wheel-add", title: "Add recipe" },
         )}
-
-        {/* Ellie, Dec 30: with no recipes, "that should be your wheel". Empty plates show where they'll go round. */}
-        {!n &&
-          EMPTY_PLATES.map(([i, name]) => {
-            const { size, x, y, opacity } = slot(i);
-            return (
-              <span key={i} aria-hidden className="pointer-events-none absolute top-0 left-1/2 rounded-full shadow-[0_0_0_3px_white,0_8px_24px_rgba(34,34,34,0.12)]" style={{ width: size, height: size, opacity, transform: `translate(calc(-50% + ${x}px), ${y - size / 2}px)` }}>
-                <Rim name={name} />
-              </span>
-            );
-          })}
 
         {recipes.map((recipe, k) => {
           const i = k + 1;
