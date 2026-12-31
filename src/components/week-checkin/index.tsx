@@ -88,6 +88,7 @@ export function WeekCheckin() {
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
+  const [editFrom, setEditFrom] = useState<"rate" | "wheel">("rate");
   const [recipe, setRecipe] = useState<MadeMeal | WheelRecipe | null>(null);
   const [photos, setPhotos] = useState<Attachment[]>([]);
   const [past, setPast] = useState<WeekNote[]>([]);
@@ -159,8 +160,9 @@ export function WeekCheckin() {
     setTimeout(() => setCopied(false), 1800);
   }
 
-  const edit = (m: MadeMeal) => {
+  const edit = (m: MadeMeal, from: "rate" | "wheel" = "rate") => {
     if (m.recipeId === undefined) return;
+    setEditFrom(from);
     setEditing({ mealId: m.id, recipeId: m.recipeId, title: m.title, rating: m.rating, note: m.note, inRotation: !!m.inRotation, period: m.period, photoUrl: m.photoUrl, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
   };
   /** Brings the lists up to date after a sheet closes. If this fails they just stay as they were. */
@@ -359,7 +361,7 @@ export function WeekCheckin() {
           key={recipe.recipeId}
           recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl ?? null, coverPhotoUrl: recipe.photoUrl, plate: recipe.plate }}
           color={PERIOD_COLOR["id" in recipe ? recipe.period : wheelPeriod(recipe)]}
-          made={"id" in recipe ? { date: recipe.date, rating: recipe.rating, onRate: () => edit(recipe) } : undefined}
+          made={"id" in recipe ? { date: recipe.date, rating: recipe.rating, onRate: () => edit(recipe), onWheel: recipe.inRotation ? undefined : () => edit(recipe, "wheel") } : undefined}
           onClose={() => {
             setRecipe(null);
             // Its name, photo or place on the wheel may have changed in there.
@@ -367,7 +369,11 @@ export function WeekCheckin() {
           }}
         />
       )}
-      {editing && <CookedSheet key={editing.mealId} meal={editing} actions={editActions} onClose={() => setEditing(null)} />}
+      {editing && <CookedSheet key={editing.mealId} meal={editing} start={editFrom} actions={editActions} onClose={() => {
+            setEditing(null);
+            // Its plate or photo may have changed.
+            reloadQuietly();
+          }} />}
     </div>
   );
 }

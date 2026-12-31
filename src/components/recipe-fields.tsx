@@ -17,7 +17,7 @@ import { foodKey, shortName } from "@/lib/plan/variant";
 import { Fold } from "./week-checkin/fold";
 
 /** Text that turns into a field where it stands. `onSave` runs only when it changed; a refused value (false) puts the old one back. */
-export function InlineText({ label, value, onSave, className, placeholder, twoLines, pill }: { label: string; value: string; onSave(next: string): void | false; className?: string; placeholder?: string; /** Longer than two lines, it ends in "…" until it's tapped. */ twoLines?: boolean; /** A filled pill, for a short value that wouldn't otherwise look like a field. */ pill?: boolean }) {
+export function InlineText({ label, value, onSave, className, placeholder, twoLines, pill, lines }: { label: string; value: string; onSave(next: string): void | false; className?: string; placeholder?: string; /** Longer than two lines, it ends in "…" until it's tapped. */ twoLines?: boolean; /** A filled pill, for a short value that wouldn't otherwise look like a field. */ pill?: boolean; /** Return starts a new line instead of saving. */ lines?: boolean }) {
   const [text, setText] = useState(value);
   const [from, setFrom] = useState(value);
   const el = useRef<HTMLTextAreaElement>(null);
@@ -52,7 +52,7 @@ export function InlineText({ label, value, onSave, className, placeholder, twoLi
       value={text}
       onChange={(e) => setText(e.target.value)}
       onKeyDown={(e) => {
-        if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+        if (lines || e.key !== "Enter" || e.nativeEvent.isComposing) return;
         e.preventDefault();
         e.currentTarget.blur();
       }}
@@ -433,7 +433,7 @@ export function SheetSteps({ method, notes, lastNote, edits }: { method: string 
       {/* Ellie, Dec 26: "let's make a notes area, but hide it under the steps". */}
       <section data-notes aria-label="Notes" className="mt-5">
         <h3 className="mb-1.5 text-[13px] leading-5 text-fig">Notes to yourself</h3>
-        <InlineText label="Notes" placeholder="Add a note" value={notes ?? ""} onSave={edits.note} pill className="w-full !px-3.5 !py-3 text-[15px] leading-[22px] text-ink" />
+        <InlineText label="Notes" placeholder="Add a note" value={notes ?? ""} onSave={edits.note} pill lines className="w-full !px-3.5 !py-3 text-[15px] leading-[22px] text-ink" />
         {lastNote && <DatedNote note={lastNote} className="mt-3" />}
       </section>
     </>

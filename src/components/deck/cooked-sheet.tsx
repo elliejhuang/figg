@@ -42,20 +42,25 @@ export async function uploadToRecipe(recipeId: number, file: File, replace: bool
 export function CookedSheet({
   meal,
   actions,
+  start = "rate",
   onClose,
 }: {
   meal: CookedMeal;
   actions: CookedActions;
+  /** "wheel" goes straight to adding it, for a meal from her history that wasn't added at the time. */
+  start?: "rate" | "wheel";
   onClose(): void;
 }) {
   // Ellie, Dec 30: "Old photo should show up if it's a repeat recipe maybe options to update photo".
-  const before = meal.photoUrl ?? meal.imageUrl ?? null;
-  const [photo, setPhoto] = useState(before);
+  const [photo, setPhoto] = useState(meal.photoUrl ?? meal.imageUrl ?? null);
+  // The crop was set on the old photo and means nothing on a new one.
+  const [crop, setCrop] = useState(meal.crop ?? null);
+  const [plate, setPlate] = useState(() => plateFor({ id: meal.recipeId, plate: meal.plate ?? null }));
   const [busy, setBusy] = useState<"photo" | "save" | null>(null);
   const [rating, setRating] = useState(meal.rating ?? 0);
   // The recipe, opened over the rating to change it. "seen" once it has been, so adding to the wheel doesn't ask again.
   const [tweaks, setTweaks] = useState<"open" | "seen" | null>(null);
-  const [page, setPage] = useState<"rate" | "wheel" | "tweak">("rate");
+  const [page, setPage] = useState<"rate" | "wheel" | "tweak">(start);
   const [error, setError] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const file = useRef<HTMLInputElement>(null);
@@ -83,6 +88,7 @@ export function CookedSheet({
     setBusy("photo");
     try {
       setPhoto(await (actions.uploadPhoto ?? uploadToRecipe)(meal.recipeId, f, photo !== null, meal.mealId));
+      setCrop(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Couldn’t add that photo.");
     } finally {
@@ -123,6 +129,13 @@ export function CookedSheet({
     }
   }
 
+  // Ellie, Dec 30: "You should be able to go back on that page to the previous page".
+  const back = () => {
+    saving.current = false;
+    setPage("rate");
+    panel.current?.focus({ preventScroll: true });
+  };
+
   // Closing the sheet: from the first page that also saves, from the second there is nothing left to save.
   const leave = async () => {
     // The recipe open for tweaks closes itself, and calls onClose once it has slid away.
@@ -136,7 +149,7 @@ export function CookedSheet({
 
   const recipe = (tweaking: "rated" | "added", close: () => void) => (
     <RecipeSheet
-      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo, plate: meal.plate }}
+      recipe={{ id: meal.recipeId, title: meal.title, imageUrl: photo, plate }}
       color={meal.period ? PERIOD_COLOR[meal.period] : "var(--color-card)"}
       tweaking={tweaking}
       onClose={close}
@@ -145,7 +158,7 @@ export function CookedSheet({
   if (page === "tweak") return recipe("added", onClose);
 
   return (
-    <div className="fixed inset-0 z-40">
+    <div data-cooked className="fixed inset-0 z-40">
       <div aria-hidden onClick={() => void leave()} className="fade-in absolute inset-0 bg-white/60 backdrop-blur-sm" />
       <div
         ref={panel}
@@ -153,14 +166,27 @@ export function CookedSheet({
         aria-modal="true"
         aria-label="Cooked"
         tabIndex={-1}
-        className="sheet-up absolute inset-x-0 bottom-0 mx-auto max-w-md rounded-t-[28px] border border-b-0 border-black/[0.06] bg-white px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.08)] outline-none"
+        className="sheet-up absolute inset-x-0 bottom-0 mx-auto max-h-full max-w-md overflow-y-auto rounded-t-[28px] border border-b-0 border-black/[0.06] bg-white px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_32px_rgba(0,0,0,0.08)] outline-none"
       >
         {page === "wheel" ? (
           <>
             <button type="button" onClick={onClose} aria-label="Close" className="icon-btn !absolute top-4 right-4 z-10">
               <X size={20} strokeWidth={1.75} />
             </button>
-            <WheelStep title={meal.title} image={photo} onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => (tweaks ? onClose() : setPage("tweak"))} onClose={onClose} />
+            <WheelStep
+              recipeId={meal.recipeId}
+              title={meal.title}
+              look={{ src: photo, crop, plate }}
+              onLook={(now) => {
+                if (now.src !== undefined) setPhoto(now.src);
+                if (now.crop !== undefined) setCrop(now.crop);
+                setPlate(now.plate);
+              }}
+              upload={(f) => (actions.uploadPhoto ?? uploadToRecipe)(meal.recipeId, f, true, meal.mealId)}
+              onBack={start === "rate" ? back : undefined}
+              onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => (tweaks ? onClose() : setPage("tweak"))}
+              onClose={onClose}
+            />
           </>
         ) : (
           <>
@@ -183,10 +209,9 @@ export function CookedSheet({
         <div className="mt-4 flex justify-center">
           <button type="button" onClick={() => file.current?.click()} disabled={busy === "photo"} className="group flex flex-col items-center gap-2 rounded-2xl px-3 text-[15px] leading-5 font-medium text-ink disabled:opacity-50">
             <span className="relative isolate size-32 overflow-hidden rounded-full text-fig group-hover:brightness-95">
-              <Plate name={plateFor({ id: meal.recipeId, plate: meal.plate ?? null })}>
+              <Plate name={plate}>
                 {photo ? (
-                  // The crop was set on the old photo and means nothing on a new one.
-                  <RecipeImage src={photo} sizes="96px" eager crop={photo === before ? (meal.crop ?? undefined) : undefined} />
+                  <RecipeImage src={photo} sizes="96px" eager crop={crop ?? undefined} />
                 ) : (
                   <Camera size={28} strokeWidth={1.75} />
                 )}

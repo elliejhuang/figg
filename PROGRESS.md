@@ -4,12 +4,12 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-30
-**Live version:** `main` after PR #79, deployed on Vercel.
+**Last updated:** 2026-12-31
+**Live version:** `main` after PR #84, deployed on Vercel.
 
 ## Now
 
-In review (Dec 30, branch `claude/project-thread-5t1d79`): from Ellie's "Make it more clear when smthg is one vs 2 servings. Default should be 1? If I put it in 2 can u divide the amounts so it shows 1", "Yes switch to 1 as in halve the ingredients etc" (recipes already saved too), and "when you press an ingredient from that page, it should cross it off. And then you can tap again to uncross it."
+Live (PR #84, Dec 30): from Ellie's "Make it more clear when smthg is one vs 2 servings. Default should be 1? If I put it in 2 can u divide the amounts so it shows 1", "Yes switch to 1 as in halve the ingredients etc" (recipes already saved too), and "when you press an ingredient from that page, it should cross it off. And then you can tap again to uncross it."
 
 - A recipe that makes 2 to 4 shows its amounts for 1 serving everywhere, under a line that says so ("For 1 serving · recipe makes 2"). Calories were already per serving, so the two now match. More than 4 (a pan of cornbread) is shown whole, "For all 9 servings".
 - Only what's shown is divided (`src/lib/portion.ts`). What's saved is still the whole recipe, so nothing was rewritten, nothing drifts from rounding, and groceries and leftovers still count the whole batch. In the recipe sheet a typed amount is for what's shown, and is saved multiplied back up.
@@ -17,7 +17,18 @@ In review (Dec 30, branch `claude/project-thread-5t1d79`): from Ellie's "Make it
 - "That page" was read as the cooking screen's Ingredients. What's crossed off is kept on the phone with her place in the recipe.
 - Tests: `tests/unit/portion.test.ts`, `feedback-r18-servings.spec.ts`. Five locked tests expect a recipe for 4 to show and save the amounts as typed (R8-10, R8-11, R9-r3, R9-r7, r6d "bug 2"). They pass when that recipe makes 1, so they need their amounts updated.
 
-In review (Dec 30, branch `claude/project-thread-h8am87`): the photo on "How did it go?" sits on the recipe's plate, and with no photo yet the plate is empty (Ellie: "It should have the plate around it too").
+Live (PR #83, Dec 30), from Ellie's Dec 30 list:
+- "Add it to your wheel?" has the plates and Adjust photo (Ellie: "should be able to choose plate & adjust photo when adding to wheel"), both saved to the recipe as they're changed, and a back arrow to the rating. It shows the recipe's main photo, because that's the one the crop belongs to.
+- A made meal that isn't on the wheel has Add to your wheel in History, and in its recipe when opened from the profile or Plan next week.
+- Return starts a new line in Notes to yourself. In steps and ingredients it still saves.
+
+Live (PR #82, Dec 30; Ellie picked it from mockups in Paper): the bottom bar's icons sit on little plates, like the meals on their cards (Ellie: "make the bottom icons match what we have today for like breakfast, lunch, snack, dinner").
+
+- Plan, Recipes and Groceries are redrawn with fewer, bolder shapes and the meals' purple line. The meal icons are unchanged.
+- Friends is two Figgs looking at each other, drawn like the app icon (Ellie: "make it look like the icon Figg"). Small, they have bigger eyes and no seeds, because outlined seeds had turned into teeth. From 64px they have the app icon's seeds.
+- The bar is 72px tall, from 68. Plates are smaller under 360px, so a word clears the round corners of its pill. Tests: `food-icons.spec.ts`.
+
+Live (PR #81, Dec 30): the photo on "How did it go?" sits on the recipe's plate, and with no photo yet the plate is empty (Ellie: "It should have the plate around it too").
 
 Live (PR #79, Dec 30): rating a repeat starts with the photo the recipe already has, with Change photo under it (Ellie: "Old photo should show up if it's a repeat recipe maybe options to update photo"). A new photo becomes the recipe's, and is also kept with that day's meal, so an earlier meal keeps the photo that was added with it. If only an older plan's copy of the dish has a photo, that one shows. Tests: `meal-history.spec.ts`.
 

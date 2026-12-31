@@ -142,7 +142,7 @@ const text = "-my-1 flex h-11 items-center rounded-sm text-[13px] leading-5 font
  * Ellie, Dec 26: "history can show both skipped and rated. The ones that say skip should just say like skipped instead of
  * the rating. And then you should be able to like remake them". This week first, then every week before it, newest first.
  */
-export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRate, onAgain, onUndo }: {
+export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRate, onWheel, onAgain, onUndo }: {
   meals: DeckMeal[];
   earlier: DeckMeal[];
   today: string;
@@ -152,6 +152,8 @@ export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRa
   canUndoSwap(m: DeckMeal): boolean;
   onOpen(m: DeckMeal): void;
   onRate(m: DeckMeal): void;
+  /** Ellie, Dec 30: "you should be able to add something to the wheel from your history if you forgot to". */
+  onWheel(m: DeckMeal): void;
   onAgain(m: DeckMeal): void;
   onUndo(m: DeckMeal): void;
 }) {
@@ -181,6 +183,11 @@ export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRa
         <button type="button" disabled={busy} onClick={() => onAgain(m)} className={text}>
           {made ? "Make again" : "Make today"}
         </button>
+        {made && !m.inRotation && (
+          <button type="button" onClick={() => onWheel(m)} aria-label={`Add to your wheel: ${m.title}`} className={text}>
+            Add to your wheel
+          </button>
+        )}
         {undoable && (
           <button type="button" onClick={() => onUndo(m)} className={text}>
             {swapped ? "Undo swap" : "Undo skip"}
