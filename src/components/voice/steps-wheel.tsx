@@ -29,11 +29,14 @@ type Stop = {
 };
 
 export function StepsWheel({
+  writtenFor,
   steps,
   step,
   announced,
   onStep,
 }: {
+  /** Set when she's making another number of servings than the steps were written for. */
+  writtenFor?: number;
   steps: string[];
   step: number;
   /** The step read out to screen readers. */
@@ -203,7 +206,7 @@ export function StepsWheel({
       {steps.length > 0 ? (
         <>
           <h2 className="px-6 text-[15px] font-medium leading-5 tabular-nums">
-            Step {step + 1} <span className="font-normal text-fig">of {steps.length}</span>
+            Step {step + 1} <span className="font-normal text-fig">of {steps.length}{writtenFor && ` · for all ${writtenFor} servings`}</span>
           </h2>
           <p aria-live="polite" aria-atomic="true" className="sr-only">
             Step {announced + 1}: {steps[announced]}

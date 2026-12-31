@@ -18,6 +18,7 @@ import {
   type PlanMealRow,
 } from "@/db/schema";
 import { parseIngredientLine, shortenAmount, splitAmount } from "@/lib/parse-ingredient";
+import { portion, share } from "@/lib/portion";
 import { dishKey } from "@/lib/dish-key";
 import { choiceSlots, withUniqueNames, type DraftSlot } from "@/lib/slots";
 import type { MealPeriod } from "@/lib/meal-periods";
@@ -480,7 +481,7 @@ export async function getDeckData(): Promise<DeckData | null> {
   if (!week) return null;
 
   const rows = await db
-    .select({ meal: planMeals, title: recipes.title, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes, plate: recipes.plate, crop: { x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom } })
+    .select({ meal: planMeals, title: recipes.title, makes: recipes.servings, imageUrl: recipes.imageUrl, method: recipes.method, notes: recipes.notes, plate: recipes.plate, crop: { x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom } })
     .from(planMeals)
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(eq(planMeals.weekId, week.id))
@@ -488,7 +489,7 @@ export async function getDeckData(): Promise<DeckData | null> {
 
   const byKey = new Map(rows.map((r) => [r.meal.planKey, r.meal]));
   const rotation = await db
-    .select({ id: recipes.id, title: recipes.title, imageUrl: recipes.imageUrl, calories: recipes.calories, proteinG: recipes.proteinG, fatG: recipes.fatG, fiberG: recipes.fiberG, carbsG: recipes.carbsG, cookMinutes: recipes.cookMinutes, mealPeriods: recipes.mealPeriods, method: recipes.method })
+    .select({ id: recipes.id, title: recipes.title, makes: recipes.servings, imageUrl: recipes.imageUrl, calories: recipes.calories, proteinG: recipes.proteinG, fatG: recipes.fatG, fiberG: recipes.fiberG, carbsG: recipes.carbsG, cookMinutes: recipes.cookMinutes, mealPeriods: recipes.mealPeriods, method: recipes.method })
     .from(listMembers)
     .innerJoin(lists, eq(listMembers.listId, lists.id))
     .innerJoin(recipes, eq(listMembers.recipeId, recipes.id))
@@ -567,15 +568,18 @@ export async function getDeckData(): Promise<DeckData | null> {
     : [];
   const rowsByRecipe = new Map<number, typeof ingRows>();
   for (const r of ingRows) rowsByRecipe.set(r.recipeId, [...(rowsByRecipe.get(r.recipeId) ?? []), r]);
+  const makesOf = new Map([...rows.map((r) => [r.meal.recipeId, r.makes] as const), ...rotation.map((r) => [r.id, r.makes] as const)]);
 
   /** `meal`: the planned meal it's for, whose changes are worked in. */
   const cookable = (recipeId: number, imageUrl: string | null, meal?: PlanMealRow) => {
     const changes = meal ? changesOf(meal) : [];
+    const makes = makesOf.get(recipeId) ?? 1;
     return {
+      makes,
       imageUrl: photoOf.get(recipeId) ?? imageUrl,
       wheel: wheelLook(recipeId, photoOf.get(recipeId) ?? imageUrl),
       ingredients: applyChanges(rowsByRecipe.get(recipeId) ?? [], changes).flatMap((r): DeckIngredient[] => {
-        const { amount, rest } = splitAmount(r.raw);
+        const { amount, rest } = splitAmount(portion(r.raw, share(makes)));
         return r.selected ? [{ amount: shortenAmount(amount), name: rest }] : [];
       }),
       steps: [...(stepsBy.get(recipeId) ?? []), ...(meal?.variant ? addedSteps(changes, meal.variant.dish) : [])],

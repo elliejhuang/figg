@@ -71,6 +71,7 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
           lastNote: null,
           recipeNotes: null,
           ingredients: s.ingredients ?? [],
+          makes: s.makes,
           steps: s.steps ?? [],
           swapOptions: m.swapOptions.filter((x) => x.key !== s.key),
         }

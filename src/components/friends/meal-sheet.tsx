@@ -20,6 +20,7 @@ import { createFlick } from "@/lib/flick";
 import { comment, deleteComment, like, openMeal, saveCopy } from "@/lib/friends/actions";
 import { COMMENT_MAX, type OpenedMeal, type Person, type PostComment, type SharedMeal, type SharedRecipe } from "@/lib/friends/types";
 import { shortenAmount, splitAmount } from "@/lib/parse-ingredient";
+import { forServings, portion, share } from "@/lib/portion";
 import { PERIOD_COLOR, type SavedTwin } from "@/lib/plan/types";
 import { plateFor } from "@/lib/plates";
 import { CommentsButton, FAILED, LikeButton, useToast } from "./bits";
@@ -39,10 +40,10 @@ function Ingredients({ rows, servings }: { rows: SharedRecipe["ingredients"]; se
   if (!used.length) return <p className="py-3 text-[15px] leading-5 text-ink/75">No ingredients yet.</p>;
   return (
     <>
-    <p className="flex min-h-11 items-center justify-between text-[15px] leading-5">This recipe makes <span className="font-medium tabular-nums">{servings === 1 ? "1 serving" : `${servings} servings`}</span></p>
+    <p data-servings className="pt-1 text-[13px] leading-5 text-fig">{forServings(servings)}</p>
     <ul>
       {used.map((r) => {
-        const { amount, rest } = splitAmount(r.raw);
+        const { amount, rest } = splitAmount(portion(r.raw, share(servings)));
         return (
           <li key={r.id} className="flex min-h-11 items-start gap-2.5 border-b border-ink/10 py-3 text-[15px] leading-5 last:border-0">
             <span className="w-20 shrink-0 text-fig tabular-nums">{shortenAmount(amount)}</span>

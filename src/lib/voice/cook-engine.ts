@@ -7,6 +7,7 @@
 import { amountIn, computeMacros, describeAmount, gramsOfFood, lineFor, nameOfLine, swapsOf, weightInLine } from "@/lib/cook/ingredients";
 import type { CookIngredient, DayTotals, GroceryRow } from "@/lib/cook/types";
 import { parseIngredientLine } from "@/lib/parse-ingredient";
+import { portion } from "@/lib/portion";
 import { MODIFIERS, normalizeUnit } from "@/lib/units";
 import type { PlanMacros } from "@/lib/plan/types";
 import { answerCore, convert, normalize, parseDuration, speakable } from "./intents";
@@ -72,8 +73,7 @@ export const UNKNOWN_REPLY = "I can't help with that one yet.";
 const tidy = (n: number) => Math.round(n * 1e6) / 1e6;
 
 function timesLine(line: string, factor: number): string {
-  const p = parseLine(line);
-  return factor === 1 || p.quantity === null ? line : lineFor(nameOfLine(line), tidy(p.quantity * factor), p.unit, line);
+  return parseLine(line).quantity === null ? line : portion(line, factor);
 }
 
 /** One ingredient when the whole recipe changes size. Always worked out from the recipe's own words, so coming back is exact. */

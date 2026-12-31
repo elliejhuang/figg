@@ -4,6 +4,7 @@ import { useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Loader2, Minus, Plus } from "lucide-react";
 import { clsx } from "clsx";
+import { forServings, portion, share } from "@/lib/portion";
 import { addOption, setServings, toggleOption, updateRecipeField } from "@/lib/actions";
 import { mealsLabel, mealsList } from "@/lib/meal-periods";
 import { singleFlight } from "@/lib/once";
@@ -170,7 +171,7 @@ export function RecipeView({
         )}
       </header>
 
-      <Ingredients recipeId={recipe.id} ingredients={ingredientsNow} onPick={pick} />
+      <Ingredients recipeId={recipe.id} ingredients={ingredientsNow} servings={servings} onPick={pick} />
 
       <MethodBlock key={recipe.method ?? ""} recipeId={recipe.id} value={recipe.method ?? ""} />
 
@@ -271,18 +272,22 @@ function toDraft(rows: Ingredient[]): DraftSlot[] {
 function Ingredients({
   recipeId,
   ingredients,
+  servings,
   onPick,
 }: {
   recipeId: number;
   ingredients: Ingredient[];
+  servings: number;
   onPick: (option: Ingredient) => void;
 }) {
+  const by = share(servings);
   const slots = groupSlots(ingredients);
   if (!slots.length) return null;
 
   return (
     <section aria-label="Ingredients" className="flex flex-col gap-2 pt-6">
       <h2 className="eyebrow leading-4">Ingredients</h2>
+      <p data-servings className="text-[13px] leading-5 text-secondary">{forServings(servings)}</p>
       <ul className="flex flex-col">
         {slots.map((slot) => {
           if (slot.options.length > 1) {
@@ -294,7 +299,7 @@ function Ingredients({
                       key={option.id}
                       onClick={() => onPick(option)}
                       aria-pressed={option.selected}
-                      title={option.raw}
+                      title={portion(option.raw, by)}
                       className={clsx(
                         "inline-flex min-h-11 max-w-full items-center rounded-btn border-[1.5px] px-4 py-2 text-[15px] leading-[18px] transition-colors",
                         option.selected
@@ -303,18 +308,18 @@ function Ingredients({
                       )}
                     >
                       <span className="min-w-0 truncate">
-                        <OptionLabel raw={option.raw} name={option.name} />
+                        <OptionLabel raw={portion(option.raw, by)} name={option.name} />
                       </span>
                     </button>
                   ))}
-                  <AddOptionPill recipeId={recipeId} slot={slot.options[0].slot ?? slot.name} />
+                  <AddOptionPill recipeId={recipeId} by={by} slot={slot.options[0].slot ?? slot.name} />
                 </div>
               </li>
             );
           }
 
           const [line] = slot.options;
-          const { amount, rest } = splitAmount(line.raw);
+          const { amount, rest } = splitAmount(portion(line.raw, by));
           return (
             <li key={slot.name} className="border-b border-rule last:border-b-0">
               <button
@@ -355,7 +360,7 @@ function OptionLabel({ raw, name }: { raw: string; name: string | null }) {
   );
 }
 
-function AddOptionPill({ recipeId, slot }: { recipeId: number; slot: string }) {
+function AddOptionPill({ recipeId, slot, by }: { recipeId: number; slot: string; /** The share of the recipe on screen, which is what a typed amount is for. */ by: number }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [pending, setPending] = useState(false);
@@ -369,7 +374,7 @@ function AddOptionPill({ recipeId, slot }: { recipeId: number; slot: string }) {
     void flight.current(async () => {
       setPending(true);
       try {
-        await addOption(recipeId, slot, line);
+        await addOption(recipeId, slot, portion(line, 1 / by));
         setValue("");
         setOpen(false);
       } finally {

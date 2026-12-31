@@ -14,6 +14,7 @@ import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal } from "@/lib/plan/types";
 import { EASE } from "@/lib/motion/curves";
 import { growFromCard } from "@/lib/motion/card-reveal";
 import { plateFor } from "@/lib/plates";
+import { forServings } from "@/lib/portion";
 import { macroRow, splitIngredient } from "./format";
 
 // Feedback r1: one glide curve and length for every open/close, matching the swipe snap.
@@ -308,6 +309,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
   };
 
   const macros = macroRow(meal.macros);
+  const makes = meal.makes ?? 1;
   const rows = useMemo(() => meal.ingredients.map((i) => splitIngredient(i.amount, i.name)), [meal.ingredients]);
   const tab = open ? tabWanted : "ingredients";
   // Cooking opens on the half she was reading.
@@ -460,6 +462,11 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
             {open && <VoiceLink href={cookPage} label="Start cooking" onOpen={grow} size={36} className="wheel-fade absolute top-0 -right-1 size-11 focus-visible:outline-ink" />}
           </span>
         </div>
+
+        {/* Ellie, Dec 30: "make it more clear when smthg is one vs 2 servings". Only on the open card, so the closed ones stay quiet. */}
+        <Collapse open={open && (tab === "ingredients" ? rows.length > 0 : makes > 1)} reduced={reduced}>
+          <p data-servings className="mx-5 pt-3 text-[13px] leading-5 text-fig">{tab === "ingredients" ? forServings(makes) : `Steps are for all ${makes} servings`}</p>
+        </Collapse>
 
         {/* Feedback r1: a tap down here does what a tap on the button above does (that one is the keyboard path). */}
         <div onClick={tap} className="cursor-pointer">

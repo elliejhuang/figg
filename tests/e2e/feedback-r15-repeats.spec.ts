@@ -141,14 +141,14 @@ test("R15-7 amounts change only while cooking, and only for that meal; the recip
   const id = (key: string) => sql(`select id from plan_meals where plan_key = '${key}'`);
   const saved = () => sql(`select r.servings || ' ' || r.calories || ' ' || (select string_agg(raw, ';' order by position) from ingredients where recipe_id = r.id) || (select string_agg(calories::text, ',' order by id) from plan_meals) from recipes r where r.id = ${recipeOf("wed-dinner")}`);
   const before = saved();
-  const sizes = page.getByRole("group", { name: "Change all amounts" });
+  const sizes = page.getByRole("group", { name: "Servings to make" });
   const list = page.getByRole("region", { name: "Ingredients" });
   await pinClock(page);
 
   await page.goto(`/cook/${id("wed-dinner")}?page=ingredients&${DS}`);
-  await expect(sizes.getByRole("button", { name: "The recipe as written" })).toHaveAttribute("aria-pressed", "true");
+  await expect(sizes.getByRole("button", { name: "1 serving", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(list).toContainText("300 g Chicken breast");
-  const double = sizes.getByRole("button", { name: "Double the recipe" });
+  const double = sizes.getByRole("button", { name: "2 servings" });
   await expect(async () => {
     await double.click();
     await expect(double).toHaveAttribute("aria-pressed", "true", { timeout: 500 });
@@ -164,9 +164,9 @@ test("R15-7 amounts change only while cooking, and only for that meal; the recip
 
   await page.reload();
   await expect(list, "still doubled if she steps out and back").toContainText("600 g Chicken breast");
-  await sizes.getByRole("button", { name: "Half the recipe" }).click();
+  await sizes.getByRole("button", { name: "Half a serving" }).click();
   await expect(list, "half of the recipe, not of the double").toContainText("150 g Chicken breast");
-  await sizes.getByRole("button", { name: "The recipe as written" }).click();
+  await sizes.getByRole("button", { name: "1 serving", exact: true }).click();
   await expect(list).toContainText("300 g Chicken breast");
   await double.click();
   await expect(list).toContainText("600 g Chicken breast");
@@ -194,8 +194,8 @@ test("R15-8 on the smallest phone the sizes fit, and a long list still scrolls a
   await page.setViewportSize({ width: 320, height: 568 });
   await pinClock(page);
   await page.goto(`/cook/${sql("select id from plan_meals where plan_key = 'wed-dinner'")}?page=ingredients&${DS}`);
-  const sizes = page.getByRole("group", { name: "Change all amounts" });
-  await expect(sizes.getByRole("button", { name: "Four times the recipe" })).toBeInViewport({ ratio: 1 });
+  const sizes = page.getByRole("group", { name: "Servings to make" });
+  await expect(sizes.getByRole("button", { name: "4 servings" })).toBeInViewport({ ratio: 1 });
   const [box, list] = [(await sizes.boundingBox())!, page.getByRole("region", { name: "Ingredients" })];
   expect(box.x + box.width).toBeLessThanOrEqual(320);
   expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight && e.getBoundingClientRect().height > 100)).toBe(true);

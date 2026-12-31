@@ -1,7 +1,7 @@
 import type { CookIngredient } from "@/lib/cook/types";
 
 /** Where she was in a recipe, kept on this device for a few hours, so leaving voice mode loses nothing. */
-export type CookMemory = { at: number; step: number; timerEnd: number | null; title: string; scale?: number; ingredients: CookIngredient[] };
+export type CookMemory = { at: number; step: number; timerEnd: number | null; title: string; scale?: number; /** Ingredients she has crossed off. */ crossed?: string[]; ingredients: CookIngredient[] };
 
 const KEEP_MS = 4 * 60 * 60 * 1000;
 /** A finished timer can still ring for this long, however long ago it was set. */

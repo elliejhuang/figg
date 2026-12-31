@@ -19,6 +19,8 @@ export type CookData = {
   period: PlanPeriod;
   /** What the ingredient amounts are written for. */
   recipeServings: number;
+  /** How many servings it opens at. Left out, the whole recipe. */
+  startServings?: number;
   minutes: number | null;
   /** Per serving, as imported. */
   macros: PlanMacros;

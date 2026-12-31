@@ -89,14 +89,14 @@ for (const width of [320, 390])
     await card.getByRole("tab", { name: "Ingredients" }).click();
     await toggle.click();
     await page.waitForURL(/\/cook\//);
-    const sizes = page.getByRole("group", { name: "Change all amounts" });
+    const sizes = page.getByRole("group", { name: "Servings to make" });
     const list = page.getByRole("region", { name: "Ingredients" });
     const box = (await sizes.boundingBox())!;
     expect(box.y + box.height).toBeLessThanOrEqual((await list.boundingBox())!.y + 1);
-    const was = Number((await sizes.getByText(/^Makes/).textContent())!.match(/[\d.]+/)![0]);
+    const was = Number((await sizes.getByText(/^For/).textContent())!.match(/[\d.]+/)![0]);
     await shot(page, `cooking-${width}`);
-    await sizes.getByRole("button", { name: "Double the recipe" }).click();
-    await expect(sizes.getByText(/^Makes/)).toHaveText(`Makes ${was * 2} servings`);
+    await sizes.getByRole("button", { name: "2 servings" }).click();
+    await expect(sizes.getByText(/^For/)).toHaveText(`For ${was * 2} servings`);
     await expect(list).toContainText("600 g Chicken breast");
     await shot(page, `cooking-double-${width}`);
   });

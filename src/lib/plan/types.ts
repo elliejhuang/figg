@@ -67,6 +67,7 @@ export type SwapOption = {
   variant?: string | null;
   /** Feedback r7: so a card just swapped in has its two tabs filled before the page refreshes. */
   ingredients?: DeckIngredient[];
+  makes?: number;
   steps?: string[];
 };
 
@@ -83,6 +84,8 @@ export type DeckMeal = {
   /** What's different from the recipe that day: "+ oranges". */
   variant?: string | null;
   servings: number;
+  /** How many servings its recipe makes. The ingredients here are already for what's shown (`forServings`). */
+  makes?: number;
   minutes: number | null;
   macros: PlanMacros;
   /** Title of the meal this is leftovers of, if any: "Leftover beef skillet". */
