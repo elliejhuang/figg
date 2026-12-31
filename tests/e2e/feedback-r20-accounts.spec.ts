@@ -83,3 +83,31 @@ test("R20-11b coming back later goes straight in", async ({ page }) => {
   await expect(page.locator("[data-tab-bar]")).toBeVisible();
   await expect(page).not.toHaveURL(/welcome/);
 });
+
+test("R20-17 the first steps under the wheel go as they're done, and never ask to follow anyone", async ({ page }) => {
+  await page.goto("/sign-in");
+  await code(page, "ben@example.com");
+  await expect(page.locator("[data-tab-bar]")).toBeVisible();
+  await page.goto("/?view=recipes");
+  const steps = page.getByRole("list", { name: "First steps" });
+  await expect(steps.getByRole("listitem")).toHaveText([/Your fig/, /First recipe/, /First meal made/]);
+  await expect(page.getByText(/follow/i)).toHaveCount(0);
+  await expect(steps.getByRole("listitem").nth(1)).toHaveAttribute("aria-current", "step");
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/first-steps.png` });
+  await page.setViewportSize({ width: 320, height: 640 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await steps.getByRole("button", { name: /First recipe/ }).click();
+  await expect(page.locator("[data-add-sheet]")).toBeVisible();
+
+  const ben = sql("select id from people where email = 'ben@example.com'");
+  const id = sql(`insert into recipes (owner_id, title, meal_periods) values (${ben}, 'Toast', array['breakfast','main','snack']) returning id`).split("\n")[0];
+  await page.goto("/?view=recipes");
+  await expect(steps.getByRole("listitem").nth(2)).toHaveAttribute("aria-current", "step");
+  await steps.getByRole("button", { name: /First meal made/ }).click();
+  await page.getByRole("button", { name: "I made this" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await expect.poll(() => sql(`select status from plan_meals where recipe_id = ${id}`)).toBe("done");
+  await page.goto("/?view=recipes");
+  await expect(page.getByRole("option", { name: "Toast" })).toBeAttached();
+  await expect(steps).toHaveCount(0);
+});
