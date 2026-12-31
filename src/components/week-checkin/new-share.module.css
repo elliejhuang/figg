@@ -30,7 +30,7 @@
   background: var(--color-plum);
   transition: transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-/* The same trick for the handle and the percent under it: they sit at the right end of something as wide as the way they go.
+/* The same trick for the handle and the percent over it: they sit at the right end of something as wide as the way they go.
    It waits to the left, because off to the right it would make the page scroll sideways. */
 .seat {
   position: absolute;
@@ -62,15 +62,18 @@
   opacity: 1;
   transform: none;
 }
+.over,
 .labels {
   position: relative;
-  display: flex;
-  justify-content: space-between;
+  height: 20px;
   font-size: 13px;
   line-height: 20px;
   color: var(--color-secondary);
 }
-.labels > span,
+.labels {
+  display: flex;
+  justify-content: space-between;
+}
 .percent {
   transition: opacity 150ms ease-out;
 }
@@ -86,17 +89,11 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.labels .away {
+.percent.away {
   opacity: 0;
 }
-/* On the smallest phones the two would touch at 40%. */
-@media (max-width: 359px) {
-  .labels .awayIfNarrow {
-    opacity: 0;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .fill, .seat, .slice, .labels > span, .percent {
+  .fill, .seat, .slice, .percent {
     transition: none;
   }
 }

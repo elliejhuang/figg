@@ -11,7 +11,7 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 Live (PR #86, Dec 31), the clear parts of Ellie's 26-line list from Dec 30. The bigger ideas are mocked up in Paper ("Skip, add, first visit · Dec 30") and wait for a pick: skipping with "don't give me this again", Last week in two lists, adding a recipe in a bottom sheet, and a friend's first visit.
 
-- Plan next week: "How many new recipes?" runs from "Only favorites" to "All new", then "What's happening next week?". Headings start where their boxes do. Boxes are 16px round and what's in them 12px. Last week also lists what was skipped or swapped, in gray.
+- Plan next week: "How many new recipes?" runs from "Only favorites" to "All new", which both always show (the percent rides over the handle), then "What's happening next week?". Headings start where their boxes do. Boxes are 16px round and what's in them 12px. Last week also lists what was skipped or swapped, in gray.
 - An open meal's fig (voice) is in the card's bottom right corner, so Ingredients and Steps keep the whole row.
 - History is cards in the meal's color, with the plate and the photo as it was adjusted, and the day above the name. Skipped ones are gray with a filled "Skipped".
 - Groceries is plain white, like the lists page (Ellie: "I like it better without the background"), and its words start 24px in.
