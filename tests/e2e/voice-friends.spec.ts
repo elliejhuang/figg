@@ -72,7 +72,8 @@ test("a friend doubles a recipe, goes through the steps and marks it made", asyn
   const screen = page.locator("[data-cook-screen]");
   await screen.getByRole("button", { name: "Show Ingredients page" }).click();
   await expect(screen.getByRole("listitem").filter({ hasText: "Salmon fillet" })).toBeInViewport();
-  await screen.getByRole("button", { name: "Double the recipe" }).click();
+  // It makes 2, and opens at 1.
+  await screen.getByRole("button", { name: "4 servings" }).click();
   await expect(screen.getByRole("listitem").filter({ hasText: "12 oz" })).toBeVisible();
   await screen.getByRole("button", { name: "Show Steps page" }).click();
   await expect(screen.getByRole("listitem").filter({ hasText: "Roast the salmon" })).toBeInViewport();

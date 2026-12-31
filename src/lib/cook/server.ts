@@ -9,6 +9,7 @@ import { me, mealOf } from "@/lib/auth/me";
 import { changesOf, getWeekListId } from "@/lib/plan/server";
 import type { PlanPeriod } from "@/lib/plan/types";
 import { addedSteps, applyChanges } from "@/lib/plan/variant";
+import { shownFor } from "@/lib/portion";
 import { groupSlots } from "@/lib/slots";
 import type { CookData } from "./types";
 
@@ -62,6 +63,7 @@ export async function getCookData(mealId: number): Promise<CookData | null> {
     title: meal.title,
     period: meal.period as PlanPeriod,
     recipeServings: recipe.servings,
+    startServings: shownFor(recipe.servings),
     minutes: meal.minutes ?? recipe.cookMinutes,
     macros: {
       calories: meal.calories ?? recipe.calories ?? 0,

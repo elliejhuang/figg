@@ -9,6 +9,7 @@ import { ChevronDown, Minus, Plus, X } from "lucide-react";
 import { clsx } from "clsx";
 import type { Ingredient } from "@/db/schema";
 import { shortenAmount, splitAmount } from "@/lib/parse-ingredient";
+import { forServings, portion, share, unportion } from "@/lib/portion";
 import { choiceSlots } from "@/lib/slots";
 import { DatedNote } from "./last-note";
 import type { LastNote, VariantLine } from "@/lib/plan/types";
@@ -116,7 +117,25 @@ export type IngredientEdits = {
   addSwap(row: Ingredient, line: string): void;
 };
 
-export function SheetIngredients({ rows, servings, onServings, edits, variants, onSplit }: { /** What it was planned with on some days. */ variants: VariantLine[]; onSplit: Split; rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
+/** Rows and edits for what's on screen, which can be a share of the recipe. What's saved is always for everything it makes. */
+function sharing(rows: Ingredient[], variants: VariantLine[], edits: IngredientEdits, by: number) {
+  const own = new Map(rows.map((r) => [r.id, r]));
+  const of = (r: Ingredient) => own.get(r.id) ?? r;
+  return {
+    rows: rows.map((r) => ({ ...r, raw: portion(r.raw, by) })),
+    variants: variants.map((v) => ({ ...v, changes: v.changes.map((c) => ({ ...c, ...("line" in c && { line: portion(c.line, by) }), ...("out" in c && { out: portion(c.out, by) }) })) as VariantLine["changes"] })),
+    edits: {
+      choose: (r) => edits.choose(of(r)),
+      change: (r, line) => edits.change(of(r), unportion(line, of(r).raw, by)),
+      remove: (r) => edits.remove(of(r)),
+      add: (line) => edits.add(portion(line, 1 / by)),
+      addSwap: (r, line) => edits.addSwap(of(r), portion(line, 1 / by)),
+    } satisfies IngredientEdits,
+  };
+}
+
+export function SheetIngredients({ rows: saved, servings, onServings, edits: save, variants: planned, onSplit }: { /** What it was planned with on some days. */ variants: VariantLine[]; onSplit: Split; rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
+  const { rows, variants, edits } = sharing(saved, planned, save, share(servings));
   // A plain ingredient that was left out isn't listed.
   const slots = choiceSlots(rows).filter((s) => s.options.length > 1 || s.options[0].selected);
   // Each swap goes under the ingredient it stands in for. One whose ingredient has been taken off since still needs a place.
@@ -133,6 +152,7 @@ export function SheetIngredients({ rows, servings, onServings, edits, variants, 
   const sides = variants.filter((v) => v.changes.some((c) => c.kind === "add") && !homeless.includes(v));
   return (
     <>
+      {slots.length > 0 && <p data-servings aria-live="polite" className="pt-1 text-[13px] leading-5 text-fig">{forServings(servings)}</p>}
       <ul>
         {slots.map(({ name, options }) =>
           // By its name, so removing the first option doesn't close the ones being edited.

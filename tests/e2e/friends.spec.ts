@@ -100,7 +100,7 @@ test.describe("with accounts on", () => {
     await row(page, 901).getByRole("button", { name: /^Salmon cucumber rice/ }).click();
     const s = sheet(page);
     await expect(s.getByText("salmon fillet")).toBeVisible();
-    await expect(s.getByText("This recipe makes 2 servings")).toBeVisible();
+    await expect(s.getByText("For 1 serving · recipe makes 2")).toBeVisible();
     await expect(s.getByText("quinoa")).toHaveCount(0); // a swap Maya didn't use
     const comments = s.getByRole("region", { name: "Comments" });
     await expect(comments).toHaveCSS("border-top-width", "1px");

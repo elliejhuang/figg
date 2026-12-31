@@ -25,7 +25,7 @@ import { isNativeApp, useVoice, type VoiceState } from "@/lib/voice/use-voice";
 import css from "./cook.module.css";
 import { Offline } from "@/components/offline";
 import { Orb } from "./orb";
-import { ScaleButtons } from "./scale-buttons";
+import { ServingsButtons } from "./servings-buttons";
 import { StepsWheel } from "./steps-wheel";
 
 type Line = { id: number; heard: string; reply: string; ok: boolean };
@@ -41,6 +41,9 @@ const ICON = { size: 20, strokeWidth: 1.75 } as const;
 /** Largest and smallest type for the ingredients, in px. A line too long for the smallest wraps instead of shrinking the rest. */
 const ING_TYPE = { most: 26, least: 22 } as const;
 const fmtClock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+/** The recipe resized to make this many servings. */
+const atSize = (servings: number, ctx: CookCtx): CookCtx => (Math.abs(servings / ctx.recipeServings - 1) < 1e-6 ? ctx : applyEffect(ctx, { type: "scale", factor: servings / ctx.recipeServings }));
 
 export function CookScreen({
   data,
@@ -58,7 +61,7 @@ export function CookScreen({
   talk?: boolean;
 }) {
   const router = useRouter();
-  const [ctx, setCtx] = useState<CookCtx>(() => ({
+  const [ctx, setCtx] = useState<CookCtx>(() => atSize(data.startServings ?? data.recipeServings, {
     title: data.title,
     recipeServings: data.recipeServings,
     steps: data.steps,
@@ -73,6 +76,8 @@ export function CookScreen({
     timerLeft: null,
     lastReply: null,
   }));
+  /** Ellie, Dec 30: "when you press an ingredient from that page, it should cross it off. And then you can tap again to uncross it." */
+  const [crossed, setCrossed] = useState<string[]>([]);
   const ctxRef = useRef(ctx);
   const [log, setLog] = useState<Line[]>([]);
   const logId = useRef(0);
@@ -348,7 +353,9 @@ export function CookScreen({
     if (m) {
       const start = ctxRef.current;
       // A recipe she had scaled comes back the same size, unless the recipe itself was resized since.
-      const c = m.scale && m.scale !== 1 && sameAmounts(start.ingredients, m.ingredients) ? applyEffect(start, { type: "scale", factor: m.scale }) : start;
+      const c = m.scale && sameAmounts(start.ingredients, m.ingredients) ? atSize(m.scale * data.recipeServings, start) : start;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- kept on the phone, so the server's page can't have it
+      setCrossed(m.crossed ?? []);
       commit({
         ...c,
         step: Math.min(Math.max(0, m.step), Math.max(0, c.steps.length - 1)),
@@ -372,8 +379,8 @@ export function CookScreen({
       remembered.current = true;
       return;
     }
-    if (!finishing) saveCook(data.mealId, { step: ctx.step, ingredients: ctx.ingredients, timerEnd: timerEnd ?? rang, title: data.title, scale: ctx.recipeServings / data.recipeServings });
-  }, [ctx.step, ctx.ingredients, ctx.recipeServings, timerEnd, rang, finishing, data.mealId, data.title, data.recipeServings]);
+    if (!finishing) saveCook(data.mealId, { step: ctx.step, ingredients: ctx.ingredients, timerEnd: timerEnd ?? rang, title: data.title, scale: ctx.recipeServings / data.recipeServings, crossed });
+  }, [crossed, ctx.step, ctx.ingredients, ctx.recipeServings, timerEnd, rang, finishing, data.mealId, data.title, data.recipeServings]);
 
   /* Keep the screen on while cooking. */
   useEffect(() => {
@@ -562,7 +569,7 @@ export function CookScreen({
 
           <div role="group" aria-label="Ingredients" className="flex h-full w-full shrink-0 snap-start snap-always flex-col">
             {ctx.ingredients.length > 0 && (
-              <ScaleButtons servings={ctx.recipeServings} value={ctx.recipeServings / data.recipeServings} onPick={(size) => commit(applyEffect(ctxRef.current, { type: "scale", factor: (size * data.recipeServings) / ctxRef.current.recipeServings }))} />
+              <ServingsButtons servings={ctx.recipeServings} makes={data.recipeServings} onPick={(n) => commit(atSize(n, ctxRef.current))} />
             )}
             <div role="region" aria-label="Ingredients" ref={ingRef} tabIndex={scrolls ? 0 : undefined} className={clsx("relative flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-6 pb-6 pt-5", css.fade)}>
               {/* No label on screen (feedback r11); VoiceOver still gets a heading to jump to, as on Steps. */}
@@ -575,12 +582,21 @@ export function CookScreen({
                     const a = describeAmount(ing);
                     const was = describeAmount({ ...ing, line: ing.original.line, quantity: ing.original.quantity, unit: ing.original.unit });
                     const changed = ing.line !== ing.original.line || ing.quantity !== ing.original.quantity || ing.unit !== ing.original.unit;
+                    const off = crossed.includes(ing.id);
                     return (
-                      <li key={ing.id} className="py-1.5">
-                        <span data-line key={a.primary + ing.name} className={clsx("inline-block", css.pop)}>
-                          {a.primary !== "–" && <span className="font-medium tabular-nums">{a.primary} </span>}
-                          <span>{ing.name}</span>
-                        </span>
+                      <li key={ing.id} className="py-2">
+                        <button
+                          type="button"
+                          aria-pressed={off}
+                          onClick={() => setCrossed((all) => (off ? all.filter((id) => id !== ing.id) : [...all, ing.id]))}
+                          className={clsx("relative rounded-btn transition-opacity duration-150 before:absolute before:-inset-x-3 before:-inset-y-2 focus-visible:outline-ink", off && "opacity-45")}
+                        >
+                          {/* The line goes on here: one on the button wouldn't reach into an inline-block. */}
+                          <span data-line key={a.primary + ing.name} className={clsx("inline-block", off && "line-through", css.pop)}>
+                            {a.primary !== "–" && <span className="font-medium tabular-nums">{a.primary} </span>}
+                            <span>{ing.name}</span>
+                          </span>
+                        </button>
                         {(a.secondary || changed) && (
                           <span className="block text-[13px] leading-5 tracking-normal text-fig">
                             {[a.secondary, changed && `was ${was.primary}`].filter(Boolean).join(" · ")}
@@ -594,7 +610,7 @@ export function CookScreen({
             </div>
           </div>
 
-          <StepsWheel steps={ctx.steps} step={ctx.step} announced={announced} onStep={(step, byScroll) => commit({ ...ctxRef.current, step }, byScroll)} />
+          <StepsWheel writtenFor={data.recipeServings > 1 && Math.abs(ctx.recipeServings / data.recipeServings - 1) > 0.01 ? data.recipeServings : undefined} steps={ctx.steps} step={ctx.step} announced={announced} onStep={(step, byScroll) => commit({ ...ctxRef.current, step }, byScroll)} />
         </div>
 
         {/* Page dots. */}
