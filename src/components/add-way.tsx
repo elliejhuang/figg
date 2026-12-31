@@ -13,7 +13,7 @@ export type AddWay = "photo" | "link" | "text";
 
 /** For whatever carries it: a button, a link, or a label for a file input. */
 export const addWayClass = (way: AddWay, className?: string) =>
-  clsx("flex min-h-14 cursor-pointer items-center gap-2.5 rounded-btn px-3 text-left text-[15px] leading-5 font-medium text-ink hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink", WAYS[way].color, className);
+  clsx("flex min-h-14 cursor-pointer items-center gap-2 rounded-btn px-3 text-left text-[15px] leading-5 font-medium text-ink hover:brightness-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink", WAYS[way].color, className);
 
 /** What's in it. `children` stands in for its name, as while a photo is being read. */
 export function AddWayFace({ way, busy = false, children }: { way: AddWay; busy?: boolean; children?: ReactNode }) {

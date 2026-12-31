@@ -184,6 +184,19 @@ test("R9-g1 groceries is one color past its edges, and Delete is a rounded recta
   await expect(page.locator("[data-undo]")).toHaveCount(0);
 });
 
+test("R9-g1b a tinted page (Plan next week) is one color past its edges, with no frosted strip", async ({ page }) => {
+  await pinClock(page);
+  await page.goto(`/plan/import?${DS}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.addStyleTag({ content: `html::before{content:"";position:fixed;inset:0 0 auto 0;height:47px;z-index:25;background:rgb(255 255 255/.92);backdrop-filter:blur(20px)}` });
+  const look = await page.evaluate(() => {
+    const [h, b, s] = [getComputedStyle(document.documentElement), getComputedStyle(document.body), getComputedStyle(document.documentElement, "::before")];
+    return [h.backgroundColor, b.backgroundColor, s.backgroundColor, s.backdropFilter, h.overscrollBehaviorY];
+  });
+  const LILAC = "rgb(232, 216, 238)";
+  expect(look).toEqual([LILAC, LILAC, LILAC, "none", "none"]);
+});
+
 test("R9-g2 back on Plan, the page is white again", async ({ page }) => {
   await pinClock(page);
   await page.goto(`/groceries?list=week&${DS}`);
