@@ -5,11 +5,23 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-31
-**Live version:** `main` after PR #86, deployed on Vercel.
+**Live version:** `main` after PR #87, deployed on Vercel.
 
 ## Now
 
-Live (PR #86, Dec 31), the clear parts of Ellie's 26-line list from Dec 30. The bigger ideas are mocked up in Paper ("Skip, add, first visit · Dec 30") and wait for a pick: skipping with "don't give me this again", Last week in two lists, adding a recipe in a bottom sheet, and a friend's first visit.
+Live (PR #87, Dec 31), the part of Ellie's Dec 31 list that needs no change to the database. Next is the rest of it: "Don't give me this again" after a skip or swap, a See again / No more switch on Last week's meals, and "I made this" without a plan.
+
+- "How many new recipes?" runs from "All favorites" to "All new", with the percent back at the bottom, fading into whichever end it nears ("i liked how it faded into the labels").
+- With no plan yet, the purple banner says "Let's plan your first week", with nothing under it.
+- History: "Skipped" is plain gray words. Make today is the purple button, and Rate, Make again and Add to wheel are tiles with icons, like the ones behind a swiped card.
+- An empty wheel is only the plus, since a plate never shows to its left. (This replaces the empty plates of PR #86.)
+- A groceries list has more room above its title and under it.
+- Adding a recipe is one bottom sheet from start to finish (`add-recipe-sheet.tsx`): the ways in, the reading, the recipe to look over, then onto the wheel. The meal chips have their icons. `/recipes/new` still works as a page.
+- The invite form is two even fields and a button. The message and the sign-in page say "Hi Ben, Welcome to Figg!"
+- Someone new goes to `/welcome`: pick your fig, with every setting, then "What do you want to do first?" (Save my recipes, or Plan my week). Only planners get the About me questions. Nothing asks them to follow anyone ("LOL dont put follow me as a step").
+- Tests: `feedback-r20.spec.ts`, and `feedback-r20-accounts.spec.ts` with accounts on. R19's and R5-24 now describe this look.
+
+Live (PR #86, Dec 31), the clear parts of Ellie's 26-line list from Dec 30. The bigger ideas were mocked up in Paper ("Skip, add, first visit · Dec 30"); she picked from them on Dec 31 (above).
 
 - Plan next week: "How many new recipes?" runs from "Only favorites" to "All new", which both always show (the percent rides over the handle), then "What's happening next week?". Headings start where their boxes do. Boxes are 16px round and what's in them 12px. Last week also lists what was skipped or swapped, in gray.
 - An open meal's fig (voice) is in the card's bottom right corner, so Ingredients and Steps keep the whole row.
