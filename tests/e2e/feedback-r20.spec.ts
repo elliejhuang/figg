@@ -28,7 +28,13 @@ for (const width of [390, 320]) {
     const slider = page.locator("[data-new-share]");
     await expect(page.getByText("Only favorites")).toHaveCount(0);
     const range = slider.getByRole("slider");
+    // The page is listening once it can copy.
+    await expect(page.getByRole("button", { name: "Copy for Claude" })).toBeEnabled();
     const [left, right, percent] = [slider.getByText("All favorites", { exact: true }), slider.getByText("All new", { exact: true }), slider.getByText(/^\d+% new$/)];
+    for (const l of [left, percent, right]) {
+      expect(await css(l, "transition-property"), "it fades, not blinks").toMatch(/opacity|all/);
+      expect(Math.max(...(await css(l, "transition-duration")).split(",").map(parseFloat))).toBeGreaterThan(0.08);
+    }
     for (let value = 0; value <= 100; value += 10) {
       await range.fill(String(value));
       await expect(slider).toHaveAttribute("data-new-share", String(value));
@@ -99,6 +105,8 @@ for (const width of [390, 320]) {
       const c = await box(card);
       const row = card.locator("[data-history-actions]");
       expect((await box(row)).width, "the row is as wide as the card's inside").toBeGreaterThan(c.width - 40);
+      const icons = await row.locator("button svg").evaluateAll((all) => all.map((i) => i.innerHTML));
+      expect(new Set(icons).size, "a different icon for each").toBe(icons.length);
       for (const b of await row.getByRole("button").all()) {
         await expect(b.locator("svg")).toBeVisible();
         expect((await box(b)).height).toBeGreaterThanOrEqual(44);
@@ -140,7 +148,14 @@ async function addSheet(page: Page) {
     await wheel.press("ArrowLeft");
     await page.waitForTimeout(400);
   }
-  await page.getByRole("link", { name: "Add recipe" }).click();
+  // A tap on a turning wheel only stops it, so wait until the plus is still.
+  const plus = page.getByRole("link", { name: "Add recipe" });
+  await expect(async () => {
+    const x = (await box(plus)).x;
+    await page.waitForTimeout(150);
+    expect((await box(plus)).x).toBe(x);
+  }).toPass();
+  await plus.click();
   const sheet = page.locator("[data-add-sheet]");
   await expect(sheet.getByRole("heading", { name: "Add a recipe" })).toBeVisible();
   return sheet;
@@ -176,6 +191,7 @@ test("R20-15 adding a recipe stays in one sheet, from a link to the wheel", asyn
   const meals = sheet.getByRole("group", { name: "Meals" }).getByRole("button");
   await expect(meals).toHaveCount(4);
   for (const m of await meals.all()) await expect(m.locator("svg[data-food-icon]")).toBeVisible();
+  expect(new Set(await meals.locator("svg[data-food-icon]").evaluateAll((all) => all.map((i) => i.innerHTML))).size, "each meal has its own").toBe(4);
   // The meal the wheel was on is already picked.
   await expect(sheet.getByRole("group", { name: "Meals" }).locator('[aria-pressed="true"]').first()).toBeVisible();
   await sheet.getByRole("button", { name: "Put it on my wheel" }).click();

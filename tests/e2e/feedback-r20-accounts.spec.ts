@@ -43,7 +43,11 @@ test("R20-10 the invite form is two even rows and a button, and the message says
     expect(button.width).toBeCloseTo(email.width, 0);
     expect(name.height).toBeCloseTo(email.height, 0);
     expect(name.height).toBeGreaterThanOrEqual(44);
-    expect(name.height, "not too thick").toBeLessThanOrEqual(48);
+    expect(name.height, "not too thick").toBeLessThanOrEqual(45);
+    const line = page.getByLabel("Their name").locator("xpath=following-sibling::*[1]");
+    expect((await box(line)).height, "a line between them").toBeGreaterThanOrEqual(1);
+    expect(await line.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    expect(email.y - (name.y + name.height)).toBeGreaterThanOrEqual(1);
     expect(button.y - (email.y + email.height), "room before the button").toBeGreaterThanOrEqual(12);
   }
   await page.setViewportSize({ width: 390, height: 844 });
@@ -70,9 +74,12 @@ test("R20-11 the hello, then a first visit that starts with their fig and saves 
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page).toHaveURL(/\/welcome/);
   await expect(page.getByRole("heading", { level: 1, name: "Hi Ben, pick your fig" })).toBeVisible();
+  await expect(page.getByText(/follow/i)).toHaveCount(0);
   await page.getByRole("radiogroup", { name: "Skin" }).getByRole("radio", { checked: false }).first().click();
   await page.getByRole("button", { name: "That’s me" }).click();
   await expect.poll(() => sql("select f.fig is not null from faces f join people p on p.id = f.person_id where p.email = 'ben@example.com'")).toBe("t");
+  await expect(page.getByRole("button", { name: /Save my recipes/ })).toBeVisible();
+  await expect(page.getByText(/follow/i)).toHaveCount(0);
   await page.getByRole("button", { name: /Save my recipes/ }).click();
   await expect(page.locator("[data-add-sheet]")).toBeVisible();
 });

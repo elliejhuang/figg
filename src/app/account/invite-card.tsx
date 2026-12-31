@@ -45,7 +45,7 @@ function HuggingFigs({ className }: { className: string }) {
 }
 
 /** Lined up with the button under it. */
-const box = "-mx-4 block h-12 w-[calc(100%+2rem)] border-0 bg-transparent px-4 text-[16px] leading-6 placeholder:text-secondary focus:outline-none";
+const box = "-mx-4 block h-11 w-[calc(100%+2rem)] border-0 bg-transparent px-4 text-[16px] leading-6 placeholder:text-secondary focus:outline-none";
 const round = "flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-white";
 
 /** Inviting, and who has been, all on the card (Ellie, Dec 27: "should have your friend's email and the invite button already", and the figs "smaller, sitting on top of the invite button"). */
