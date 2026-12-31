@@ -145,8 +145,9 @@ test.describe("with the sandbox database", () => {
     // Round 8: the choice is one row; opened, each option is its own line.
     await d.getByRole("button", { name: /rice \+/, expanded: false }).click();
     const g = d.getByRole("group", { name: "Choose any" });
-    await expect(g.getByRole("button", { name: "1 cup rice" })).toHaveAttribute("aria-pressed", "true");
-    await expect(g.getByRole("button", { name: "200 g quinoa" })).toHaveAttribute("aria-pressed", "true");
+    // The recipe makes 4, so what's shown is a quarter (Ellie, Dec 30).
+    await expect(g.getByRole("button", { name: "¼ cup rice" })).toHaveAttribute("aria-pressed", "true");
+    await expect(g.getByRole("button", { name: "50 g quinoa" })).toHaveAttribute("aria-pressed", "true");
     await g.getByRole("button", { name: /orzo/ }).click();
     await expect.poll(chosen).toBe("rice,quinoa,orzo");
     await g.getByRole("button", { name: /rice/ }).click();

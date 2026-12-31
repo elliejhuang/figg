@@ -66,7 +66,8 @@ test("R9-r3 an ingredient with no amount says 'Amount', lines up with the rest, 
   expect(new Set(xs).size).toBe(1);
   await amount.fill("3 cloves");
   await amount.press("Enter");
-  await expect.poll(raws).toContain("3 cloves garlic");
+  // Typed for 1 serving, saved for the 4 it makes (Ellie, Dec 30).
+  await expect.poll(raws).toContain("12 cloves garlic");
 });
 
 test("R9-r4 calories are edited from the sheet, and the sheet follows at once", async ({ page }) => {
@@ -123,7 +124,8 @@ test("R9-r7 a swap is added on the line being edited, renamed and removed; remov
   const add = d.getByRole("listitem").first().getByRole("textbox", { name: "Add a swap" });
   await add.fill("600 g tofu");
   await add.press("Enter");
-  await expect.poll(raws).toContain("600 g tofu (off)");
+  // Typed for 1 serving, saved for the 4 it makes (Ellie, Dec 30).
+  await expect.poll(raws).toContain("2400 g tofu (off)");
   const choice = d.getByRole("button", { name: /whole chicken/, expanded: false });
   await choice.click();
   await expect(d.getByRole("group", { name: "Choose one" }).getByRole("button")).toHaveCount(2);
@@ -132,12 +134,12 @@ test("R9-r7 a swap is added on the line being edited, renamed and removed; remov
   await d.getByRole("button", { name: "Edit swaps" }).click();
   await d.getByRole("textbox", { name: "Option" }).nth(1).fill("500 g tofu");
   await d.getByRole("textbox", { name: "Option" }).nth(1).press("Enter");
-  await expect.poll(raws).toContain("500 g tofu (off)");
+  await expect.poll(raws).toContain("2000 g tofu (off)");
   await d.getByRole("button", { name: /^Remove whole chicken/ }).click();
-  await expect.poll(raws).toMatch(/500 g tofu$/);
+  await expect.poll(raws).toMatch(/2000 g tofu$/);
   expect(raws()).not.toContain("chicken");
   await d.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(raws).toMatch(/^1 whole chicken.*500 g tofu \(off\)$/);
+  await expect.poll(raws).toMatch(/^1 whole chicken.*2000 g tofu \(off\)$/);
 });
 
 test("R9-r8 deleting asks first, then goes back to the wheel", async ({ page }) => {
