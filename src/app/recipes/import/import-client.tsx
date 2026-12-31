@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Camera, ChevronLeft, Link2, Loader2, Type } from "lucide-react";
+import { ChevronLeft, Link2, Loader2 } from "lucide-react";
+import { AddWayFace, addWayClass } from "@/components/add-way";
 import { RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
 import type { PlateName } from "@/lib/plates";
 import type { ImportedRecipe } from "@/lib/import-recipe";
@@ -276,17 +277,17 @@ export function ImportClient({
         </form>
       )}
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
         {mode === "text" ? (
           <button
             onClick={() => {
               setMode("url");
               setError(null);
             }}
-            className="chip gap-1.5"
+            data-add-way="link"
+            className={addWayClass("link")}
           >
-            <Link2 size={14} strokeWidth={2.2} />
-            Paste a link
+            <AddWayFace way="link" />
           </button>
         ) : (
           <button
@@ -295,25 +296,19 @@ export function ImportClient({
               setFromScan(false);
               setError(null);
             }}
-            className="chip gap-1.5"
+            data-add-way="text"
+            className={addWayClass("text")}
           >
-            <Type size={14} strokeWidth={2.2} />
-            Paste text
+            <AddWayFace way="text" />
           </button>
         )}
         <button
           onClick={() => fileRef.current?.click()}
           disabled={scanning !== null || loading}
-          className="chip gap-1.5 disabled:opacity-60"
+          data-add-way="photo"
+          className={addWayClass("photo", "disabled:opacity-60")}
         >
-          {scanning !== null ? (
-            <Loader2 size={14} className="animate-spin" />
-          ) : (
-            <Camera size={14} strokeWidth={2.2} />
-          )}
-          {scanning !== null
-            ? readingLabel(scanning)
-            : "Scan a photo"}
+          <AddWayFace way="photo" busy={scanning !== null}>{scanning !== null ? readingLabel(scanning) : undefined}</AddWayFace>
         </button>
         <input
           ref={fileRef}

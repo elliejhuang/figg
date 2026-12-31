@@ -20,7 +20,7 @@ import {
 import { setDay, weekAhead } from "@/lib/plan/coming-up";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
-import { MadeCard } from "./made-card";
+import { MadeCard, MissedCard } from "./made-card";
 import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
@@ -50,7 +50,7 @@ const CYCLE_LOOK: Record<string, Look> = {
 function Section({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section aria-labelledby={id} className="mt-6">
-      <h2 id={id} className="mx-5 mb-2 text-[17px] leading-6 font-medium">{title}</h2>
+      <h2 id={id} className="mb-2 text-[17px] leading-6 font-medium">{title}</h2>
       {children}
     </section>
   );
@@ -203,6 +203,12 @@ export function WeekCheckin() {
   const waiting = meals === null && !lastFailed;
   const skipped = rest.missed.filter((m) => !m.swappedFor).length;
   const missed = [count(skipped, "skipped"), count(rest.missed.length - skipped, "swapped")].filter(Boolean).join(", ");
+  // Ellie, Dec 30: "maybe last week it should show like the ones that you skipped".
+  const missedCards = rest.missed.length
+    ? rest.missed.map((m) => (
+        <MissedCard key={m.id} meal={m} onOpen={() => m.recipeId !== undefined && setRecipe({ recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop })} />
+      ))
+    : null;
   // Which week comes next depends on the plan she has, so the dates wait for it.
   const week = waiting ? null : weekAhead(today(), rest.weekOf);
   const shownSeason = state.season === AUTO ? season : state.season;
@@ -227,19 +233,23 @@ export function WeekCheckin() {
         ) : kept.length ? (
           <>
             {/* Feedback r10: one short line, above the meals. */}
-            <p className="mx-5 -mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Swipe left to leave out{missed && ` · ${missed}`}</p>
-            <div className="space-y-2 rounded-[24px] bg-white p-3">
+            <p className="-mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Swipe left to leave out{missed && ` · ${missed}`}</p>
+            <div className="space-y-2 rounded-2xl bg-white p-3">
               {kept.map((m) => (
                 <MadeCard key={m.id} meal={m} onOpen={() => m.recipeId !== undefined && setRecipe(m)} onRemove={() => patch({ leftOut: [...latest.current.leftOut, m.id] })} />
               ))}
+              {missedCards}
             </div>
           </>
         ) : (
-          <p className={clsx(sheet, "text-[15px] leading-6 text-secondary")}>{meals.length ? "Everything is left out." : "No meals marked made yet."}{missed && ` ${missed}.`}</p>
+          <>
+            <p className={clsx(sheet, "text-[15px] leading-6 text-secondary")}>{meals.length ? "Everything is left out." : "No meals marked made yet."}{missed && ` ${missed}.`}</p>
+            {missedCards && <div className="mt-2 space-y-2 rounded-2xl bg-white p-3">{missedCards}</div>}
+          </>
         )}
         {/* Left-out meals stay left out, so there has to be a way back. */}
         {meals && kept.length < meals.length && (
-          <button type="button" onClick={() => patch({ leftOut: latest.current.leftOut.filter((id) => !meals.some((m) => m.id === id)) })} className="ml-2 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-ink">
+          <button type="button" onClick={() => patch({ leftOut: latest.current.leftOut.filter((id) => !meals.some((m) => m.id === id)) })} className="-ml-3 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-ink">
             Put back <span className="font-normal text-fig">{meals.length - kept.length}</span>
           </button>
         )}
@@ -250,11 +260,11 @@ export function WeekCheckin() {
         <Box label="Leftover ingredients" value={state.text.leftovers ?? ""} onChange={(v) => write("leftovers", v)} onPast={lookBack("leftovers")} />
       </div>
 
-      <Section id="sec-new" title="Try something new?">
+      <Section id="sec-new" title="How many new recipes?">
         <NewShare value={state.newShare} onChange={(newShare) => patch({ newShare })} />
       </Section>
 
-      <Section id="sec-coming" title="Anything coming up?">
+      <Section id="sec-coming" title="What’s happening next week?">
         <ComingUp
           week={week}
           days={state.days}
@@ -265,7 +275,7 @@ export function WeekCheckin() {
       </Section>
 
       <Section id="sec-factors" title="Other factors">
-        <div className="rounded-[24px] bg-white px-5 py-2">
+        <div className="rounded-2xl bg-white px-5 py-2">
           <FactorRow
             label="Season"
             include="Include season"

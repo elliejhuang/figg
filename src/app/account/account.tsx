@@ -241,7 +241,7 @@ export function Account({ name, signedIn }: { name: string; signedIn: SignedIn |
       {/* Ellie, Dec 28: "this section needs a label, and then Claude uses to plan your week can be the subtext for it". Plan next week calls it the same. */}
       <section aria-labelledby="about-me" className="mt-7">
         <h2 id="about-me" className="text-[20px] leading-7 font-medium">About me</h2>
-        <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Kept on this phone.</p>
+        <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Only you can see this, and it’s kept on this phone.</p>
         <AboutMe state={checkin.state} patch={checkin.patch} bare />
       </section>
 

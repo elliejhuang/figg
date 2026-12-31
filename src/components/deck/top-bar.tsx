@@ -31,9 +31,9 @@ export function TopBar({
       {title ? <h1 className="min-w-0 text-[28px] leading-9 font-medium tracking-[-0.02em] text-ink">{title}</h1> : <span />}
       <div className="flex shrink-0 items-center gap-2">
         {a && (
-          // Plan next week is a plate with a plus (Ellie, Dec 27: the words felt "really long", "just do it in like one icon").
+          // Plan next week is a plate with a calendar (Ellie, Dec 27: the words felt "really long", "just do it in like one icon").
           <Link href={a.href} aria-label={a.Icon ? undefined : a.label} className={a.Icon ? pill : "relative inline-flex size-11 items-center justify-center rounded-full"}>
-            {a.Icon ? <a.Icon size={16} strokeWidth={1.75} aria-hidden /> : <PlanPlate plus={20} />}
+            {a.Icon ? <a.Icon size={16} strokeWidth={1.75} aria-hidden /> : <PlanPlate icon={20} />}
             {a.Icon && a.label}
           </Link>
         )}

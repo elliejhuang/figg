@@ -12,7 +12,6 @@ test.beforeEach(() => reseed());
 const sql = (q: string) => sandboxQuery(q.replace(/\s+/g, " "));
 const RED = "data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22400%22 height=%22300%22%3E%3Crect width=%22400%22 height=%22300%22 fill=%22red%22/%3E%3C/svg%3E";
 const id = () => sql("select id from recipes where title like 'Lemon herb%' or title like 'Miso salmon, greens%' order by id desc limit 1");
-const SAGE = "rgb(221, 232, 208)";
 
 async function sheet(page: Page) {
   sql(`update recipes set meal_periods = '{}' where id <> ${id()}`);
@@ -156,7 +155,7 @@ test("R9-r8 deleting asks first, then goes back to the wheel", async ({ page }) 
   await expect(page).toHaveURL(/view=recipes/);
 });
 
-test("R9-g1 groceries is blue past its edges, with no frosted strip, and Delete is a rounded rectangle (round 10)", async ({ page }) => {
+test("R9-g1 groceries is one color past its edges, and Delete is a rounded rectangle (round 10)", async ({ page }) => {
   await pinClock(page);
   await page.goto(`/groceries?list=week&${DS}`);
   await expect(page.getByRole("checkbox").first()).toBeVisible();
@@ -166,7 +165,8 @@ test("R9-g1 groceries is blue past its edges, with no frosted strip, and Delete 
     const [h, b, s] = [getComputedStyle(document.documentElement), getComputedStyle(document.body), getComputedStyle(document.documentElement, "::before")];
     return [h.backgroundColor, b.backgroundColor, s.backgroundColor, s.backdropFilter, h.overscrollBehaviorY];
   });
-  expect(look).toEqual([SAGE, SAGE, SAGE, "none", "none"]);
+  // White since Dec 30, like the other pages, so the app keeps its own strip behind the clock.
+  expect(look.slice(0, 3)).toEqual(["rgba(0, 0, 0, 0)", "rgb(255, 255, 255)", "rgba(255, 255, 255, 0.92)"]);
   const row = (await page.locator("li").filter({ has: page.getByRole("checkbox") }).first().boundingBox())!;
   await page.mouse.move(row.x + 250, row.y + 22);
   await page.mouse.down();
@@ -182,6 +182,19 @@ test("R9-g1 groceries is blue past its edges, with no frosted strip, and Delete 
   await expect(page.locator("[data-undo]"), "still time to undo").toBeVisible();
   await page.waitForTimeout(1600);
   await expect(page.locator("[data-undo]")).toHaveCount(0);
+});
+
+test("R9-g1b a tinted page (Plan next week) is one color past its edges, with no frosted strip", async ({ page }) => {
+  await pinClock(page);
+  await page.goto(`/plan/import?${DS}`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.addStyleTag({ content: `html::before{content:"";position:fixed;inset:0 0 auto 0;height:47px;z-index:25;background:rgb(255 255 255/.92);backdrop-filter:blur(20px)}` });
+  const look = await page.evaluate(() => {
+    const [h, b, s] = [getComputedStyle(document.documentElement), getComputedStyle(document.body), getComputedStyle(document.documentElement, "::before")];
+    return [h.backgroundColor, b.backgroundColor, s.backgroundColor, s.backdropFilter, h.overscrollBehaviorY];
+  });
+  const LILAC = "rgb(232, 216, 238)";
+  expect(look).toEqual([LILAC, LILAC, LILAC, "none", "none"]);
 });
 
 test("R9-g2 back on Plan, the page is white again", async ({ page }) => {

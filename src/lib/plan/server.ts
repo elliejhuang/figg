@@ -513,7 +513,7 @@ export async function getDeckData(): Promise<DeckData | null> {
   // Ellie, Dec 25: "the meals that I made ... I just want to see all of them": every week before this one too, and since
   // Dec 26 what was skipped then. What was swapped out is left behind with its week.
   const earlier = await db
-    .select({ meal: planMeals, imageUrl: recipes.imageUrl })
+    .select({ meal: planMeals, imageUrl: recipes.imageUrl, plate: recipes.plate, crop: { x: recipes.photoFocusX, y: recipes.photoFocusY, zoom: recipes.photoZoom } })
     .from(planMeals)
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(and(mealOf(week.ownerId), ne(planMeals.weekId, week.id), inArray(planMeals.status, ["done", "skipped"])))
@@ -656,7 +656,7 @@ export async function getDeckData(): Promise<DeckData | null> {
     skipped: skipped.map(toDeck),
     made: made.map(toDeck),
     // A list to look back on, so no swap options, ingredients or steps: the recipe sheet loads its own.
-    earlier: earlier.map(({ meal, imageUrl }) => ({
+    earlier: earlier.map(({ meal, imageUrl, plate, crop }) => ({
       id: meal.id,
       planKey: meal.planKey,
       date: meal.date,
@@ -669,6 +669,8 @@ export async function getDeckData(): Promise<DeckData | null> {
       macros: macrosOf(meal),
       leftoverOf: null,
       imageUrl: photoOf.get(meal.recipeId) ?? imageUrl,
+      plate,
+      crop,
       status: meal.status as DeckMeal["status"],
       recipeId: meal.recipeId,
       inRotation: onWheel(meal.recipeId),

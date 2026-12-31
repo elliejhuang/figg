@@ -41,7 +41,7 @@ const FOOD = [["Food I like", "prefs", "Meals, flavors, ingredients"], ["Food I 
 
 const field = "flex w-full items-center gap-4 rounded-xl py-3.5 text-left text-ink";
 const name = `block ${fieldTitle}`;
-const tile = "flex min-h-14 w-full items-center gap-3.5 rounded-[18px] px-5 text-left text-[16px] leading-6 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ink";
+const tile = "flex min-h-14 w-full items-center gap-3.5 rounded-xl px-5 text-left text-[16px] leading-6 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-ink";
 const value = "block w-full border-0 bg-transparent p-0 text-[15px] leading-6 text-ink placeholder:text-secondary focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink rounded-sm";
 
 /** A chosen goal or activity, on its folded field: a rounded rectangle, like the tile it was picked from (Ellie, Dec 27: "less pill-like"). */
@@ -342,7 +342,7 @@ export function AboutMe({ state, patch, bare = false, made: recipes }: {
 
   if (bare) return <div data-about>{fields}</div>;
   return (
-    <div data-about className="mt-4 rounded-[24px] bg-white px-5">
+    <div data-about className="mt-4 rounded-2xl bg-white px-5">
       <div className="flex min-h-20 items-center gap-4">
         <ProfilePicture className="size-12" />
         <button

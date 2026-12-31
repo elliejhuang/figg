@@ -85,7 +85,7 @@ test("nothing runs off a small phone at either end", async ({ page }) => {
 });
 
 for (const width of [320, 390]) {
-  test(`the labels under the line never touch, ${width}px wide`, async ({ page }) => {
+  test(`both ends always say what they mean, and the percent stays clear of them, ${width}px wide`, async ({ page }) => {
     await page.setViewportSize({ width, height: 700 });
     await open(page);
     await slider(page).focus();
@@ -93,14 +93,22 @@ for (const width of [320, 390]) {
     for (let percent = 0; percent <= 100; percent += 10) {
       await expect(slider(page)).toHaveValue(String(percent));
       await page.waitForTimeout(350);
-      const shown = [];
-      for (const label of ["Favorites", `${percent}% new`, "All new"]) {
+      const shown: { left: number; right: number; top: number; bottom: number }[] = [];
+      for (const label of ["Only favorites", `${percent}% new`, "All new"]) {
         const at = page.locator("[data-new-share]").getByText(label, { exact: true });
-        if ((await at.evaluate((e) => getComputedStyle(e).opacity)) === "0") continue;
+        const hidden = (await at.evaluate((e) => getComputedStyle(e).opacity)) === "0";
+        // At the very ends, the end's own label says it all.
+        expect(hidden, `${label} at ${percent}%`).toBe(label.includes("%") && (percent === 0 || percent === 100));
+        if (hidden) continue;
         // The words themselves, not the box they're centred in.
-        shown.push(await at.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right }; }));
+        shown.push(await at.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; }));
       }
-      for (let i = 1; i < shown.length; i++) expect(shown[i].left - shown[i - 1].right, `at ${percent}%`).toBeGreaterThanOrEqual(6);
+      const card = (await page.locator("[data-new-share]").boundingBox())!;
+      for (const [i, a] of shown.entries()) {
+        expect(a.left, `inside the box at ${percent}%`).toBeGreaterThanOrEqual(card.x + 8);
+        expect(a.right, `inside the box at ${percent}%`).toBeLessThanOrEqual(card.x + card.width - 8);
+        for (const b of shown.slice(i + 1)) expect(b.left - a.right >= 6 || a.left - b.right >= 6 || b.top >= a.bottom || a.top >= b.bottom, `clear of each other at ${percent}%`).toBe(true);
+      }
       await page.keyboard.press("ArrowRight");
     }
   });

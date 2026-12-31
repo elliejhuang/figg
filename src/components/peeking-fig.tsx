@@ -12,7 +12,7 @@ export function PeekingFig({ size }: { size: string }) {
       aria-hidden
       data-peeking-fig
       viewBox="0 0 100 100"
-      className="pointer-events-none absolute right-[calc(var(--fig)*-0.32)] bottom-[calc(var(--fig)*-0.18)] size-(--fig) origin-[50%_66%] -rotate-[28deg]"
+      className="pointer-events-none absolute right-[calc(var(--fig)*-0.35)] bottom-[calc(var(--fig)*-0.26)] size-(--fig) origin-[50%_66%] -rotate-[28deg]"
       style={{ "--fig": size } as CSSProperties}
     >
       <FigBody />

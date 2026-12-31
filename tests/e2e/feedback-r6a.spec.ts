@@ -179,13 +179,14 @@ test("R6-9 the swap sheet never repeats a dish, and never hides one because its 
 
 // R6-10 (in-card Swap and Skip look like buttons) went in round 9 with the buttons themselves: see feedback-r9-cards.
 
-test("R6-11 Plan next week is one small plate with a plus, no words on screen (Ellie, Dec 27)", async ({ page }) => {
+test("R6-11 Plan next week is one small plate with a calendar (a plus until Dec 30), no words on screen (Ellie, Dec 27)", async ({ page }) => {
   await plan(page);
   const link = page.getByRole("link", { name: "Plan next week", exact: true });
   await expect(link).toHaveCount(1);
   await expect(link).toHaveText("");
   await expect(link.locator("[data-plate]")).toHaveCount(1);
-  await expect(link.locator(".lucide-plus")).toBeVisible();
+  await expect(link.locator(".lucide-calendar-days")).toBeVisible();
+  await expect(link.locator(".lucide-plus")).toHaveCount(0);
 });
 
 /* ------------------------------------------------------------- Groceries --- */

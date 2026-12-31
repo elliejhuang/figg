@@ -196,7 +196,7 @@ test("a long name goes onto two lines on Edit profile, all of it in view, and is
 test("goals and food are under About me, and the foods are boxes that grow with what's typed", async ({ page }) => {
   await page.goto(`/account?${DS}`);
   const about = page.getByRole("region", { name: "About me" });
-  await expect(about.getByText("Claude uses this to plan your week. Kept on this phone.")).toBeVisible();
+  await expect(about.getByText("Claude uses this to plan your week. Only you can see this, and it’s kept on this phone.")).toBeVisible();
   await expect(about.getByRole("group", { name: "Goals" })).toBeVisible();
   for (const label of ["Food I like", "Food I avoid"]) {
     const box = about.getByRole("textbox", { name: label });

@@ -51,7 +51,7 @@ export async function lastWeekAction(): Promise<LastWeek> {
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
   const missed = all
     .filter((r) => r.status === "skipped" || r.status === "swapped")
-    .map((r) => ({ id: r.id, date: r.date, period: periodOf(r.period), title: r.title, swappedFor: r.status === "swapped" ? (titleOf.get(r.swappedTo ?? -1) ?? "something else") : null }));
+    .map((r) => ({ id: r.id, date: r.date, period: periodOf(r.period), title: r.title, swappedFor: r.status === "swapped" ? (titleOf.get(r.swappedTo ?? -1) ?? "something else") : null, recipeId: r.recipeId, ...look(r.recipeId) }));
   const t = week.targets;
   const targets = [t.calories && `${t.calories} calories`, t.protein_g && `${t.protein_g} g protein`, t.fat_g && `${t.fat_g} g fat`, t.fiber_g && `${t.fiber_g} g fiber`].filter(Boolean).join(", ");
   const made = rows.map((r) => ({

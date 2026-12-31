@@ -1,14 +1,13 @@
 "use client";
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { clearFinishedTimer } from "@/lib/voice/cook-memory";
 import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption } from "@/lib/plan/types";
 import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "./cooked-sheet";
 import { SwapSheet } from "./swap-sheet";
-import { PlanReminder } from "./plan-next-week";
+import { NoMeals, PlanReminder } from "./plan-next-week";
 import { TopBar } from "./top-bar";
 import { MealCard, type SwipeSide } from "./meal-card";
 import { History, WeekTabs, weekday, type WeekTab } from "./week-tabs";
@@ -427,7 +426,7 @@ export function MealDeck({
               return url;
             },
           }} onClose={closeCooked} />}
-      {recipe && <RecipeSheet key={recipe.id} recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl }} photo={() => document.querySelector<HTMLElement>(`[data-row-photo="${recipe.id}"]`)} color={PERIOD_COLOR[recipe.period]} onClose={() => setRecipe(null)} />}
+      {recipe && <RecipeSheet key={recipe.id} recipe={{ id: recipe.recipeId, title: recipe.title, imageUrl: recipe.imageUrl, plate: recipe.plate, ...(recipe.crop && { photoFocusX: recipe.crop.x, photoFocusY: recipe.crop.y, photoZoom: recipe.crop.zoom }) }} photo={() => document.querySelector<HTMLElement>(`[data-row-photo="${recipe.id}"]`)} color={PERIOD_COLOR[recipe.period]} onClose={() => setRecipe(null)} />}
       <Toasts toast={covered ? null : toast} onUndo={undo} />
     </>
   );
@@ -460,23 +459,14 @@ export function MealDeck({
     return (
       <div className="mx-auto max-w-md">
         {/* Feedback r1: tab and title renamed "Meal plan" -> "Plan"; the daily totals strip is gone (irrelevant without Health sync). */}
-        <TopBar title="Plan" action="import" />
+        <TopBar title="Plan" action="import" reminding={!!importHref} />
+        {importHref && <PlanReminder when="done" />}
         <WeekTabs
           tab={tab}
           onTab={choose}
           skipped={skipped}
           plan={
-            <div className="mt-6 flex flex-col items-center rounded-[28px] border border-black/[0.06] px-6 py-12 text-center shadow-[0_8px_32px_rgba(0,0,0,0.08)]">
-              <h2 className="text-[28px] leading-9 font-medium tracking-[-0.02em] text-ink">All caught up</h2>
-              <p className="mt-2 max-w-[19rem] text-[15px] leading-6 text-secondary">
-                {anySkipped ? "Nothing left to cook but what you skipped." : "Every meal for this week is handled."}
-              </p>
-              {importHref && (
-                <Link href={importHref} className="btn btn-primary mt-6">
-                  Plan next week
-                </Link>
-              )}
-            </div>
+            <NoMeals title="All caught up">{anySkipped ? "Nothing left to cook but what you skipped." : "Every meal for this week is handled."}</NoMeals>
           }
         >
           {list}
@@ -489,7 +479,7 @@ export function MealDeck({
   return (
     <div className="relative mx-auto max-w-md">
       <TopBar title="Plan" action="import" reminding={ending} />
-      {ending && <PlanReminder over={phoneDay > lastDay} />}
+      {ending && <PlanReminder when={phoneDay > lastDay ? "over" : "ending"} />}
 
       <WeekTabs
         tab={tab}

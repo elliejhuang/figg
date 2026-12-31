@@ -56,10 +56,11 @@ test("R16-5 after the last day it says the week is over", async ({ page }) => {
   await expect(reminder(page)).toContainText("Your week is over");
 });
 
-test("R16-6 with nothing left to make, the card's own button asks instead", async ({ page }) => {
+test("R16-6 with nothing left to make, the reminder asks, and there's no card", async ({ page }) => {
   sql("update plan_meals set status = 'done' where status = 'queued'");
   await pinClock(page, "2026-12-20");
   await page.goto(`/?${DS}`);
   await expect(page.getByRole("heading", { name: "All caught up" })).toBeVisible();
-  await expect(reminder(page)).toHaveCount(0);
+  await expect(reminder(page)).toHaveCount(1);
+  await expect(page.getByRole("main").getByRole("link", { name: /Plan next week/ })).toHaveCount(1);
 });

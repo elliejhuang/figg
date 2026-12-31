@@ -10,7 +10,7 @@ import type { RecipeWithCover } from "@/lib/queries";
 import { PERIOD_COLOR } from "@/lib/plan/types";
 import { FigPhoto, FigSlice } from "./fig";
 import { plateFor } from "@/lib/plates";
-import { Plate } from "./plate";
+import { Plate, Rim } from "./plate";
 import { RecipeImage } from "./recipe-image";
 import { RecipeSheet } from "./recipe-sheet";
 import { FoodIcon } from "./food-icons";
@@ -222,6 +222,9 @@ const DECELERATION = 0.995;
 const FLICK_SPRING = { damping: 0.8, response: 0.4 };
 const TAP_SPRING = { damping: 1, response: 0.35 };
 
+/** What waits round an empty wheel: places from the middle, and the plate in each. */
+const EMPTY_PLATES = [[-2, "daisies"], [-1, "cherries"], [1, "checks"], [2, "vine"]] as const;
+
 /** Where a flick at `velocity` (items/s) would coast to (Apple's scroll projection). */
 function project(velocity: number) {
   return ((velocity / 1000) * DECELERATION) / (1 - DECELERATION);
@@ -236,26 +239,17 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
   const n = recipes.length;
   const last = n; // item 0 is the "+" tile; items 1..n are recipes
 
-  const [pos, setPos] = useState(1);
-  const live = useRef({ pos: 1, velocity: 0, index: 1 });
+  // With nothing on it yet it rests on the "+".
+  const start = Math.min(1, n);
+  const [turned, setPos] = useState(start);
+  const pos = Math.min(turned, last);
+  const live = useRef({ pos: start, velocity: 0, index: start });
   const caught = useRef(false);
   const slice = useRef<HTMLSpanElement>(null);
   const frame = useRef<number | null>(null);
   const drag = useRef<{ startX: number; startY: number; lastX: number; moved: boolean; samples: { p: number; t: number }[] } | null>(null);
 
   useEffect(() => () => void (frame.current && cancelAnimationFrame(frame.current)), []);
-
-  if (!n) {
-    return (
-      <div className="my-auto flex h-[300px] flex-col items-center justify-center gap-3 rounded-[26px] border-[1.5px] border-dashed border-rule bg-card px-8 text-center">
-        <p className="text-[17px] leading-6 font-medium">Nothing for {label.toLowerCase()} yet</p>
-        <p className="text-sm text-muted">Tag a recipe for this meal.</p>
-        <Link href="/recipes/new" className="btn mt-1">
-          New recipe
-        </Link>
-      </div>
-    );
-  }
 
   const clampPos = (p: number) => Math.max(0, Math.min(last, p));
 
@@ -454,6 +448,17 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
           { id: "wheel-add", title: "Add recipe" },
         )}
 
+        {/* Ellie, Dec 30: with no recipes, "that should be your wheel". Empty plates show where they'll go round. */}
+        {!n &&
+          EMPTY_PLATES.map(([i, name]) => {
+            const { size, x, y, opacity } = slot(i);
+            return (
+              <span key={i} aria-hidden className="pointer-events-none absolute top-0 left-1/2 rounded-full shadow-[0_0_0_3px_white,0_8px_24px_rgba(34,34,34,0.12)]" style={{ width: size, height: size, opacity, transform: `translate(calc(-50% + ${x}px), ${y - size / 2}px)` }}>
+                <Rim name={name} />
+              </span>
+            );
+          })}
+
         {recipes.map((recipe, k) => {
           const i = k + 1;
           const { size } = slot(i);
@@ -497,22 +502,24 @@ function MealWheel({ recipes, label, onOpen }: { recipes: RecipeWithCover[]; lab
       {/* Under the pick: its name and calories, and Spin. */}
       <div className="flex min-h-[110px] w-full max-w-md flex-col items-center gap-1 px-6 text-center">
         <span key={current?.id ?? "add"} className="wheel-fade flex max-w-full flex-col items-center gap-1">
-          <span className="line-clamp-2 max-w-full text-[24px] leading-7 font-medium tracking-[-0.01em] text-balance [overflow-wrap:anywhere]">{current ? current.title : "Add a recipe"}</span>
+          <span className="line-clamp-2 max-w-full text-[24px] leading-7 font-medium tracking-[-0.01em] text-balance [overflow-wrap:anywhere]">{current ? current.title : n ? "Add a recipe" : `Add your first ${label === "Snacks" ? "snack" : label.toLowerCase()}`}</span>
           <span className="min-h-4 text-[13px] leading-4 font-medium text-secondary tabular-nums">
-            {current?.calories != null ? `${Math.round(current.calories)} kcal` : ""}
+            {current?.calories != null ? `${Math.round(current.calories)} kcal` : n ? "" : "It goes on your wheel"}
           </span>
         </span>
-        <button
-          type="button"
-          onClick={spin}
-          className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-fig pr-5 pl-4 text-[16px] font-medium text-white hover:opacity-90 focus-visible:outline-ink"
-        >
-          {/* A slice of fig that goes round with the wheel. */}
-          <span ref={slice} className="size-6">
-            <FigSlice className="size-full" />
-          </span>
-          Spin
-        </button>
+        {n > 0 && (
+          <button
+            type="button"
+            onClick={spin}
+            className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-2xl bg-fig pr-5 pl-4 text-[16px] font-medium text-white hover:opacity-90 focus-visible:outline-ink"
+          >
+            {/* A slice of fig that goes round with the wheel. */}
+            <span ref={slice} className="size-6">
+              <FigSlice className="size-full" />
+            </span>
+            Spin
+          </button>
+        )}
       </div>
     </section>
   );

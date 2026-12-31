@@ -5,9 +5,21 @@ What's done, what's next, and why things are the way they are. Read this first; 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
 **Last updated:** 2026-12-31
-**Live version:** `main` after PR #84, deployed on Vercel.
+**Live version:** `main` after PR #86, deployed on Vercel.
 
 ## Now
+
+Live (PR #86, Dec 31), the clear parts of Ellie's 26-line list from Dec 30. The bigger ideas are mocked up in Paper ("Skip, add, first visit · Dec 30") and wait for a pick: skipping with "don't give me this again", Last week in two lists, adding a recipe in a bottom sheet, and a friend's first visit.
+
+- Plan next week: "How many new recipes?" runs from "Only favorites" to "All new", which both always show (the percent rides over the handle), then "What's happening next week?". Headings start where their boxes do. Boxes are 16px round and what's in them 12px. Last week also lists what was skipped or swapped, in gray.
+- An open meal's fig (voice) is in the card's bottom right corner, so Ingredients and Steps keep the whole row.
+- History is cards in the meal's color, with the plate and the photo as it was adjusted, and the day above the name. Skipped ones are gray with a filled "Skipped".
+- Groceries is plain white, like the lists page (Ellie: "I like it better without the background"), and its words start 24px in.
+- The plate that opens Plan next week has a calendar, not a plus. With no week, or nothing left to make, the purple banner asks, and the words sit straight on the page.
+- An empty wheel is still the wheel: empty plates around the plus.
+- Scan a photo, Paste a link and Paste text share one look (`src/components/add-way.tsx`).
+- Inviting asks for a name. It travels in the link after a # (`/sign-in#hi=Ben`), which browsers don't send to the server, so typing an email never shows whose it is. They can change it when they join.
+- Tests: `feedback-r19.spec.ts`, and `feedback-r19-accounts.spec.ts` with accounts on. Older tests that described the old look now describe this one.
 
 Live (PR #84, Dec 30): from Ellie's "Make it more clear when smthg is one vs 2 servings. Default should be 1? If I put it in 2 can u divide the amounts so it shows 1", "Yes switch to 1 as in halve the ingredients etc" (recipes already saved too), and "when you press an ingredient from that page, it should cross it off. And then you can tap again to uncross it."
 

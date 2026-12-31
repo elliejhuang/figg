@@ -31,19 +31,19 @@ test("Add a recipe leaves the same gap above the link and the text", async ({ pa
   expect(await gap(`/recipes/import?mode=text&${DS}`, "main p + textarea, main div.mt-6 > p")).toBe(24);
 });
 
-for (const path of ["/?", "/groceries?list=week&"]) {
+for (const [path, items] of [["/?", "main article"], ["/groceries?list=week&", "main li"]]) {
   test(`the page ends clear of the tab bar, once, on ${path}`, async ({ page }) => {
     await page.goto(`${path}${DS}`);
     const bar = page.locator("[data-tab-bar] > div > div");
     await expect(bar).toBeVisible();
-    await expect(page.locator("main article, main [data-ground] > .bg-white").last()).toBeVisible();
+    await expect(page.locator(items).last()).toBeVisible();
     // The room under the last item, less what the tab bar stands in.
-    const room = await page.evaluate(() => {
+    const room = await page.evaluate((items) => {
       const bar = document.querySelector("[data-tab-bar] > div > div")!.getBoundingClientRect();
       const pads = (el: Element | null): number => (el && el !== document.body ? parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).marginBottom) + pads(el.parentElement) : 0);
-      const last = [...document.querySelectorAll("main article, main [data-ground] > .bg-white")].at(-1)!;
+      const last = [...document.querySelectorAll(items)].at(-1)!;
       return pads(last.parentElement) - (innerHeight - bar.top);
-    });
+    }, items);
     expect(room).toBeGreaterThanOrEqual(24);
     expect(room).toBeLessThanOrEqual(48);
   });

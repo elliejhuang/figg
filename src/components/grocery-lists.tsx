@@ -87,7 +87,7 @@ export function GroceryLists({
   }
 
   return (
-    <div>
+    <div className="px-1">
       <Link href="/" aria-label="Back to meal plan" className="icon-btn">
         <ChevronLeft size={20} strokeWidth={1.75} />
       </Link>
@@ -298,15 +298,15 @@ function SingleList({
   const rowProps = { isChecked, onToggle: toggle, onRemove: remove, onRename: (i: Item, n: string) => startTransition(() => void actions.rename(i.id, n)) };
 
   return (
-    // Feedback r1: a tinted page (bleeding to the screen edges) with the list on a white rounded sheet.
-    // Feedback r5: less space on top, more at the sides (16px both, beyond the safe area).
-    <section data-ground="sage" className="relative -mx-5 -mt-[calc(1.25rem+env(safe-area-inset-top))] -mb-(--page-bottom) min-h-dvh bg-sage px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-(--page-bottom) before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 before:bg-sage sm:-mt-8 sm:pt-4">
+    // Ellie, Dec 30: "I like it better without the background ... update that so it's everywhere". The page is white, as the lists
+    // page is, and both have a little more room at the sides than other pages: "the margins just feel a little bit small".
+    <section className="px-1">
       {onBack && (
         <button type="button" onClick={onBack} aria-label="Back to lists" className="icon-btn mb-2">
           <ChevronLeft size={20} strokeWidth={1.75} />
         </button>
       )}
-      <div className="rounded-[28px] bg-white px-5 pt-4 pb-3">
+      <div>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             {list.isAuto ? (

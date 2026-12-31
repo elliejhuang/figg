@@ -49,11 +49,12 @@ const round = "flex size-11 shrink-0 items-center justify-center rounded-full ho
 /** Inviting, and who has been, all on the card (Ellie, Dec 27: "should have your friend's email and the invite button already", and the figs "smaller, sitting on top of the invite button"). */
 export function InviteCard({ invited, onToast }: { invited: Invited[]; onToast(text: string): void }) {
   const [friend, setFriend] = useState("");
+  const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const share = async (to: string) => {
-    const text = inviteMessage(window.location.origin, to);
+  const share = async (to: Invited) => {
+    const text = inviteMessage(window.location.origin, to.email, to.name);
     try {
       if (navigator.share) return await navigator.share({ text });
       await navigator.clipboard.writeText(text);
@@ -68,11 +69,12 @@ export function InviteCard({ invited, onToast }: { invited: Invited[]; onToast(t
     e.preventDefault();
     if (busy) return;
     setBusy(true);
-    const { error: text } = await invite(friend).catch(() => OFFLINE);
+    const { error: text } = await invite(friend, name).catch(() => OFFLINE);
     setBusy(false);
     if (text) return setError(text);
     setError(null);
     setFriend("");
+    setName("");
     onToast("Invited. Send them the message.");
   };
 
@@ -83,7 +85,18 @@ export function InviteCard({ invited, onToast }: { invited: Invited[]; onToast(t
         {/* Sitting on the button: its top edge is right under them. */}
         <HuggingFigs className="-mr-1 -mb-px w-24 shrink-0" />
       </div>
-      <form onSubmit={add} noValidate className="flex gap-2">
+      <form onSubmit={add} noValidate className="flex flex-wrap gap-2">
+        {/* Ellie, Dec 30: "when I invite a friend, it asks me what their name is", for the hello when they sign in. */}
+        <input
+          aria-label="Their name"
+          type="text"
+          autoComplete="off"
+          maxLength={40}
+          placeholder="Your friend’s name"
+          className="field border-transparent! bg-white! text-ink"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
         <input
           aria-label="Their email"
           aria-invalid={!!error}
@@ -106,14 +119,15 @@ export function InviteCard({ invited, onToast }: { invited: Invited[]; onToast(t
       {invited.length > 0 && (
         <ul className="mt-3">
           {invited.map((p) => (
-            <li key={p.id} className="flex min-h-14 items-center gap-1 border-b border-white/15 last:border-0">
+            <li key={p.id} className="flex min-h-14 items-center py-1.5 gap-1 border-b border-white/15 last:border-0">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[15px] leading-5 font-medium">{(p.joined && p.name) || p.email}</p>
+                <p className="truncate text-[15px] leading-5 font-medium">{p.name || p.email}</p>
+                {!p.joined && p.name && <p className="truncate text-[13px] leading-[18px] text-white/75">{p.email}</p>}
                 <p className="text-[13px] leading-[18px] text-white/75">{p.joined ? "Joined" : "Hasn’t joined yet"}</p>
               </div>
               {!p.joined && (
                 <>
-                  <button type="button" onClick={() => share(p.email)} aria-label={`Send the invite to ${p.email}`} className={round}>
+                  <button type="button" onClick={() => share(p)} aria-label={`Send the invite to ${p.email}`} className={round}>
                     <Share size={20} strokeWidth={1.75} />
                   </button>
                   <button type="button" onClick={() => takeBackInvite(p.id).catch(() => setError(OFFLINE.error))} aria-label={`Take back the invite to ${p.email}`} className={`${round} -mr-2`}>

@@ -31,15 +31,16 @@ function history() {
   sql("update plan_meals set status = 'skipped', acted_at = now(), title = 'Skipped lunch' where plan_key = 'tue-lunch'");
 }
 
-test("R8-1 'a log of the things you made and the things you skipped': item, then its rating or Rate; plain", async ({ page }) => {
+test("R8-1 'a log of the things you made and the things you skipped': item, then its rating or Rate", async ({ page }) => {
   history();
   await plan(page);
   const made = await weekTab(page, "History");
   await expect(made.getByRole("listitem")).toHaveCount(3);
   await expect(row(page, "Rated lunch").getByRole("img", { name: "4 out of 5 stars" })).toBeVisible();
   await expect(row(page, "Unrated dinner").getByRole("button", { name: /^Rate/ })).toBeVisible();
-  // "much subtler": no card behind a row.
-  for (const t of ["Rated lunch", "Skipped lunch"]) expect(await bg(row(page, t))).toBe(CLEAR);
+  // Cards since Dec 30 ("a little bit more like the make"): the meal's color when it was made, gray when it wasn't.
+  expect(await bg(row(page, "Rated lunch"))).toBe("rgb(251, 218, 221)");
+  expect(await bg(row(page, "Skipped lunch"))).toBe("rgb(245, 245, 247)");
   const [title, mark] = [await box(row(page, "Rated lunch").getByText("Rated lunch")), await box(row(page, "Rated lunch").getByRole("img"))];
   expect(mark.x, "the sign comes after the item").toBeGreaterThan(title.x);
   await expect(row(page, "Skipped lunch").getByText("Skipped", { exact: true })).toBeVisible();
@@ -369,7 +370,7 @@ test("R8-18 'more like a recipe card': recipes she doesn't like are cards in the
   await expect(card.getByRole("img", { name: "1 out of 5 stars" })).toBeVisible();
   const look = await card.evaluate((e) => { const s = getComputedStyle(e.firstElementChild!.closest("li")!.querySelector("[data-card]")!); return { bg: s.backgroundColor, r: parseFloat(s.borderTopLeftRadius), h: e.getBoundingClientRect().height }; });
   expect(look.bg).toBe("rgb(251, 218, 221)"); // the lunch cards' colour: blush since Dec 26
-  expect(look.r).toBeGreaterThanOrEqual(16);
+  expect(look.r).toBe(12); // less round since Dec 30
   expect(look.h).toBeGreaterThanOrEqual(72);
   expect(await card.getByText("Chicken, farro and cucumber salad").evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");
 });

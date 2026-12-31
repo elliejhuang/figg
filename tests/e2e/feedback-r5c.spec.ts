@@ -29,13 +29,16 @@ async function pick(page: Page, ...names: string[]) {
   await (await chooser).setFiles(names.map(file));
 }
 
-test("R5c-1 empty: just the camera square, lined up with its heading, no photos", async ({ page }) => {
+test("R5c-1 empty: just the camera square, set evenly into the box under its heading, no photos", async ({ page }) => {
   await open(page);
   expect(await add(page).evaluate((el) => el.querySelectorAll("svg").length)).toBe(1);
   const b = (await add(page).boundingBox())!;
   expect(b.height).toBeGreaterThanOrEqual(44);
   const head = (await page.getByRole("heading", { level: 2, name: "Additional media" }).boundingBox())!;
-  expect(Math.abs(b.x - head.x), "the square lines up with the heading").toBeLessThanOrEqual(2);
+  // Ellie, Dec 30: a heading starts where its box does, instead of being indented to what's in it.
+  const card = (await page.locator("[data-media]").evaluate((e) => { for (let n: Element | null = e; n; n = n.parentElement) if (getComputedStyle(n).backgroundColor === "rgb(255, 255, 255)") { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y }; } return null; }))!;
+  expect(Math.abs(card.x - head.x), "the heading lines up with the box").toBeLessThanOrEqual(1);
+  expect(Math.abs(b.x - card.x - (b.y - card.y)), "as far in as it is down").toBeLessThanOrEqual(4);
   await expect(page.locator("[data-media] img")).toHaveCount(0);
 });
 

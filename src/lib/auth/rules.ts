@@ -27,5 +27,18 @@ export const TRIES_RESET_MS = 60 * 60_000;
 export const MONTHLY = { read: 40, ask: 300 } as const;
 export type AiKind = keyof typeof MONTHLY;
 
-export const inviteMessage = (site: string, email: string) =>
-  `Come cook with me on Figg. Open ${site} and sign in with ${email}. To keep it on your phone, tap Share, then Add to Home Screen.`;
+/** The page after the # stays on the phone that opens the link, so the name in it is never sent anywhere. */
+export const inviteLink = (site: string, name: string | null) => (name ? `${site}/sign-in#hi=${encodeURIComponent(name)}` : site);
+
+/** The name in an invite's link, or null. Whatever is in there is only ever shown as words. */
+export function greetedName(hash: string): string | null {
+  const found = /^#hi=([^&]*)/.exec(hash);
+  try {
+    return found && cleanName(decodeURIComponent(found[1]));
+  } catch {
+    return null;
+  }
+}
+
+export const inviteMessage = (site: string, email: string, name: string | null = null) =>
+  `${name ? `Hi ${name}, come` : "Come"} cook with me on Figg. Open ${inviteLink(site, name)} and sign in with ${email}. To keep it on your phone, tap Share, then Add to Home Screen.`;

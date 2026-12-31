@@ -34,7 +34,7 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
   const max = start ? REVEAL : 0;
   const clamp = (v: number) => Math.max(min * 1.25, Math.min(max * 1.25, v));
   const rest = (v: number) => (v <= -REVEAL / 2 ? min : v >= REVEAL / 2 ? max : 0);
-  const round = clip ? "rounded-[20px]" : "rounded-[24px]";
+  const round = "rounded-xl"; // inside a 16px box
 
   const tile = (action: SwipeAction, side: "left" | "right") => {
     const shown = side === "left" ? x > 0 : x < 0;
