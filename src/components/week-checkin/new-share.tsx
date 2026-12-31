@@ -94,7 +94,7 @@ export function NewShare({ value, onChange }: { value: number; onChange(percent:
       </div>
       {/* The percent keeps under the handle, and an end's label makes way for it. At the ends that label says it all. */}
       <div aria-hidden className={css.labels}>
-        <span className={clsx(value === 0 && css.on, value > 0 && value < 30 && css.away, value === 30 && css.awayIfNarrow)}>Favorites</span>
+        <span className={clsx(value === 0 && css.on, value > 0 && value <= 30 && css.away, value === 40 && css.awayIfNarrow)}>Only favorites</span>
         <span className={clsx(value === 100 && css.on, value > 70 && value < 100 && css.away)}>All new</span>
         <div className="absolute inset-y-0" style={{ left: HALF, right: HALF }}>
           <span className={css.seat} style={{ transform: `translateX(${at}%)` }}>

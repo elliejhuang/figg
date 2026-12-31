@@ -122,8 +122,9 @@ for (const width of [320, 390])
     expect(Math.round(p.width)).toBe(width < 360 ? 56 : 76);
     expect(t.x).toBeGreaterThanOrEqual(p.x + p.width + 8);
     expect(t.x + t.width).toBeLessThanOrEqual(a.x + a.width - 19);
-    expect(f.x).toBeGreaterThanOrEqual(tabs.x + tabs.width);
+    // The fig that starts cooking is in the bottom right corner, under everything, since Dec 30.
+    expect(f.y).toBeGreaterThanOrEqual(tabs.y + tabs.height);
     expect(f.x + f.width).toBeLessThanOrEqual(a.x + a.width);
-    expect(Math.abs(f.y + f.height / 2 - (tabs.y + tabs.height / 2))).toBeLessThanOrEqual(1);
+    expect(f.y + f.height).toBeLessThanOrEqual(a.y + a.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });

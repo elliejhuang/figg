@@ -1,6 +1,6 @@
 .card {
   position: relative;
-  border-radius: 24px;
+  border-radius: 16px;
   background: #fff;
   padding: 10px 16px;
   cursor: grab;
@@ -89,7 +89,7 @@
 .labels .away {
   opacity: 0;
 }
-/* On the smallest phones the two would touch at 30%. */
+/* On the smallest phones the two would touch at 40%. */
 @media (max-width: 359px) {
   .labels .awayIfNarrow {
     opacity: 0;

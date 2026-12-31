@@ -6,7 +6,7 @@ import { Plate } from "../plate";
 import { RecipeImage } from "../recipe-image";
 import { plateFor } from "@/lib/plates";
 import { PERIOD_COLOR, PERIOD_LABEL } from "@/lib/plan/types";
-import type { MadeMeal } from "@/lib/plan/checkin";
+import type { MadeMeal, MissedMeal } from "@/lib/plan/checkin";
 import { SwipeCard } from "./swipe-card";
 
 export function Stars({ rating, small }: { rating: number; small?: boolean }) {
@@ -44,6 +44,30 @@ export function MealBody({ meal, rate = true }: {
         {meal.rating ? <span className="mt-1 flex"><Stars rating={meal.rating} /></span> : rate && <span className="mt-0.5 block text-[13px] leading-5 font-medium text-fig">Rate</span>}
       </span>
     </>
+  );
+}
+
+/** Says a meal wasn't made, wherever one is listed. Filled in, so it's the first thing seen (Ellie, Dec 30: "the skipped ones should be more obvious"). */
+export const NotMade = ({ swapped }: { swapped: boolean }) => (
+  <span className="inline-flex h-6 shrink-0 items-center rounded-lg bg-fig px-2 text-[13px] leading-5 font-medium text-white">{swapped ? "Swapped" : "Skipped"}</span>
+);
+
+/** One skipped or swapped meal of last week: gray where a made one has its meal's color. Tap it for the recipe. */
+export function MissedCard({ meal, onOpen }: { meal: MissedMeal; onOpen(): void }) {
+  const src = meal.photoUrl ?? meal.imageUrl;
+  return (
+    <button type="button" data-missed onClick={onOpen} className="flex w-full items-center gap-3 rounded-xl bg-card py-3 pr-5 pl-4 text-left focus-visible:outline-2 focus-visible:outline-ink">
+      <span aria-hidden className="relative isolate size-16 shrink-0 overflow-hidden rounded-full opacity-60 grayscale">
+        <Plate name={plateFor({ id: meal.recipeId ?? 0, plate: meal.plate })}>{src ? <RecipeImage src={src} sizes="64px" draggable={false} crop={meal.crop} /> : <FigPhoto />}</Plate>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
+        <span className="mt-1 flex items-center gap-2">
+          <NotMade swapped={!!meal.swappedFor} />
+          {meal.swappedFor && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">for {meal.swappedFor}</span>}
+        </span>
+      </span>
+    </button>
   );
 }
 

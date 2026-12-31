@@ -3,10 +3,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 import { FigPhoto } from "@/components/fig";
-import { Stars } from "@/components/week-checkin/made-card";
+import { Plate } from "@/components/plate";
+import { RecipeImage } from "@/components/recipe-image";
+import { NotMade, Stars } from "@/components/week-checkin/made-card";
 import { EASE, wantsLessMotion } from "@/lib/motion/curves";
 import { TabFig } from "./tab-fig";
 import { useSlidingPill } from "@/lib/motion/use-sliding-pill";
+import { plateFor } from "@/lib/plates";
 import { PERIOD_COLOR, PERIOD_LABEL, type DeckMeal } from "@/lib/plan/types";
 
 const TABS = [
@@ -110,25 +113,32 @@ const btn = "h-11 rounded-btn px-4 text-[15px] leading-5 font-medium focus-visib
 const heading = "px-1 text-[13px] leading-5 font-medium text-secondary";
 const quiet = `${btn} bg-card text-ink hover:bg-[#e9e9ee]`;
 
-/** A meal's round photo, name and day. Tap it for the recipe. */
-function Row({ meal, line, onOpen, end, children }: { meal: DeckMeal; line: string; onOpen(): void; end?: ReactNode; children?: ReactNode }) {
+/**
+ * One meal as a small card, in the colours and with the plate it has on Make (Ellie, Dec 30: "we should have the plates and
+ * like the edited photo in it", the day "above as like a little label"). One that wasn't made is gray, and says so.
+ */
+function Row({ meal, when, onOpen, rating, children }: { meal: DeckMeal; when: string; onOpen(): void; rating?: ReactNode; children: ReactNode }) {
+  const made = meal.status === "done";
+  const swapped = meal.status === "swapped";
   return (
-    <li className="py-2">
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-ink">
-          <span aria-hidden data-row-photo={meal.id} className="relative size-14 shrink-0 overflow-hidden rounded-full" style={{ backgroundColor: PERIOD_COLOR[meal.period] }}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- a thumbnail of her upload or an imported picture */}
-            {meal.imageUrl ? <img src={meal.imageUrl} alt="" className="size-full object-cover" /> : <FigPhoto />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">{meal.title}</span>
-            {meal.variant && <span className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
-            <span className="line-clamp-2 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{line}</span>
-          </span>
-        </button>
-        {end}
+    <li data-history={made ? "made" : meal.status} className={clsx("relative flex items-start gap-3 rounded-[24px] pt-4 pr-4 pb-1.5 pl-4 max-[359px]:gap-2 max-[359px]:px-3", !made && "bg-card")} style={made ? { backgroundColor: PERIOD_COLOR[meal.period] } : undefined}>
+      {/* The whole card opens the recipe; what's in it that does something else sits above this. */}
+      <button type="button" onClick={onOpen} aria-label={`${meal.title}, ${when}`} className="absolute inset-0 rounded-[24px] hover:bg-black/[0.03] focus-visible:outline-2 focus-visible:outline-ink" />
+      <span aria-hidden data-row-photo={meal.id} className={clsx("pointer-events-none relative isolate size-16 shrink-0 overflow-hidden rounded-full max-[359px]:size-12", !made && "opacity-60 grayscale")}>
+        <Plate name={plateFor({ id: meal.recipeId, plate: meal.plate })}>{meal.imageUrl ? <RecipeImage src={meal.imageUrl} sizes="64px" draggable={false} crop={meal.crop ?? undefined} /> : <FigPhoto />}</Plate>
+      </span>
+      <div className="pointer-events-none min-w-0 flex-1">
+        <div className="flex min-h-6 items-center justify-between gap-2">
+          <span className={clsx("min-w-0 text-[13px] leading-5 font-medium", made ? "text-fig" : "text-secondary")}>{when}</span>
+          {rating || <NotMade swapped={swapped} />}
+        </div>
+        <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">{meal.title}</span>
+        {meal.variant && <span className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
+        {swapped && <span className="line-clamp-2 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{meal.swappedFor ?? "Something else"} instead</span>}
+        <div className="flex flex-wrap items-center gap-x-5 max-[359px]:gap-x-3 [&>*]:pointer-events-auto [&>*]:relative">
+          {children}
+        </div>
       </div>
-      {children && <div className="flex gap-5 pl-[68px]">{children}</div>}
     </li>
   );
 }
@@ -136,7 +146,7 @@ function Row({ meal, line, onOpen, end, children }: { meal: DeckMeal; line: stri
 const Empty = ({ children }: { children: ReactNode }) => <p className="px-6 py-12 text-center text-[15px] leading-6 text-secondary">{children}</p>;
 
 const FIRST = 10; // meals from earlier weeks shown before "Show all"
-const text = "-my-1 flex h-11 items-center rounded-sm text-[13px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink disabled:opacity-50";
+const text = "flex h-11 items-center rounded-sm text-[13px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink disabled:opacity-50";
 
 /**
  * Ellie, Dec 26: "history can show both skipped and rated. The ones that say skip should just say like skipped instead of
@@ -168,15 +178,13 @@ export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRa
       <Row
         key={m.id}
         meal={m}
-        line={swapped ? `${when} · ${m.swappedFor ?? "Something else"} instead` : when}
+        when={when}
         onOpen={() => onOpen(m)}
-        end={
-          made ? (
-            <button type="button" onClick={() => onRate(m)} aria-label={`${m.rating ? "Change rating" : "Rate"}: ${m.title}`} className={m.rating ? "flex h-11 shrink-0 items-center rounded-btn px-1 focus-visible:outline-ink" : `${quiet} shrink-0`}>
+        rating={
+          made && (
+            <button type="button" onClick={() => onRate(m)} aria-label={`${m.rating ? "Change rating" : "Rate"}: ${m.title}`} className="pointer-events-auto relative -my-2.5 flex h-11 min-w-11 shrink-0 items-center justify-end rounded-sm text-[13px] leading-5 font-medium text-fig hover:text-ink focus-visible:outline-ink">
               {m.rating ? <Stars rating={m.rating} /> : "Rate"}
             </button>
-          ) : (
-            <span className="shrink-0 px-1 text-[13px] leading-5 text-secondary">{swapped ? "Swapped" : "Skipped"}</span>
           )
         }
       >
@@ -202,13 +210,13 @@ export function History({ meals, earlier, today, busy, canUndoSwap, onOpen, onRa
       {meals.length > 0 && (
         <section aria-label="This week" className="mt-6">
           <h2 className={heading}>This week</h2>
-          <ul className="px-1">{meals.map((m) => row(m, slot(m), true))}</ul>
+          <ul className="mt-2 space-y-2">{meals.map((m) => row(m, slot(m), true))}</ul>
         </section>
       )}
       {earlier.length > 0 && (
         <section aria-label="Earlier weeks" className="mt-6">
           <h2 className={heading}>Earlier weeks</h2>
-          <ul className="px-1">{shown.map((m) => row(m, `${utc(m.date, { month: "short", day: "numeric" })} · ${PERIOD_LABEL[m.period]}`, false))}</ul>
+          <ul className="mt-2 space-y-2">{shown.map((m) => row(m, `${utc(m.date, { month: "short", day: "numeric" })} · ${PERIOD_LABEL[m.period]}`, false))}</ul>
           {shown.length < earlier.length && (
             <button type="button" onClick={() => setAll(true)} className={`${quiet} mt-2 w-full`}>
               Show all {earlier.length}

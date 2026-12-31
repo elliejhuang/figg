@@ -454,13 +454,9 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
 
         {open && <span id={`${uid}-tap`} hidden>Opens the cooking screen</span>}
 
-        {/* The switch fills its row (Ellie, Dec 30: "make ingredients and steps full width"). Open, it makes room at the end for the
-            way into cooking, clear of the title. Only the open card has one, since every orb on the page keeps animating. */}
-        <div className="mx-5 mt-1 flex">
-          <DetailTabs label="Meal details" className="min-w-0 flex-1" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
-          <span className={clsx("relative h-11 shrink-0", open ? "w-12" : "w-0", !reduced && "transition-[width] duration-[260ms] ease-[cubic-bezier(0.23,1,0.32,1)]")}>
-            {open && <VoiceLink href={cookPage} label="Start cooking" onOpen={grow} size={36} className="wheel-fade absolute top-0 -right-1 size-11 focus-visible:outline-ink" />}
-          </span>
+        {/* Ellie, Dec 30: "make ingredients and steps full width". */}
+        <div className="mx-5 mt-1">
+          <DetailTabs label="Meal details" tab={tab} onTab={choose} panelId={open ? `${uid}-panel` : undefined} idFor={(t) => `${uid}-${t}`} />
         </div>
 
         {/* Ellie, Dec 30: "make it more clear when smthg is one vs 2 servings". Only on the open card, so the closed ones stay quiet. */}
@@ -480,9 +476,14 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
             </button>
           )}
           {/* Words, not an arrow (feedback r1: "I don't love the arrow"). */}
-          <button type="button" onClick={fold} className="flex h-11 w-full items-center justify-center rounded-none text-[13px] leading-5 text-fig hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">
-            Show less
-          </button>
+          <div className="relative">
+            <button type="button" onClick={fold} className="flex h-14 w-full items-center justify-center rounded-none text-[13px] leading-5 text-fig hover:bg-black/[0.04] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink">
+              Show less
+            </button>
+            {/* The way into cooking (Ellie, Dec 30: "should probably show up in bottom right corner instead of squishing the
+                ingredient steps"). Only the open card has one, since every orb on the page keeps animating. */}
+            {open && <VoiceLink href={cookPage} label="Start cooking" onOpen={grow} size={40} className="wheel-fade absolute right-3 bottom-2 size-12 focus-visible:outline-ink" />}
+          </div>
         </Collapse>
       </div>
       {/* Feedback r9: no buttons on the card, the swipes do it. Keyboards and VoiceOver can't swipe, so the same three

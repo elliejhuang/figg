@@ -40,7 +40,7 @@ export function ComingUp({ week, days, onDay, calendar, onCalendar }: Props) {
   const toggle = (mark: DayMark) => shown && onDay(shown, { ...plan, marks: MARKS.filter((m) => (m === mark) !== plan.marks.includes(m)) });
 
   return (
-    <div className="rounded-[24px] bg-white px-3 pt-3 pb-1">
+    <div className="rounded-2xl bg-white px-3 pt-3 pb-1">
       <div role="group" aria-label="The week ahead" className="grid grid-cols-7">
         {week
           ? week.map((iso) => <Day key={iso} iso={iso} plan={days[iso] ?? NOTHING} open={open === iso} onClick={() => tap(iso)} />)

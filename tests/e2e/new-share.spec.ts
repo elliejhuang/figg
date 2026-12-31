@@ -94,7 +94,7 @@ for (const width of [320, 390]) {
       await expect(slider(page)).toHaveValue(String(percent));
       await page.waitForTimeout(350);
       const shown = [];
-      for (const label of ["Favorites", `${percent}% new`, "All new"]) {
+      for (const label of ["Only favorites", `${percent}% new`, "All new"]) {
         const at = page.locator("[data-new-share]").getByText(label, { exact: true });
         if ((await at.evaluate((e) => getComputedStyle(e).opacity)) === "0") continue;
         // The words themselves, not the box they're centred in.

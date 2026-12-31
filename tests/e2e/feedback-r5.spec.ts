@@ -246,7 +246,7 @@ test("R5-9 'The undo should only appear after you do something', and goes away w
 const LEFT = "Leftover ingredients"; // round 6: "Ingredients for next week or like leftover ingredients"
 const OLD_LEFT = "What do you have left over that you want to use next week?";
 // Round 6: How / Leftover / Notes are the boxes' filler text now, and "Media" says "Additional media".
-const HEADS = ["Last week", "Try something new?", "Anything coming up?", "Other factors", "Additional media"];
+const HEADS = ["Last week", "How many new recipes?", "What’s happening next week?", "Other factors", "Additional media"];
 const KEY = "recipe-box:week-checkin@1";
 
 async function week(page: Page, saved?: unknown) {
@@ -506,21 +506,18 @@ test("R5-23 'the animation for opening the bottom sheet up can be a little bette
 test("R5-24 groceries: rows closer together, more side margin, less top margin", async ({ page }) => {
   await page.goto(`/groceries?list=week&${DS}`);
   await expect(page.getByRole("checkbox").first()).toBeVisible();
+  // Straight on the page since Dec 30, so everything is measured from the screen's edge.
   const m = await page.getByRole("checkbox").first().evaluate((el) => {
-    let sheet: HTMLElement | null = el.parentElement;
-    while (sheet && getComputedStyle(sheet).backgroundColor !== "rgb(255, 255, 255)") sheet = sheet.parentElement;
-    const s = sheet!.getBoundingClientRect();
-    const t = sheet!.querySelector("h1, input")!.getBoundingClientRect();
-    const rows = [...sheet!.querySelectorAll("li")].map((l) => l.getBoundingClientRect());
-    return { left: s.left, right: innerWidth - s.right, top: s.top, title: t.top - s.top, inner: t.left - s.left, row: Math.max(...rows.map((r) => r.height)), first: rows[0].top, last: rows.at(-1)!.bottom, n: rows.length };
+    const main = el.closest("main")!;
+    const t = main.querySelector("h1, input")!.getBoundingClientRect();
+    const rows = [...main.querySelectorAll("li")].map((l) => l.getBoundingClientRect());
+    return { left: t.left, right: innerWidth - rows[0].right, title: t.top, row: Math.max(...rows.map((r) => r.height)), first: rows[0].top, last: rows.at(-1)!.bottom, n: rows.length };
   });
   expect(m.row, "row height").toBeLessThanOrEqual(46);
   expect(m.row, "still a full tap target").toBeGreaterThanOrEqual(44);
-  expect(m.left).toBeGreaterThanOrEqual(16);
-  expect(m.right).toBeGreaterThanOrEqual(16);
-  expect(m.top, "top margin no bigger than the sides").toBeLessThanOrEqual(m.left);
-  expect(m.title, "inside: top no bigger than the side").toBeLessThanOrEqual(m.inner);
-  expect(m.inner).toBeGreaterThanOrEqual(20);
+  expect(m.left).toBeGreaterThanOrEqual(24);
+  expect(m.right, "a row reaches a little past its words").toBeGreaterThanOrEqual(12);
+  expect(m.title, "top margin no bigger than the sides").toBeLessThanOrEqual(m.left);
   // The seeded week: 5 items in 4 aisles, all visible without scrolling far.
   expect((m.last - m.first) / m.n, "px per item, headers included").toBeLessThanOrEqual(74);
 });

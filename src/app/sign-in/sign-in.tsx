@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { PeekingFig } from "@/components/peeking-fig";
 import { saveName, sendCode, signIn } from "@/lib/auth/actions";
 import { forgetDevice } from "@/lib/auth/device";
-import { CODE_EVERY_MS } from "@/lib/auth/rules";
+import { CODE_EVERY_MS, greetedName } from "@/lib/auth/rules";
 
 type Step = "email" | "code" | "name";
 
@@ -13,6 +13,8 @@ export function Enter({ next }: { next: string }) {
   useEffect(() => window.location.replace(next), [next]);
   return null;
 }
+
+const noChanges = () => () => {};
 
 /** Email, then the code that was sent to it, then a name the first time. */
 export function SignIn({ next, start }: { next: string; start: Step }) {
@@ -24,6 +26,9 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
   const [canResend, setCanResend] = useState(false);
   const [sends, setSends] = useState(0);
   const field = useRef<HTMLInputElement>(null);
+  // Ellie, Dec 30: a friend gets "like a hi blank sign into Figg". Only from the invite's own link: bringing a name up once an
+  // email is typed would tell anyone who's invited.
+  const hi = useSyncExternalStore(noChanges, () => greetedName(window.location.hash), () => null);
 
   useEffect(forgetDevice, []);
   useEffect(() => field.current?.focus(), [step]);
@@ -33,9 +38,9 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
     return () => clearTimeout(t);
   }, [sends]);
 
-  const go = (to: Step) => {
+  const go = (to: Step, filledIn = "") => {
     setStep(to);
-    setValue("");
+    setValue(filledIn);
     setError(null);
   };
   // Same as <Enter>, which the page also shows by itself once there's someone with a name.
@@ -67,18 +72,20 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
     if (step === "email") return void send();
     if (step === "name") return void run(() => saveName(value), enter);
     let named = false;
+    let invitedAs = "";
     void run(
       async () => {
         const result = await signIn(email, value);
         named = !!result.named;
+        invitedAs = result.name ?? "";
         return result;
       },
-      () => (named ? enter() : go("name")),
+      () => (named ? enter() : go("name", invitedAs)),
     );
   };
 
   const words = {
-    email: { title: "Sign in to Figg", hint: "Figg is invite only for now.", label: "Email", button: "Email me a code" },
+    email: { title: hi ? `Hi ${hi}, sign in to Figg` : "Sign in to Figg", hint: hi ? "Thanks for testing Figg! Use the email you were invited with." : "Figg is invite only for now.", label: "Email", button: "Email me a code" },
     code: { title: "Check your email", hint: `If ${email.trim()} is invited, a code is on its way.`, label: "Code", button: "Sign in" },
     name: { title: "What’s your name?", hint: "This is how friends will know you.", label: "Name", button: "Start cooking" },
   }[step];
@@ -89,7 +96,7 @@ export function SignIn({ next, start }: { next: string; start: Step }) {
         {/* Smaller beside the code, which has more under it: the words stay clear of the fig on a short phone. */}
         <PeekingFig size={step === "code" ? "min(110vw, 50svh, 40rem)" : "min(150vw, 75svh, 40rem)"} />
       </div>
-      <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">{words.title}</h1>
+      <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em] [overflow-wrap:anywhere]">{words.title}</h1>
       <p className="mt-1 text-[15px] leading-5 text-fig [overflow-wrap:anywhere]">{words.hint}</p>
 
       <form onSubmit={submit} noValidate className="mt-6">

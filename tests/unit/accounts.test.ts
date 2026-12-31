@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { swapDevice } from "@/lib/auth/device";
-import { cleanCode, cleanEmail, cleanName } from "@/lib/auth/rules";
+import { cleanCode, cleanEmail, cleanName, greetedName, inviteLink, inviteMessage } from "@/lib/auth/rules";
 
 function phone(start: Record<string, string>) {
   const m = new Map(Object.entries(start));
@@ -30,4 +30,13 @@ test("emails, codes and names as people type them", () => {
   for (const bad of ["12345", "abcdef", ""]) assert.equal(cleanCode(bad), null);
   assert.equal(cleanName("  Sam   Lee "), "Sam Lee");
   assert.equal(cleanName("   "), null);
+});
+
+test("an invite's link says hi by name, and only ever a name", () => {
+  const hash = (name: string) => new URL(inviteLink("https://figg.test", name)).hash;
+  for (const name of ["Ana", "Ana María O’Neil", "José & Sam", "小明"]) assert.equal(greetedName(hash(name)), name);
+  assert.equal(inviteLink("https://figg.test", null), "https://figg.test");
+  for (const nobody of ["", "#", "#hi=", "#hi=%20", "#hi=%E0%A4%A", "#other=Ana"]) assert.ok(!greetedName(nobody), nobody);
+  assert.match(inviteMessage("https://figg.test", "ana@example.com", "Ana"), /^Hi Ana, come cook with me/);
+  assert.match(inviteMessage("https://figg.test", "ana@example.com"), /^Come cook with me/);
 });

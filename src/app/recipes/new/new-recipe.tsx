@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Camera, ChevronLeft, Link2, Loader2, Type } from "lucide-react";
+import { ChevronLeft, Link2, Loader2 } from "lucide-react";
+import { AddWayFace, addWayClass } from "@/components/add-way";
 import { EMPTY_DRAFT, RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
 import { ImportClient, readPhoto, toDraft } from "../import/import-client";
 import type { LearnedFoods } from "@/lib/nutrition";
@@ -173,18 +174,15 @@ export function NewRecipe({
           <div className="mb-3.5 hidden grid-cols-3 gap-1.5 sm:grid">
             <label
               htmlFor={DESKTOP_SCAN_INPUT_ID}
-              className="chip cursor-pointer justify-center gap-1.5 !px-2 !text-[13px]"
+              className={addWayClass("photo")}
             >
-              <Camera size={14} strokeWidth={2.2} />
-              Scan photo
+              <AddWayFace way="photo">Scan photo</AddWayFace>
             </label>
-            <Link href="/recipes/import?mode=text" className="chip justify-center gap-1.5 !px-2 !text-[13px]">
-              <Type size={14} strokeWidth={2.2} />
-              Paste text
+            <Link href="/recipes/import?mode=text" className={addWayClass("text")}>
+              <AddWayFace way="text" />
             </Link>
-            <Link href="/recipes/import" className="chip justify-center gap-1.5 !px-2 !text-[13px]">
-              <Link2 size={14} strokeWidth={2.2} />
-              Paste link
+            <Link href="/recipes/import" className={addWayClass("link")}>
+              <AddWayFace way="link">Paste link</AddWayFace>
             </Link>
           </div>
         }
@@ -204,6 +202,9 @@ export function NewRecipe({
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/30 sm:hidden"
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="import-sheet"
             onClick={(e) => e.stopPropagation()}
             className="flex w-full flex-col gap-2 rounded-t-[28px] bg-white px-5 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom))] shadow-[0_-20px_60px_rgba(0,0,0,0.25)]"
           >
@@ -221,33 +222,33 @@ export function NewRecipe({
                   <ChevronLeft size={20} strokeWidth={1.75} />
                 </button>
               )}
-              <h2 className="text-[20px] leading-7 font-medium">{SHEET_TITLE[step]}</h2>
+              <h2 id="import-sheet" className="text-[20px] leading-7 font-medium">{SHEET_TITLE[step]}</h2>
             </div>
 
             {step === "menu" && (
               <>
                 <label
                   htmlFor={SCAN_INPUT_ID}
-                  className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-card px-4 py-3.5 text-[15px] font-semibold"
+                  data-add-way="photo"
+                  className={addWayClass("photo")}
                 >
-                  <Camera size={16} strokeWidth={2.2} />
-                  Scan a photo
+                  <AddWayFace way="photo" />
                 </label>
                 <button
                   type="button"
                   onClick={() => setStep("link")}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-card px-4 py-3.5 text-[15px] font-semibold"
+                  data-add-way="link"
+                  className={addWayClass("link")}
                 >
-                  <Link2 size={16} strokeWidth={2.2} />
-                  Paste a link
+                  <AddWayFace way="link" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setStep("text")}
-                  className="flex items-center justify-center gap-2 rounded-2xl bg-card px-4 py-3.5 text-[15px] font-semibold"
+                  data-add-way="text"
+                  className={addWayClass("text")}
                 >
-                  <Type size={16} strokeWidth={2.2} />
-                  Paste text
+                  <AddWayFace way="text" />
                 </button>
               </>
             )}

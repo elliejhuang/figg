@@ -36,8 +36,11 @@ export async function sendCode(rawEmail: string): Promise<Result> {
   return {};
 }
 
-/** Checks the code and signs this device in. `named` says whether they've told us their name yet. */
-export async function signIn(rawEmail: string, rawCode: string): Promise<Result & { named?: boolean }> {
+/**
+ * Checks the code and signs this device in. `named` says whether they've told us their name yet. If not, `name` is what they
+ * were invited as, for them to keep or change. Nobody gets it without the code.
+ */
+export async function signIn(rawEmail: string, rawCode: string): Promise<Result & { named?: boolean; name?: string }> {
   if (!accountsOn()) return { error: "Accounts aren’t switched on." };
   const wrong = { error: "That code didn’t work. Check it, or send a new one." };
   const email = cleanEmail(rawEmail);
@@ -51,11 +54,13 @@ export async function signIn(rawEmail: string, rawCode: string): Promise<Result 
     .returning();
   if (!person || !(await codeIsRight(email, code))) return wrong;
 
+  // The name an invite came with was somebody else's idea of it, so it isn't theirs until they say so.
+  const invitedAs = person.joinedAt === null && person.invitedById !== null ? person.name : null;
   const now = new Date();
   const token = newToken();
   const expiresAt = new Date(now.getTime() + SESSION_DAYS * 86_400_000);
   await db.transaction(async (tx) => {
-    await tx.update(people).set({ joinedAt: person.joinedAt ?? now, codeTries: 0, codeSentAt: null }).where(eq(people.id, person.id));
+    await tx.update(people).set({ joinedAt: person.joinedAt ?? now, codeTries: 0, codeSentAt: null, ...(invitedAs && { name: null }) }).where(eq(people.id, person.id));
     await tx.delete(sessions).where(and(eq(sessions.personId, person.id), lt(sessions.expiresAt, now)));
     await tx.insert(sessions).values({ tokenHash: hashToken(token), personId: person.id, expiresAt });
   });
@@ -66,7 +71,7 @@ export async function signIn(rawEmail: string, rawCode: string): Promise<Result 
     path: "/",
     maxAge: SESSION_DAYS * 86_400,
   });
-  return { named: !!person.name };
+  return invitedAs ? { named: false, name: invitedAs } : { named: !!person.name };
 }
 
 /** The one thing here that works without accounts too: the profile has a name either way. */
@@ -90,12 +95,12 @@ export async function signOut(): Promise<void> {
 }
 
 /** Lets that email in. Nothing is sent: whoever invites them passes on the message themselves. */
-export async function invite(rawEmail: string): Promise<Result> {
+export async function invite(rawEmail: string, rawName = ""): Promise<Result> {
   const person = await signedIn();
   if (!person?.canInvite) return { error: "You can’t invite people." };
   const email = cleanEmail(rawEmail);
   if (!email) return { error: "Check the email address." };
-  const [added] = await db.insert(people).values({ email, invitedById: person.id }).onConflictDoNothing().returning({ id: people.id });
+  const [added] = await db.insert(people).values({ email, name: cleanName(rawName), invitedById: person.id }).onConflictDoNothing().returning({ id: people.id });
   if (!added) return { error: "That email is already invited." };
   revalidatePath("/account");
   return {};

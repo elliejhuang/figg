@@ -120,8 +120,8 @@ test("the fig and About me on the account page are the ones Plan next week uses"
   await expect(page.getByRole("heading", { name: "Edit profile" })).toBeVisible();
 
   await expect(page.getByRole("button", { name: /^Recipe history/ })).toHaveCount(0);
-  await page.getByLabel("Name").fill("Ana Maria");
-  await page.getByLabel("Name").press("Enter");
+  await page.getByLabel("Name", { exact: true }).fill("Ana Maria");
+  await page.getByLabel("Name", { exact: true }).press("Enter");
   await expect(page.getByText("Name saved")).toBeVisible();
   await page.getByRole("button", { name: /^Goals/ }).click();
   await page.getByRole("button", { name: "Build muscle" }).click();

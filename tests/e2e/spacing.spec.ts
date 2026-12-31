@@ -36,12 +36,12 @@ for (const path of ["/?", "/groceries?list=week&"]) {
     await page.goto(`${path}${DS}`);
     const bar = page.locator("[data-tab-bar] > div > div");
     await expect(bar).toBeVisible();
-    await expect(page.locator("main article, main [data-ground] > .bg-white").last()).toBeVisible();
+    await expect(page.locator("main article, main li").last()).toBeVisible();
     // The room under the last item, less what the tab bar stands in.
     const room = await page.evaluate(() => {
       const bar = document.querySelector("[data-tab-bar] > div > div")!.getBoundingClientRect();
       const pads = (el: Element | null): number => (el && el !== document.body ? parseFloat(getComputedStyle(el).paddingBottom) + parseFloat(getComputedStyle(el).marginBottom) + pads(el.parentElement) : 0);
-      const last = [...document.querySelectorAll("main article, main [data-ground] > .bg-white")].at(-1)!;
+      const last = [...document.querySelectorAll("main article, main li")].at(-1)!;
       return pads(last.parentElement) - (innerHeight - bar.top);
     });
     expect(room).toBeGreaterThanOrEqual(24);

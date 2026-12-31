@@ -17,7 +17,7 @@ export type WheelRecipe = { recipeId: number; title: string; periods: string[]; 
 export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; /** "+ oranges" */ variant?: string | null; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; recipeId?: number; inRotation?: boolean } & Look;
 
 /** What she didn't cook: skipped, or swapped (and for what). */
-export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null };
+export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; recipeId?: number; photoUrl?: string | null } & Look;
 /** One rating she gave, from any week. */
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
 /** One time she made (or rated) something, in any week. */

@@ -12,7 +12,6 @@ test.beforeEach(() => reseed());
 
 /** The icon's colours replaced lemon and sky (Ellie, Dec 26, PR 39). */
 const BLUSH = "rgb(251, 218, 221)";
-const SAGE = "rgb(221, 232, 208)";
 
 async function plan(page: Page) {
   await pinClock(page);
@@ -174,30 +173,23 @@ async function groceries(page: Page) {
   await expect(page.getByRole("checkbox").first()).toBeVisible();
 }
 
-test("R1-8a groceries: sage page (blue until Dec 26) with a white rounded sheet inset from the sides", async ({ page }) => {
+test("R1-8a groceries: a plain white page, the list set in from the sides (on a sheet over sage until Dec 30)", async ({ page }) => {
   await groceries(page);
-  const sheet = await page.getByRole("checkbox").first().evaluate((el) => {
-    // Nearest ancestor with an opaque white background is the sheet.
-    for (let n = el.parentElement; n; n = n.parentElement) {
-      const s = getComputedStyle(n);
-      if (s.backgroundColor === "rgb(255, 255, 255)") {
-        const r = n.getBoundingClientRect();
-        let bg = "";
-        for (let p = n.parentElement; p; p = p.parentElement) {
-          const c = getComputedStyle(p).backgroundColor;
-          if (c && c !== "rgba(0, 0, 0, 0)") { bg = c; break; }
-        }
-        if (!bg) bg = getComputedStyle(document.body).backgroundColor;
-        return { left: r.left, right: innerWidth - r.right, radius: parseFloat(s.borderTopLeftRadius), bg };
-      }
+  const look = await page.getByRole("checkbox").first().evaluate((el) => {
+    const grounds: string[] = [];
+    for (let n: Element | null = el.closest("li")!.parentElement; n; n = n.parentElement) {
+      const c = getComputedStyle(n).backgroundColor;
+      if (c !== "rgba(0, 0, 0, 0)") grounds.push(c);
     }
-    return null;
+    // A row reaches a little past its words, for the swipe and the tap.
+    const row = el.closest("li")!.getBoundingClientRect();
+    const words = document.createRange();
+    words.selectNodeContents(el.closest("section")!.querySelector("h2, h3")!);
+    return { grounds: [...new Set(grounds)], left: words.getBoundingClientRect().left, right: innerWidth - row.right };
   });
-  expect(sheet).not.toBeNull();
-  expect(sheet!.left).toBeGreaterThanOrEqual(8);
-  expect(sheet!.right).toBeGreaterThanOrEqual(8);
-  expect(sheet!.radius).toBeGreaterThanOrEqual(16);
-  expect(sheet!.bg).toBe(SAGE);
+  expect(look.grounds).toEqual(["rgb(255, 255, 255)"]);
+  expect(look.left).toBeGreaterThanOrEqual(24);
+  expect(look.right).toBeGreaterThanOrEqual(12);
 });
 
 test("R1-8b groceries: no back arrow, no edit/delete list menu, a Clear button instead", async ({ page }) => {
