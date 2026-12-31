@@ -64,10 +64,10 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
   /** Opened after a meal, from its rating or once it's on the wheel: asks for changes, opens on the steps, and can't be deleted, which would take the meal just made with it. */
   tweaking?: "rated" | "added";
   /**
-   * The time it was made that it was opened from. Shows the day and its stars; tapping them closes the recipe and calls `onRate`.
+   * The time it was made that it was opened from. Shows the day and its stars; tapping them closes the recipe and calls `onRate`. `onWheel` when it isn't on the wheel yet.
    * Can't be deleted from here either: that would take every time it was made with it.
    */
-  made?: { date: string; rating: number | null; onRate(): void };
+  made?: { date: string; rating: number | null; onRate(): void; onWheel?(): void };
   onClose(): void;
 }) {
   const { id } = recipe;
@@ -85,14 +85,15 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
   const panel = useRef<HTMLDivElement>(null);
   const start = useRef<{ y: number; flick: ReturnType<typeof createFlick>; from: number } | null>(null);
   const closing = useRef(false);
-  const rateNext = useRef(false);
+  // What opens once it has slid away.
+  const next = useRef<(() => void) | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const ownPhoto = () => panel.current?.querySelector<HTMLElement>("[data-recipe-photo]") ?? null;
   const finish = () => {
     clearTimeout(timer.current);
     onClose();
-    if (rateNext.current) made?.onRate();
+    next.current?.();
   };
   const close = () => {
     if (closing.current) return;
@@ -508,13 +509,26 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onClose }: {
               type="button"
               aria-label={`${made.rating ? "Change rating" : "Rate"}: ${title}`}
               onClick={() => {
-                rateNext.current = true;
+                next.current = made.onRate;
                 close();
               }}
               className="mt-4 flex min-h-12 w-full items-center gap-2 rounded-btn bg-white/60 px-4 text-left text-[15px] leading-5 font-medium text-ink hover:bg-white/80 focus-visible:outline-ink"
             >
               <span className="flex-1">Made {new Date(`${made.date}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>
               {made.rating ? <Stars rating={made.rating} /> : <span className="text-fig">Rate</span>}
+              <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0 text-fig" />
+            </button>
+          )}
+          {made?.onWheel && (
+            <button
+              type="button"
+              onClick={() => {
+                next.current = made.onWheel;
+                close();
+              }}
+              className="mt-2 flex min-h-12 w-full items-center gap-2 rounded-btn bg-white/60 px-4 text-left text-[15px] leading-5 font-medium text-ink hover:bg-white/80 focus-visible:outline-ink"
+            >
+              <span className="flex-1">Add to your wheel</span>
               <ChevronRight aria-hidden size={20} strokeWidth={1.75} className="shrink-0 text-fig" />
             </button>
           )}
