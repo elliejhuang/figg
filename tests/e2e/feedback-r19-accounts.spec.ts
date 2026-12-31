@@ -43,14 +43,13 @@ test("R19-19 inviting asks for their name, and the message and link carry it", a
 
 test("R19-19b the link greets them by name, and the name is ready to keep", async ({ page }) => {
   await page.goto("/sign-in#hi=Ben");
-  await expect(page.getByRole("heading", { name: "Hi Ben, sign in to Figg" })).toBeVisible();
-  await expect(page.getByText(/Thanks for testing Figg/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Hi Ben,\s+Welcome to Figg!$/ })).toBeVisible();
   await code(page, "ben@example.com");
   await expect(page.getByRole("heading", { name: "What’s your name?" })).toBeVisible();
   await expect(page.getByLabel("Name")).toHaveValue("Ben");
   await page.getByLabel("Name").fill("Benji");
-  await page.getByRole("button", { name: "Start cooking" }).click();
-  await expect(page.locator("[data-tab-bar]")).toBeVisible();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(page).toHaveURL(/\/welcome/);
   expect(sql("select name from people where email = 'ben@example.com'")).toBe("Benji");
 });
 

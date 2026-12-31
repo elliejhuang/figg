@@ -503,7 +503,7 @@ test("R5-23 'the animation for opening the bottom sheet up can be a little bette
 
 /* ------------------------------------------------------------- Groceries --- */
 
-test("R5-24 groceries: rows closer together, more side margin, less top margin", async ({ page }) => {
+test("R5-24 groceries: rows closer together, more side margin, a top margin a little bigger than the sides", async ({ page }) => {
   await page.goto(`/groceries?list=week&${DS}`);
   await expect(page.getByRole("checkbox").first()).toBeVisible();
   // Straight on the page since Dec 30, so everything is measured from the screen's edge.
@@ -517,7 +517,9 @@ test("R5-24 groceries: rows closer together, more side margin, less top margin",
   expect(m.row, "still a full tap target").toBeGreaterThanOrEqual(44);
   expect(m.left).toBeGreaterThanOrEqual(24);
   expect(m.right, "a row reaches a little past its words").toBeGreaterThanOrEqual(12);
-  expect(m.title, "top margin no bigger than the sides").toBeLessThanOrEqual(m.left);
+  // Ellie, Dec 31: "not large enough top margin", so more than the sides now, but not a gap.
+  expect(m.title, "top margin").toBeGreaterThan(m.left);
+  expect(m.title, "top margin").toBeLessThanOrEqual(m.left * 1.75);
   // The seeded week: 5 items in 4 aisles, all visible without scrolling far.
   expect((m.last - m.first) / m.n, "px per item, headers included").toBeLessThanOrEqual(74);
 });

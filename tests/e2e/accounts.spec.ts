@@ -35,7 +35,7 @@ async function signIn(page: Page, email: string, name?: string) {
   if (!name) return;
   await expect(page.getByRole("heading", { name: "What’s your name?" })).toBeVisible();
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Start cooking" }).click();
+  await page.getByRole("button", { name: "Next", exact: true }).click();
 }
 
 test("signed out, every page goes to sign in, and a stranger learns nothing", async ({ page, request }) => {
@@ -81,7 +81,8 @@ test("the first person signs in to everything they had, and a friend starts with
 
   // Ben, on the same phone.
   await signIn(page, "ben@example.com", "Ben");
-  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page).toHaveURL(/\/welcome$/); // shown round first
+  await page.goto("/");
   await expect(page.locator("[data-tab-bar]")).toBeVisible();
   await expect(page.getByText("Veggie scramble on rye")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("recipe-box:voice-log@1"))).toBeNull();

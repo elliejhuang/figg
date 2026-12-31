@@ -41,4 +41,4 @@ export function greetedName(hash: string): string | null {
 }
 
 export const inviteMessage = (site: string, email: string, name: string | null = null) =>
-  `${name ? `Hi ${name}, come` : "Come"} cook with me on Figg. Open ${inviteLink(site, name)} and sign in with ${email}. To keep it on your phone, tap Share, then Add to Home Screen.`;
+  `${name ? `Hi ${name},\n` : ""}Welcome to Figg! Open ${inviteLink(site, name)} and sign in with ${email}. To keep it on your phone, tap Share, then Add to Home Screen.`;

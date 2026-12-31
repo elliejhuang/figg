@@ -1,10 +1,12 @@
 import { MealDeck } from "@/components/deck";
-import { NoMeals, PlanReminder } from "@/components/deck/plan-next-week";
+import { PlanReminder } from "@/components/deck/plan-next-week";
 import { TopBar } from "@/components/deck/top-bar";
 import { TodayView } from "@/components/today-view";
 import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel, splitOut, undoSplit } from "@/lib/plan/actions";
 import { getCookedMeal, getDeckData, getRotationRecipeIds, isOnWheel } from "@/lib/plan/server";
-import { listRecipes } from "@/lib/queries";
+import { dealPlate } from "@/lib/plates";
+import { getLearnedFoods, listRecipes } from "@/lib/queries";
+import { photosEnabled } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +20,9 @@ const COOKED_ACTIONS = { rate: rateMeal, saveToWheel };
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; cooked?: string }>;
+  searchParams: Promise<{ view?: string; cooked?: string; add?: string }>;
 }) {
-  const { view, cooked } = await searchParams;
+  const { view, cooked, add } = await searchParams;
 
   if (view === "recipes") {
     const rotation = await getRotationRecipeIds();
@@ -29,7 +31,7 @@ export default async function HomePage({
       <>
         {/* Feedback r1: the h1 lives in the wheel view now ("Recipes for dinner"), so no title in the corner. */}
         {/* Feedback r1b: the "Add recipe" button moved onto the orbit as a + tile. */}
-        <TodayView recipes={recipes} />
+        <TodayView recipes={recipes} adding={add === "1"} uploadsEnabled={photosEnabled()} learnedFoods={await getLearnedFoods()} plate={dealPlate()} />
       </>
     );
   }
@@ -40,7 +42,6 @@ export default async function HomePage({
       <div className="mx-auto max-w-md">
         <TopBar title="Plan" action="import" reminding />
         <PlanReminder when="first" />
-        <NoMeals title="No week yet">Your meals show up here once you’ve planned a week.</NoMeals>
       </div>
     );
   }

@@ -20,7 +20,7 @@ const SAYS = {
   /** Everything in it is made or skipped. */
   done: ["Ready for next week?", "Let’s make it delicious"],
   /** There has never been one. */
-  first: ["Plan your first week", "Let’s make it delicious"],
+  first: ["Let’s plan your first week", "Tell Claude what you like to eat"],
 } as const;
 
 /**

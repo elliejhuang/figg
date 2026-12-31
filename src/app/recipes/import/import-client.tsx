@@ -9,10 +9,8 @@ import { RecipeEditor, type EditorDraft } from "@/components/recipe-editor";
 import type { PlateName } from "@/lib/plates";
 import type { ImportedRecipe } from "@/lib/import-recipe";
 import type { LearnedFoods } from "@/lib/nutrition";
-import { slotsFromLines } from "@/lib/slots";
-import { parseIngredientLine } from "@/lib/parse-ingredient";
+import { readPhoto, tidyScan, toDraft } from "@/lib/read-recipe";
 import { pastedImage, scanText } from "@/lib/scan-text";
-import { shrinkPhoto } from "@/lib/shrink-photo";
 
 export function ImportClient({
   initialUrl,
@@ -285,7 +283,7 @@ export function ImportClient({
               setError(null);
             }}
             data-add-way="link"
-            className={addWayClass("link")}
+            className={addWayClass()}
           >
             <AddWayFace way="link" />
           </button>
@@ -297,7 +295,7 @@ export function ImportClient({
               setError(null);
             }}
             data-add-way="text"
-            className={addWayClass("text")}
+            className={addWayClass()}
           >
             <AddWayFace way="text" />
           </button>
@@ -306,7 +304,7 @@ export function ImportClient({
           onClick={() => fileRef.current?.click()}
           disabled={scanning !== null || loading}
           data-add-way="photo"
-          className={addWayClass("photo", "disabled:opacity-60")}
+          className={addWayClass("disabled:opacity-60")}
         >
           <AddWayFace way="photo" busy={scanning !== null}>{scanning !== null ? readingLabel(scanning) : undefined}</AddWayFace>
         </button>
@@ -329,57 +327,4 @@ export function ImportClient({
 /** Claude reads the photo in one go, so there's a percentage only on the device. */
 function readingLabel(fraction: number) {
   return fraction > 0 ? `Reading the photo… ${Math.round(fraction * 100)}%` : "Reading the photo…";
-}
-
-/**
- * Asks the server to read the photo with Claude. `fallback` means it couldn't
- * (not set up, unreachable, an image type it won't take), so the device
- * should read it instead; otherwise the error is the answer.
- */
-export async function readPhoto(
-  image: File,
-): Promise<{ recipe: ImportedRecipe } | { recipe?: undefined; fallback: boolean; error: string }> {
-  const form = new FormData();
-  // About 1,600 px on the long side is as much as the model looks at.
-  form.set("image", await shrinkPhoto(image, 1600));
-  try {
-    const response = await fetch("/api/scan", { method: "POST", body: form });
-    const data = await response.json().catch(() => ({}));
-    if (response.ok && data.recipe) return { recipe: data.recipe as ImportedRecipe };
-    return { fallback: data.fallback ?? response.status >= 500, error: data.error ?? "Couldn't read that photo." };
-  } catch {
-    return { fallback: true, error: "Couldn't read that photo." };
-  }
-}
-
-export function toDraft(recipe: ImportedRecipe): EditorDraft {
-  return {
-    title: recipe.title,
-    imageUrl: recipe.imageUrl ?? null,
-    sourceUrl: recipe.sourceUrl,
-    sourceName: recipe.sourceName ?? null,
-    servings: recipe.servings,
-    prepMinutes: recipe.prepMinutes,
-    cookMinutes: recipe.cookMinutes,
-    tags: recipe.tags,
-    notes: "",
-    method: recipe.stepLines.join("\n"),
-    nutrition: recipe.nutrition,
-    nutritionSource: recipe.nutrition ? "imported" : null,
-    mealPeriods: [],
-    // One ingredient per line, no swaps yet — add them in the editor.
-    slots: slotsFromLines(recipe.ingredientLines, (line) => parseIngredientLine(line).name || line),
-  };
-}
-
-/**
- * OCR often drops the space after a leading amount ("1lemon"). Put it back —
- * "200 g" parses the same as "200g", so nothing that was right goes wrong.
- */
-function tidyScan(text: string): string {
-  return text
-    .split("\n")
-    .map((line) => line.replace(/^(\s*[\d½¼¾⅓⅔⅛]+(?:[./]\d+)?)(?=[A-Za-z])/, "$1 "))
-    .join("\n")
-    .trim();
 }

@@ -82,14 +82,6 @@ export function NewShare({ value, onChange }: { value: number; onChange(percent:
         onChange={(e) => set(Number(e.target.value))}
         className="pointer-events-none absolute inset-0 size-full opacity-0"
       />
-      {/* The percent rides over the handle, so what the two ends mean always shows. At the ends their labels say it all. */}
-      <div aria-hidden className={css.over}>
-        <div className="absolute inset-y-0" style={{ left: HALF, right: HALF }}>
-          <span className={css.seat} style={{ transform: `translateX(${at}%)` }}>
-            <span className={clsx(css.percent, (value === 0 || value === 100) && css.away)}>{value}% new</span>
-          </span>
-        </div>
-      </div>
       <div aria-hidden className="relative h-11">
         <div className={css.line}>
           <span className={css.fill} style={{ transform: `translateX(calc(${at}% + ${HALF - (at * HALF) / 50}px))` }} />
@@ -100,9 +92,16 @@ export function NewShare({ value, onChange }: { value: number; onChange(percent:
           </span>
         </div>
       </div>
+      {/* The percent keeps under the handle, and an end's words make way as it comes (Ellie, Dec 31: "i liked how it faded into
+          the labels"). At the ends those words say it all. */}
       <div aria-hidden className={css.labels}>
-        <span className={clsx(value === 0 && css.on)}>Only favorites</span>
-        <span className={clsx(value === 100 && css.on)}>All new</span>
+        <span className={clsx(value === 0 && css.on, value > 0 && value <= 30 && css.away, value === 40 && css.awayIfNarrow)}>All favorites</span>
+        <span className={clsx(value === 100 && css.on, value > 70 && value < 100 && css.away)}>All new</span>
+        <div className="absolute inset-y-0" style={{ left: HALF, right: HALF }}>
+          <span className={css.seat} style={{ transform: `translateX(${at}%)` }}>
+            <span className={clsx(css.percent, (value === 0 || value === 100) && css.away)}>{value}% new</span>
+          </span>
+        </div>
       </div>
     </div>
   );

@@ -300,6 +300,28 @@ export function ProfileTop({ back, action, look, children }: { back: React.React
   );
 }
 
+/** The top of a first visit: her colour behind the words, and her fig, big, half on it and half on the white below, as it will be on her profile. */
+export function WelcomeTop({ children }: { children: React.ReactNode }) {
+  const look = { fig: useFig(), plate: usePlate() };
+  const known = useKnown();
+  return (
+    <header
+      data-page-color
+      className="relative -mx-5 -mt-[calc(1.25rem+env(safe-area-inset-top))] pt-[calc(1.25rem+env(safe-area-inset-top))] text-center transition-colors duration-200 [--pic:clamp(120px,24svh,220px)] sm:mt-0 sm:rounded-t-[28px] sm:pt-5"
+      style={known ? { backgroundColor: pageColor(look.fig) } : undefined}
+    >
+      <div className="px-5 pb-[calc(var(--pic)/2+16px)]">{children}</div>
+      <div className="relative h-[calc(var(--pic)/2+8px)] rounded-t-[28px] bg-white">
+        <span aria-hidden data-profile-photo className="absolute -top-[calc(var(--pic)/2)] left-1/2 -ml-[calc(var(--pic)/2)] size-(--pic) rounded-full bg-white p-1">
+          <span className={clsx("relative isolate flex size-full items-center justify-center overflow-hidden rounded-full transition-opacity duration-200", !known && "opacity-0")}>
+            <FaceOf look={look} peeking />
+          </span>
+        </span>
+      </div>
+    </header>
+  );
+}
+
 /** Edit profile and Following: grey on the white. Ellie, Dec 28: "make the grey slightly more visible". */
 export const onWhite = "h-11 min-w-0 flex-1 items-center justify-center rounded-btn bg-pill px-3 text-[15px] leading-5 font-medium text-ink hover:bg-strong focus-visible:outline-ink";
 /** The back button on the colour is white. */

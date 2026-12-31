@@ -307,7 +307,8 @@ function SingleList({
         </button>
       )}
       <div>
-        <div className="flex items-start justify-between gap-3">
+        {/* Ellie, Dec 31: "not large enough top margin". */}
+        <div className={clsx("mb-4 flex items-start justify-between gap-3", !onBack && "pt-4")}>
           <div className="min-w-0 flex-1">
             {list.isAuto ? (
               <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em]">{shownName}</h1>
