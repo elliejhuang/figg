@@ -15,7 +15,7 @@ Live (PR #84, Dec 30): from Ellie's "Make it more clear when smthg is one vs 2 s
 - Only what's shown is divided (`src/lib/portion.ts`). What's saved is still the whole recipe, so nothing was rewritten, nothing drifts from rounding, and groceries and leftovers still count the whole batch. In the recipe sheet a typed amount is for what's shown, and is saved multiplied back up.
 - The cooking screen counts servings, ½, 1, 2, 4 and the whole recipe, and opens at 1. The steps keep their words, so where they're for more servings than are being made, the heading says "for all 2 servings".
 - "That page" was read as the cooking screen's Ingredients. What's crossed off is kept on the phone with her place in the recipe.
-- Tests: `tests/unit/portion.test.ts`, `feedback-r18-servings.spec.ts`. Five locked tests expect a recipe for 4 to show and save the amounts as typed (R8-10, R8-11, R9-r3, R9-r7, r6d "bug 2"). They pass when that recipe makes 1, so they need their amounts updated.
+- Tests: `tests/unit/portion.test.ts`, `feedback-r18-servings.spec.ts`. The five older tests that expected full amounts from a recipe for 4 now expect amounts for 1 (R8-10, R8-11, R9-r3, R9-r7, r6d "bug 2").
 
 Live (PR #83, Dec 30), from Ellie's Dec 30 list:
 - "Add it to your wheel?" has the plates and Adjust photo (Ellie: "should be able to choose plate & adjust photo when adding to wheel"), both saved to the recipe as they're changed, and a back arrow to the rating. It shows the recipe's main photo, because that's the one the crop belongs to.

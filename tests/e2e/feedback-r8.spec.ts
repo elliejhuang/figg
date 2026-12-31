@@ -236,7 +236,8 @@ test("R8-10 'make it so it's always editable': no Edit button; name, amount, ing
   await d.getByRole("textbox", { name: "Step" }).first().fill("Heat the oven to 230C.");
   await d.getByRole("button", { name: "Close" }).click();
   await expect.poll(() => sql(`select title from recipes where id = ${id()}`)).toBe("Lemon herb chicken");
-  await expect.poll(raws).toContain("6 cloves smoked garlic");
+  // Typed for 1 serving, saved for the 4 it makes (Ellie, Dec 30).
+  await expect.poll(raws).toContain("24 cloves smoked garlic");
   expect(raws().split(";")).toHaveLength(5);
   await expect.poll(() => sql(`select split_part(method, chr(10), 1) from recipes where id = ${id()}`)).toBe("Heat the oven to 230C.");
   expect(sql(`select array_length(string_to_array(method, chr(10)), 1) from recipes where id = ${id()}`)).toBe("4");
@@ -247,7 +248,8 @@ test("R8-11 the last line of each tab is blank: typing there adds; emptying a li
   const add = d.getByRole("textbox", { name: "Add an ingredient" });
   await add.fill("2 sprigs thyme");
   await add.press("Enter");
-  await expect.poll(raws).toMatch(/2 sprigs thyme$/);
+  // Typed for 1 serving, saved for the 4 it makes (Ellie, Dec 30).
+  await expect.poll(raws).toMatch(/;8 sprigs thyme$/);
   const garlic = d.getByRole("listitem").filter({ has: page.locator("input, textarea") }).nth(2);
   await garlic.getByRole("textbox", { name: "Ingredient" }).fill("");
   await garlic.getByRole("textbox", { name: "Ingredient" }).blur();
