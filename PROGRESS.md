@@ -4,12 +4,12 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2026-12-31
-**Live version:** `main` after PR #88, deployed on Vercel.
+**Last updated:** 2027-01-01
+**Live version:** `main` after the voice PR that follows #89, deployed on Vercel.
 
 ## Now
 
-In review (branch `voice-iphone`, Dec 31, night): voice that can be counted on in the iPhone app. It needs the app reinstalled (`ios/install.sh`); the website alone doesn't change. No database change.
+Live (the voice PR after #89, Jan 1): voice that can be counted on in the iPhone app. It needs the app reinstalled (`ios/install.sh`); the website alone doesn't change. No database change.
 
 - **The timer rings with the phone locked.** The app sets a real iPhone alarm (AlarmKit, iOS 26 and up; a notification before that) 2 seconds after the page's own ring, and takes it back if Figg is on the screen (`ios/MyTable/PhoneTimer.swift`, `lib/voice/phone-app.ts`).
 - **The mic stays open between phrases** and keeps the last 1.5 seconds, so a first word isn't cut (`MicFeed.swift`). It closes 12 seconds after voice mode is left. If it can't be opened twice, the old way is used until the page reloads.
@@ -18,7 +18,7 @@ In review (branch `voice-iphone`, Dec 31, night): voice that can be counted on i
 - Checked in the simulator: the alarm on a locked screen, setting it again, clearing it, and that the open mic starts. The simulator can't recognise speech, so hearing words, "stop" over a reply, loudness and AirPods still need a real phone.
 - Tests: `tests/unit/ios-bridge.test.ts`, `tests/unit/phone-timer.test.ts`.
 
-In review (branch `week-and-voice`, Dec 31, evening), from Ellie's answers that night. No database change.
+Live (PR #89, Jan 1), from Ellie's answers on the night of Dec 31. No database change.
 
 - **Don't plan again** lists the No more dishes, in About me on Edit profile and on Plan next week, so one can be taken back after its meal has left Last week. `judgeListed` saves by the dish's name, since its meal may be gone.
 - **The plan uses food up.** Claude is asked to plan leftovers and food that spoils first and to say what a meal uses (`uses_up` in the pasted plan, read from `plan_weeks.raw`). The card says "Uses your spinach"; a swapped-in meal doesn't. Food that spoils fast goes in the first half of the week. Claude isn't asked to say why it picked anything ("I don't want to say why. That's unnecessary").
