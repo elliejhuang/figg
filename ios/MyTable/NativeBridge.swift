@@ -477,7 +477,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
         // Her choice, since it turns everything in the headphones to phone-call quality.
         if headsetMic { options.insert(.allowBluetoothHFP) }
-        if session.category != .playAndRecord || session.categoryOptions != options {
+        let now = session.categoryOptions
+        if session.category != .playAndRecord || !now.contains(.defaultToSpeaker) || now.contains(.allowBluetoothHFP) != headsetMic {
             try session.setCategory(.playAndRecord, mode: .default, options: options)
         }
         try session.setActive(true, options: .notifyOthersOnDeactivation)
