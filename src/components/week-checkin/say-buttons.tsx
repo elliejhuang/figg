@@ -21,8 +21,8 @@ export const saySwipes = (onSay: (say: Say) => void): SwipeAction[] => SAYS.map(
  */
 export function SayButtons({ title, now, until, says, onSay }: { title: string; now: Say | null; until?: string | null; /** Words of its own instead. */ says?: string; onSay(say: Say): void }) {
   return (
-    // As wide as the card, with the words under the title: past the plate and its gap, except on the smallest phones. Only the buttons stop a tap from opening the card.
-    <div role="group" aria-label={`Plan ${title} again?`} className="pointer-events-none relative z-10 -mt-2 -mr-1 -mb-1 flex w-full items-center gap-1 pl-[76px] max-[359px]:pl-0">
+    // As wide as the card, with the words under the title: past the plate and its gap, except on phones, where they need the room. Only the buttons stop a tap from opening the card.
+    <div role="group" aria-label={`Plan ${title} again?`} className="pointer-events-none relative z-10 -mt-2 -mr-1 -mb-1 flex w-full items-center gap-1 pl-[76px] max-[479px]:pl-0">
       <span data-says className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-5 font-medium text-fig [overflow-wrap:anywhere]">{says ?? sayLabel(now, until)}</span>
       {SAYS.map(({ say, name, Icon }) => (
         <button
