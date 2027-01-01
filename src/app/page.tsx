@@ -2,7 +2,7 @@ import { MealDeck } from "@/components/deck";
 import { PlanReminder } from "@/components/deck/plan-next-week";
 import { TopBar } from "@/components/deck/top-bar";
 import { TodayView } from "@/components/today-view";
-import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, rateMeal, saveToWheel, splitOut, undoSplit, judgeMeal } from "@/lib/plan/actions";
+import { deckAgain, deckDone, deckPutBack, deckRestore, deckSkip, deckSwap, deckUnagain, deckUndo, deckWhy, rateMeal, saveToWheel, splitOut, undoSplit, judgeMeal } from "@/lib/plan/actions";
 import { getCookedMeal, getDeckData, getRotationRecipeIds, hasMade, isOnWheel } from "@/lib/plan/server";
 import { getMyFace } from "@/lib/friends/server";
 import { dealPlate } from "@/lib/plates";
@@ -11,7 +11,7 @@ import { photosEnabled } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-const DECK_ACTIONS = { done: deckDone, skip: deckSkip, swap: deckSwap, restore: deckRestore, putBack: deckPutBack, undo: deckUndo, again: deckAgain, unagain: deckUnagain, split: splitOut, unsplit: undoSplit, judge: judgeMeal };
+const DECK_ACTIONS = { done: deckDone, skip: deckSkip, why: deckWhy, swap: deckSwap, restore: deckRestore, putBack: deckPutBack, undo: deckUndo, again: deckAgain, unagain: deckUnagain, split: splitOut, unsplit: undoSplit, judge: judgeMeal };
 const COOKED_ACTIONS = { rate: rateMeal, saveToWheel };
 
 /**

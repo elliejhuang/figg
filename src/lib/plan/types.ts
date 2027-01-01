@@ -90,6 +90,8 @@ export type DeckMeal = {
   macros: PlanMacros;
   /** Title of the meal this is leftovers of, if any: "Leftover beef skillet". */
   leftoverOf: string | null;
+  /** Her leftovers this meal uses up, as Claude named them: "spinach". */
+  uses?: string[];
   imageUrl: string | null;
   /** The plate picked for the recipe, if any. */
   plate?: string | null;
@@ -178,13 +180,15 @@ export type DeckActions = {
   /** Takes that copy out again, unless it has been made or skipped since. */
   unagain?(copyId: number): Promise<void>;
   /** Undoes a restore: skipped or swapped out again, in its old place. */
-  putBack(mealId: number, place: { date: string; position: number }): Promise<void>;
+  putBack(mealId: number, place: { date: string; position: number; /** Why it was skipped. */ why?: string | null }): Promise<void>;
   /** Reverts the most recent done/skip/swap. */
   undo(mealId: number): Promise<void>;
   /** A variant that isn't one after all becomes a recipe of its own. Hands back that recipe's id. */
   split?(mealId: number): Promise<number>;
   /** Whether this meal's dish should be planned again. Null leaves it to the stars. Hands back what it was before, for Undo. */
   judge?(mealId: number, verdict: Verdict | null): Promise<Verdict | null>;
+  /** Why a skipped meal was skipped, in one of SKIP_REASONS, or null to take it back. */
+  why?(mealId: number, reason: string | null): Promise<void>;
   /** Undoes a split: back to being a variant, and the recipe it made is gone. */
   unsplit?(recipeId: number): Promise<void>;
 };
@@ -194,6 +198,8 @@ export type LastNote = { text: string; date: string };
 
 /** Why a dish shouldn't come back. Claude is told in these words. */
 export const NO_REASONS = ["Didn’t like it", "Sick of it", "Too much work", "Not filling"] as const;
+/** Why a meal was skipped, if she says. It says nothing against the dish. Kept in the skipped meal's own note. */
+export const SKIP_REASONS = ["No time", "Not feeling it", "Missing something"] as const;
 /** Said outright about a dish, by a tap. It wins over the stars. */
 export type Verdict = { verdict: "again" | "no"; reasons: string[]; note: string };
 export type DishVerdict = Verdict & { /** lib/dish-key */ key: string; title: string };

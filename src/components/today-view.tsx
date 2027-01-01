@@ -215,7 +215,7 @@ function MealPicker({ value, onChange }: { value: MealWord; onChange: (w: MealWo
         aria-controls={open ? id : undefined}
         onClick={() => setOpen((o) => !o)}
         // Feedback r1: a flat pale pill, no border, outline or shadow.
-        className="inline-flex items-center gap-1 rounded-xl border-0 bg-blush py-0.5 pr-2 pl-2.5 text-ink shadow-none outline-none hover:bg-blush-deep focus-visible:ring-2 focus-visible:ring-ink"
+        className="relative inline-flex items-center gap-1 rounded-xl border-0 bg-blush py-0.5 pr-2 pl-2.5 text-ink shadow-none outline-none before:absolute before:-inset-x-1 before:-inset-y-1 hover:bg-blush-deep focus-visible:ring-2 focus-visible:ring-ink"
       >
         {/* The same icon as in the menu (Ellie, Dec 27). */}
         <FoodIcon name={current.key} size={26} className="shrink-0" />

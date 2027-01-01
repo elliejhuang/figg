@@ -9,6 +9,17 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+In review (branch `week-and-voice`, Dec 31, evening), from Ellie's answers that night. No database change.
+
+- **Don't plan again** lists the No more dishes, in About me on Edit profile and on Plan next week, so one can be taken back after its meal has left Last week. `judgeListed` saves by the dish's name, since its meal may be gone.
+- **The plan uses food up.** Claude is asked to plan leftovers and food that spoils first and to say what a meal uses (`uses_up` in the pasted plan, read from `plan_weeks.raw`). The card says "Uses your spinach"; a swapped-in meal doesn't. Food that spoils fast goes in the first half of the week. Claude isn't asked to say why it picked anything ("I don't want to say why. That's unnecessary").
+- **Claude gets the full history,** one line a dish (`historyLines`): when, how often, stars and what was skipped ("it should have like a full history, Claude, of my meals, even if it's condensed").
+- **Skipping offers a quick reason** in the message that was there already. It's kept in the skipped meal's `plan_meals.note`. A skipped meal never goes straight to made, so a reason can't turn into a cooking note.
+- **From using Figg for a full test week:** Last week has one card a dish ("Made 2×, skipped once (no time)") where it asked about the same dish four times; a leftover counts as the dish it's from everywhere; "Not now" on the wheel question is remembered for 60 days (`lib/plan/not-now.ts`).
+- Checked with the longest and oddest content on 22 screens at 320, 390 and 1280px: nothing scrolls sideways. axe finds nothing serious except the wheel, whose options hold links; it's fully usable by keyboard. Pinch zoom is off on purpose (`layout.tsx`).
+- Plans come in by copy and paste. Ellie doesn't want the Claude connector, so nothing new is built for it.
+- Tests: `feedback-r21.spec.ts`, `tests/unit/smarter-week.test.ts`, R20-12 in `feedback-r20b.spec.ts`.
+
 Live (PR #88, Dec 31), the rest of Ellie's Dec 31 list. `drizzle/0020_no_more.sql` only adds: a table for what each person said about a dish (`dish_verdicts`) and `plan_weeks.is_log`. **It has to run on the live database before this is merged,** because Plan reads both.
 
 - Skipping says only "Skipped", with Undo and "Don't give me this again". That opens a sheet with the dish's name and "Why?" (reasons and a note, both optional), and nothing is swapped in. Swapping offers the same for the meal that left. Back saves nothing, and Done has an Undo.
@@ -16,7 +27,6 @@ Live (PR #88, Dec 31), the rest of Ellie's Dec 31 list. `drizzle/0020_no_more.sq
 - Only what she says is saved. A dish with nothing saved follows its stars, so a better rating later brings it back. What Claude is told, by copy and through the connector, uses the same rule (`noMore` in `lib/checkin.ts`), and a No more dish isn't offered as a swap.
 - "I made this" is on every recipe, with a plan or without. Without one, the meal goes in a hidden week (`is_log`, one per person) that never counts as the plan. It shows on the profile and to friends like any other.
 - Someone new sees three first steps under the wheel until they're done: their fig, first recipe, first meal made. Following isn't one.
-- Not built: once a dish has left Last week, there's no page that lists the No more ones and lets her change her mind.
 - Tests: `feedback-r20b.spec.ts`, `tests/unit/no-more.test.ts`, and R20-17 (first steps) in `feedback-r20-accounts.spec.ts`. R2-2 allows the taller cards.
 
 Live (PR #87, Dec 31), the part of Ellie's Dec 31 list that needs no change to the database.

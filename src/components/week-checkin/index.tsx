@@ -10,12 +10,12 @@ import Link from "next/link";
 import { ChevronLeft, Droplet, Flower2, Leaf, Moon, Snowflake, Sprout, Sun, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { copyMessage } from "@/lib/copy-message";
-import { judgeMeal, rateMeal, saveToWheel } from "@/lib/plan/actions";
+import { judgeDishListed, judgeMeal, rateMeal, saveToWheel } from "@/lib/plan/actions";
 import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin-actions";
 import { CLAUDE_URL, COPY_TITLE, awaitsReply, pastedOnTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
   AUTO, CYCLE, SEASONS, buildCopyText, dishOf, localDay, noMore, pastWords, ratingsOf, seasonOf, weekWords,
-  type HistoryMeal, type LastWeek, type MadeMeal, type MissedMeal, type WeekNote, type WeekWords, type WheelRecipe,
+  type HistoryMeal, type LastWeek, type MadeMeal, type MissedMeal, type NoMore, type WeekNote, type WeekWords, type WheelRecipe,
 } from "@/lib/plan/checkin";
 import { setDay, weekAhead } from "@/lib/plan/coming-up";
 import { PERIOD_COLOR, type CookedMeal, type DishVerdict } from "@/lib/plan/types";
@@ -25,6 +25,7 @@ import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
 import { ComingUp } from "./coming-up";
+import { verdictFor } from "./no-more-list";
 import { NewShare } from "./new-share";
 import { PastNotes } from "./past-notes";
 import { useSavedCheckin } from "./use-saved-checkin";
@@ -219,6 +220,13 @@ export function WeekCheckin() {
       if (mine === changes.current) put(was);
     });
   };
+  /** The same from About me, for a dish that may have left Last week. Waits for the save, which the list shows itself. */
+  const judgeListed = async (d: NoMore, no: boolean) => {
+    const next = verdictFor(d, no);
+    changes.current++;
+    await judgeDishListed(d.title, next);
+    setRest((all) => ({ ...all, verdicts: [...(all.verdicts ?? []).filter((x) => x.key !== d.key), ...(next ? [{ ...next, key: d.key, title: d.title }] : [])] }));
+  };
   const lastMeals = (
     <>
       <LastMeals
@@ -231,7 +239,7 @@ export function WeekCheckin() {
           if (m.recipeId === undefined) return;
           setRecipe("rating" in m ? m : { recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
         }}
-        onRemove={(id) => patch({ leftOut: [...latest.current.leftOut, id] })}
+        onRemove={(ids) => patch({ leftOut: [...latest.current.leftOut, ...ids] })}
       />
       <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
     </>
@@ -247,7 +255,7 @@ export function WeekCheckin() {
       </Link>
       <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Plan next week</h1>
 
-      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} />
+      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={lastFailed ? undefined : { dishes: meals && noMore(ratingsOf(history), rest.verdicts, state.leftOut), onJudge: judgeListed }} />
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (

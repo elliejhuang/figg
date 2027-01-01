@@ -70,6 +70,8 @@ const meal = dish.extend({
   period: z.enum(PLAN_PERIODS),
   leftover_of: z.string().nullable().optional(),
   rotation: z.boolean().optional().default(false),
+  // Never worth refusing a whole week over.
+  uses_up: z.array(z.string()).nullish().catch(null),
   alternates: z.array(dish).optional().default([]),
 });
 
@@ -233,4 +235,26 @@ export function dayTotals(week: PlanWeek) {
     days.set(m.date, d);
   }
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** A food in a few words. One that runs on stops at a comma or a whole word. */
+const shortFood = (f: string) => (f.length <= 40 ? f : f.slice(0, 41).replace(/(?:,.*|\s+\S*)$/, "").slice(0, 40));
+
+/** Which of her leftovers each meal uses up, by the meal's id, from the reply as it was pasted. */
+export function usesUp(raw: string): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const json = extractJson(raw);
+  if (!json?.includes('"uses_up"')) return out;
+  let meals: unknown;
+  try {
+    meals = (JSON.parse(json) as { meals?: unknown }).meals;
+  } catch {
+    return out;
+  }
+  for (const m of Array.isArray(meals) ? (meals as { id?: unknown; uses_up?: unknown }[]) : []) {
+    if (typeof m?.id !== "string" || !Array.isArray(m.uses_up)) continue;
+    const foods = m.uses_up.flatMap((f) => (typeof f === "string" && f.trim() ? [shortFood(f.trim())] : [])).slice(0, 4);
+    if (foods.length) out.set(m.id, foods);
+  }
+  return out;
 }

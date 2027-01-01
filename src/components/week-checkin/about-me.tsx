@@ -3,10 +3,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Activity, Bean, Bike, ChevronDown, Dumbbell, Flame, Footprints, Leaf, Moon, Mountain, Pencil, Scale, Soup, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
-import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type WheelRecipe } from "@/lib/plan/checkin";
+import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type NoMore, type WheelRecipe } from "@/lib/plan/checkin";
 import { Fold } from "./fold";
 import { History } from "./history";
 import { ProfilePicture } from "../profile-picture";
+import { NoMoreList } from "./no-more-list";
 import { HealthRow, SyncedRow, UseHealth, useHealth } from "./health-row";
 import { fieldTitle } from "./styles";
 
@@ -115,11 +116,12 @@ function Chip({ look: { Icon, color }, on, children, ...rest }: { look: Look; on
 }
 
 /** A field that opens its choices underneath. Folded, what's chosen sits under its name. */
-function PickRow({ id, label, chosen, count, children, startOpen = false }: { id: string; label: string; chosen?: React.ReactNode; /** How many are inside, beside the arrow. */ count?: number; children: React.ReactNode; startOpen?: boolean }) {
+function PickRow({ id, label, chosen, count, children, startOpen = false }: { id: string; label: string; chosen?: React.ReactNode; /** How many are inside, beside the arrow. */ count?: number; /** Or given how many times it was opened, for what starts afresh each time. */ children: React.ReactNode | ((times: number) => React.ReactNode); startOpen?: boolean }) {
   const [open, setOpen] = useState(startOpen);
+  const [times, setTimes] = useState(0);
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="block w-full rounded-xl py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { if (!open) setTimes((n) => n + 1); setOpen(!open); }} className="block w-full rounded-btn py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
         {/* The arrow stays level with the name; what's chosen has the whole row under them. */}
         <span className="flex items-center justify-between gap-4">
           <span className={name}>{label}</span>{" "}
@@ -131,7 +133,7 @@ function PickRow({ id, label, chosen, count, children, startOpen = false }: { id
         {!open && chosen && <span className="mt-2 block">{chosen}</span>}
       </button>
       <Fold id={id} open={open}>
-        <div className="pt-1 pb-5">{children}</div>
+        <div className="pt-1 pb-5">{typeof children === "function" ? children(times) : children}</div>
       </Fold>
     </div>
   );
@@ -156,7 +158,7 @@ function Tile({ look: { Icon, color }, on, label, about, ...rest }: { look: Look
  * Feedback r6: "About me", one rounded box that drops open (white since Dec 27, on a purple page). Her fig is beside it. Goals, activity, weight and
  * food are the same kind of row; goals and activity open to icon tiles.
  */
-export function AboutMe({ state, patch, bare = false, brief = false, made: recipes }: {
+export function AboutMe({ state, patch, bare = false, brief = false, made: recipes, noMore }: {
   state: CheckinState;
   patch(p: Partial<CheckinState>): void;
   /** Only the fields, straight on the page for Account, under her fig and name (Ellie, Dec 27: no label, no gray box, nothing to fold except the goals she hasn't picked). */
@@ -165,6 +167,8 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
   brief?: boolean;
   /** "Recipe history", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
+  /** What Claude won't plan. Missing on a first visit. The row is there before its dishes are, so nothing moves under a tap. */
+  noMore?: { dishes: NoMore[] | null; onJudge(d: NoMore, no: boolean): Promise<void> };
 }) {
   const [open, setOpen] = useState(false);
   const [moreGoals, setMoreGoals] = useState(brief);
@@ -328,7 +332,7 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
         {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
       </div>}
       {/* Ellie, Dec 28: these "feel like they should be text boxes, not text lines", on Edit profile and Plan next week. */}
-      <div className={clsx("flex flex-col gap-4 pt-3.5", !bare && "pb-5")}>
+      <div className={clsx("flex flex-col gap-4 pt-3.5", (!bare || noMore) && "pb-5")}>
         {FOOD.map(([label, key, hint]) => (
           <label key={key} className="block cursor-text">
             <span className={name}>{label}</span>
@@ -336,6 +340,9 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
           </label>
         ))}
       </div>
+      {noMore && <PickRow id="no-more-panel" label="Don’t plan again" count={noMore.dishes?.length}>
+        {(times) => noMore.dishes && <NoMoreList key={times} dishes={noMore.dishes} onJudge={noMore.onJudge} />}
+      </PickRow>}
       {recipes && list && <PickRow id="history-panel" label="Recipe history" count={total}>
         <History list={list} onEdit={recipes.onEdit} onOpen={recipes.onOpen} onDelete={(title) => patch(deleteRecipe(state, recipes.history, title))} onPutBack={() => patch(putBackRecipes(state, recipes.history))} />
       </PickRow>}
