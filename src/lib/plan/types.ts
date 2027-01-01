@@ -180,7 +180,7 @@ export type DeckActions = {
   /** Takes that copy out again, unless it has been made or skipped since. */
   unagain?(copyId: number): Promise<void>;
   /** Undoes a restore: skipped or swapped out again, in its old place. */
-  putBack(mealId: number, place: { date: string; position: number }): Promise<void>;
+  putBack(mealId: number, place: { date: string; position: number; /** Why it was skipped. */ why?: string | null }): Promise<void>;
   /** Reverts the most recent done/skip/swap. */
   undo(mealId: number): Promise<void>;
   /** A variant that isn't one after all becomes a recipe of its own. Hands back that recipe's id. */

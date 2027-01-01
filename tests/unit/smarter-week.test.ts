@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { historyLines, type HistoryMeal, type Skip } from "@/lib/plan/checkin";
+import { dishKey } from "@/lib/dish-key";
 import { usesUp } from "@/lib/plan/format";
 
 const made = (id: number, title: string, date: string, rating: number | null = null, period = "dinner") =>
@@ -27,6 +28,8 @@ test("history: what she left out or deleted stays out, and a long one is cut at 
   assert.equal(lines.length, 150);
   assert.ok(lines[0].includes("Dish number 220x"));
   assert.equal(historyLines([made(7, "Soup", "2026-12-01")], [], { leftOut: [7], deleted: [] }).length, 0);
+  // One she only ever skipped has no meal to leave out, so deleting it is what hides it.
+  assert.equal(historyLines([], [skip("Baked cod", "2026-12-01")], { leftOut: [], deleted: [dishKey("Baked cod")] }).length, 0);
 });
 
 test("history: a name with line breaks in it can't add lines of its own", () => {

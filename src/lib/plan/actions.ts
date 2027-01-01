@@ -61,7 +61,7 @@ export async function deckRestore(mealId: number, date: string) {
   revalidatePath("/");
 }
 
-export async function deckPutBack(mealId: number, place: { date: string; position: number }) {
+export async function deckPutBack(mealId: number, place: { date: string; position: number; why?: string | null }) {
   await putBackMeal(mealId, place);
   revalidatePath("/");
 }

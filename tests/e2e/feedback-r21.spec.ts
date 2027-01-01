@@ -100,7 +100,7 @@ for (const at of ["/account", "/plan/import"]) {
 
 test("R21-1 a switch that doesn't save goes back and says so", async ({ page }) => {
   disliked();
-  await page.goto("/account");
+  await page.goto(`/account?${DS}`);
   await page.getByRole("button", { name: /^Don’t plan again/ }).click();
   await page.route("**/account*", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
   const group = page.getByRole("radiogroup", { name: "Plan Liver and onions again?" });
@@ -110,7 +110,7 @@ test("R21-1 a switch that doesn't save goes back and says so", async ({ page }) 
 });
 
 test("R21-1 with nothing on the list, it says what goes there", async ({ page }) => {
-  await page.goto("/account");
+  await page.goto(`/account?${DS}`);
   await page.getByRole("button", { name: /^Don’t plan again/ }).click();
   await expect(page.getByText("Nothing here. Meals you say No more to show up here.")).toBeVisible();
   expect(verdicts()).toBe("");
@@ -125,10 +125,19 @@ test("R21-2 a card says which leftovers it uses, until it's swapped", async ({ p
   await expect(card.locator("[data-meal-uses]")).toHaveText("Uses your spinach and brown rice");
   await expect(page.locator("[data-meal-uses]")).toHaveCount(2);
   await shot(page, "uses");
+  // The save is held back, so this is the card itself and not the page's next data.
+  let save = () => {};
+  const held = new Promise<void>((done) => (save = done));
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
   await card.getByRole("button", { name: "Swap" }).press("Enter");
   await page.locator("[data-swap-option]").filter({ hasText: /Overnight oats|Lentil soup|Tuna white bean|Turkey taco/ }).first().getByRole("button").click();
   await expect(message(page)).toContainText("Swapped");
-  await expect(page.locator("[data-meal-uses]")).toHaveCount(1);
+  await page.waitForTimeout(800);
+  expect(await page.locator("[data-meal-uses]").allInnerTexts()).toEqual(["Uses your feta"]);
+  save();
 });
 
 /* ------------------------------------------------------------------ Skipping --- */
@@ -169,6 +178,8 @@ test("R21-3 History shows the reason, and making the meal after all forgets it",
   await expect(row).toContainText("Skipped");
   await row.getByRole("button", { name: "Make today" }).click();
   await expect.poll(note).toBe("|queued");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(note, "undone, it's skipped for the same reason").toBe("Missing something|skipped");
 });
 
 test("R21-3 Undo forgets the reason too, and swapping asks for none", async ({ page }) => {
@@ -206,9 +217,24 @@ test("R21-4 Claude gets the whole history, condensed, with the reasons", async (
   expect(line(title("mon-snack"))).toMatch(/: skipped 1×, last [A-Z][a-z]{2} \d+ \(no time\)$/);
   expect(history.at(-1), "oldest last").toContain("Sardine bake");
   expect(text).toMatch(new RegExp(`${title("mon-snack").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — skipped \\(no time\\)`));
-  expect(text).toContain('"uses_up"');
+  expect(text).toContain("Use up my leftovers in the first two days of the week. On each meal that uses one, name it in \"uses_up\"");
+  expect(text).toMatch(/fresh food that spoils fast, .* in the first half of the week/);
+  expect(text).toMatch(/If I said why I skipped it, go by that: "no time" means I still want it.*"missing something" means plan it again.*"not feeling it" means give it a rest/);
+  expect(text).toMatch(/"My meal history", if listed above, is everything I've made or skipped\. Don't bring back a dinner from the last three weeks/);
   // Ellie, Dec 31: "I don't want to say why. That's unnecessary."
   expect(text).not.toMatch(/say why you|explain why/i);
+});
+
+test("R21-4 a dish taken off the list is out of the copy at once", async ({ page }) => {
+  disliked();
+  await checkin(page);
+  const told = (t: string) => t.split("Plan my next week from this")[0];
+  expect(told(await copied(page))).toContain("Liver and onions");
+  await page.getByRole("button", { name: "About me", exact: true }).click();
+  await page.getByRole("button", { name: /^Don’t plan again/ }).click();
+  await page.getByRole("radiogroup", { name: "Plan Liver and onions again?" }).getByRole("radio", { name: "See again" }).click();
+  await expect.poll(verdicts).not.toContain("liver");
+  await expect.poll(async () => told(await copied(page))).not.toContain("Liver and onions");
 });
 
 /* ------------------------------------------------------------- Small phones --- */
@@ -239,7 +265,7 @@ test("R21-6 Last week has one card for a dish, which says how often and is left 
   const group = page.getByRole("radiogroup", { name: `Plan ${again} again?` });
   await expect(group).toHaveCount(1);
   const card = last.locator("li").filter({ has: group });
-  await expect(card.locator("[data-often]")).toHaveText("Made 2×, skipped once");
+  await expect(card.locator("[data-often]")).toHaveText("Made 2×, skipped once (no time)");
   await expect(card.getByRole("img", { name: "5 out of 5 stars" }), "the newest stars").toBeVisible();
   await expect(last.locator("[data-missed]").filter({ hasText: title("mon-snack") }).locator("[data-often]")).toHaveText("2×");
   if (process.env.SHOTS) await last.screenshot({ path: `${process.env.SHOTS}/last-week-dishes.png` });
@@ -251,6 +277,23 @@ test("R21-6 Last week has one card for a dish, which says how often and is left 
   await card.getByRole("button", { name: "Remove" }).click();
   await expect(card.locator("[data-often]"), "only the time it was skipped is left").toHaveCount(0);
   await expect(card).toContainText("Skipped");
+});
+
+test("R21-6 a dish and its leftover are one card, and skips aren't added to swaps", async ({ page }) => {
+  const dish = title("tue-dinner");
+  sql(`update plan_meals set status = 'done', rating = 4 where plan_key in ('tue-dinner', 'wed-lunch')`);
+  const snack = title("mon-snack");
+  sql(`update plan_meals set status = 'swapped', swapped_to = (select id from plan_meals where plan_key = 'mon-dinner') where plan_key = 'mon-snack'`);
+  sql(`update plan_meals set status = 'skipped' where plan_key = 'tue-snack' and title = '${snack}'`);
+  await checkin(page);
+  const last = page.getByRole("region", { name: "Last week" });
+  const card = last.locator("li").filter({ has: page.getByRole("radiogroup", { name: `Plan ${dish} again?` }) });
+  await expect(card).toHaveCount(1);
+  await expect(card.locator("[data-often]")).toHaveText("Made 2×");
+  await expect(last.getByText(title("wed-lunch"), { exact: true })).toHaveCount(0);
+  const missed = last.locator("[data-missed]").filter({ hasText: snack });
+  await expect(missed).toHaveCount(1);
+  await expect(missed.locator("[data-often]")).toHaveCount(0);
 });
 
 test("R21-6 a leftover's stars count for the dish it's from", async ({ page }) => {
@@ -283,6 +326,19 @@ test("R21-7 Not now is remembered for that dish", async ({ page }) => {
   await rate();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+for (const [who, id, days] of [["another dish", 999999, 0], ["the same dish 61 days ago", null, 61]] as const) {
+  test(`R21-7 Not now about ${who} doesn't stop the question`, async ({ page }) => {
+    const recipe = id ?? sql("select recipe_id from plan_meals where title = 'Chicken, farro and cucumber salad' and status = 'queued' order by date limit 1");
+    await page.addInitScript(([r, ago]) => localStorage.setItem("recipe-box:not-now@1", JSON.stringify({ [r]: Date.parse("2026-12-16T12:00:00") - Number(ago) * 86_400_000 })), [String(recipe), String(days)]);
+    await plan(page);
+    await page.locator("article").filter({ hasText: "Chicken, farro and cucumber salad" }).first().getByRole("button", { name: "Made it" }).press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: "5 stars" }).click();
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(page.getByRole("button", { name: "Not now" })).toBeVisible();
+  });
+}
 
 test("R21-8 a long leftover ends on a whole word", async ({ page }) => {
   sql(`update plan_weeks set raw = '{"meals":[{"id":"${FIRST}","uses_up":["half a can of San Marzano tomatoes, opened","roasted butternut squash from Sunday night"]}]}' where id = (select max(id) from plan_weeks)`);

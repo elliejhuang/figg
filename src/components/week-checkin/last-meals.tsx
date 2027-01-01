@@ -21,10 +21,13 @@ function byDish(made: MadeMeal[], missed: MissedMeal[]): Item[] {
   for (const m of missed) of(m).missed.push(m);
   return [...all].map(([dish, times]) => {
     const [made, missed] = [newest(times.made), newest(times.missed)];
-    if (!made.length) return { key: `missed:${dish}`, missed: missed[0], ids: [], times: missed.length };
+    // "Skipped 2×" counts only skips, and "Swapped 2×" only swaps.
+    if (!made.length) return { key: `missed:${dish}`, missed: missed[0], ids: [], times: missed.filter((m) => !m.swappedFor === !missed[0].swappedFor).length };
     const shown = made.find((m) => m.rating) ?? made[0];
-    const skipped = missed.filter((m) => !m.swappedFor).length;
-    const often = [made.length > 1 && `Made ${made.length}×`, skipped > 0 && `${made.length > 1 ? "skipped" : "Skipped"} ${skipped > 1 ? `${skipped}×` : "once"}`].filter(Boolean).join(", ");
+    const skips = missed.filter((m) => !m.swappedFor);
+    const skipped = skips.length;
+    const why = skips.find((m) => m.why)?.why;
+    const often = [made.length > 1 && `Made ${made.length}×`, skipped > 0 && `${made.length > 1 ? "skipped" : "Skipped"} ${skipped > 1 ? `${skipped}×` : "once"}${why ? ` (${why.toLowerCase()})` : ""}`].filter(Boolean).join(", ");
     return { key: `made:${dish}`, made: { ...shown, title: shown.dish ?? shown.title }, ids: made.map((m) => m.id), often: often || undefined, times: made.length };
   });
 }
