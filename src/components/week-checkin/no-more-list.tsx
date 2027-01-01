@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { afterTap, offSay, sayLabel } from "@/lib/plan/dish-say";
+import { afterTap, offSay } from "@/lib/plan/dish-say";
 import type { DishLook, NoMore } from "@/lib/plan/checkin";
 import { localDay } from "@/lib/plan/checkin";
 import { PERIOD_COLOR, type Say, type Verdict } from "@/lib/plan/types";
@@ -52,7 +52,6 @@ export function NoMoreList({ dishes, looks = {}, onJudge, onOpen }: {
               {these.map((d) => {
                 const now = nowOf(d);
                 const look = looks[d.key];
-                const why = d.reasons.join(" · ");
                 return (
                   <li key={d.key}>
                     <SwipeCard
@@ -63,9 +62,10 @@ export function NoMoreList({ dishes, looks = {}, onJudge, onOpen }: {
                       end={saySwipes((s) => say(d, s))}
                       className="p-3"
                       onOpen={onOpen && look ? () => onOpen(d, look) : undefined}
-                      foot={<SayButtons title={d.title} now={now.say} says={now.say === null ? "Back on the menu" : (now.say === "delete" && why) || sayLabel(now.say, now.until)} onSay={(s) => say(d, s)} />}
+                      foot={<SayButtons title={d.title} now={now.say} says={now.say === null ? "Back on the menu" : undefined} until={now.until} onSay={(s) => say(d, s)} />}
                     >
-                      <MealBody off={now.say === "delete"} rate={false} meal={{ title: d.title, period: look?.period ?? "dinner", photoUrl: look?.photoUrl ?? null, imageUrl: look?.imageUrl, recipeId: look?.recipeId, plate: look?.plate, crop: look?.crop, rating: d.rating, note: d.note }} />
+                      {/* The reasons stay put while she changes her mind, so the buttons don't move under her finger. */}
+                      <MealBody off={now.say === "delete"} rate={false} why={d.reasons.join(" · ")} meal={{ title: d.title, period: look?.period ?? "dinner", photoUrl: look?.photoUrl ?? null, imageUrl: look?.imageUrl, recipeId: look?.recipeId, plate: look?.plate, crop: look?.crop, rating: d.rating, note: d.note }} />
                     </SwipeCard>
                   </li>
                 );

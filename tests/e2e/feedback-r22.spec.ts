@@ -267,8 +267,13 @@ for (const at of ["/account", "/plan/import"]) {
       const turned = () => row.locator("svg").evaluate((s) => getComputedStyle(s).rotate);
       await expect(row).toHaveAttribute("aria-expanded", "false");
       expect(await turned(), "the arrow points down while it's closed").toBe("none");
+      const around = async (name: string) => { if (process.env.SHOTS && width === 390 && at !== "/account") { const b = await box(row); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, clip: { x: 0, y: Math.max(0, b.y - 12), width, height: Math.min(name === "row-open" ? 220 : b.height + 24, 844 - Math.max(0, b.y - 12)) } }); } };
+      await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await around("row-closed");
       await row.click();
       await expect.poll(turned).toBe("180deg");
+      await page.waitForTimeout(350);
+      await around("row-open");
       const list = page.locator("[data-no-more-list]");
       const [muted, deleted] = ["Muted", "Deleted"].map((name) => list.getByRole("region", { name }));
       expect(await order(muted)).toEqual(["Overnight oats with chia"]);
@@ -276,6 +281,9 @@ for (const at of ["/account", "/plan/import"]) {
       expect((await box(muted)).y).toBeLessThan((await box(deleted)).y);
       await expect(page.getByText("Old stew")).toHaveCount(0);
       await expect(deleted.getByText("Sick of it · Too much work")).toBeVisible();
+      // Nothing said beside the buttons is cut off.
+      for (const words of await list.locator("[data-says]").all()) expect(await words.evaluate((e) => e.scrollHeight - e.clientHeight), await words.innerText()).toBeLessThanOrEqual(1);
+      await expect(muted.locator("[data-says]")).toHaveText(/^Muted until\s[A-Z][a-z]{2}\s\d+$/);
       // A card like Last week's: a plate, and the same three buttons.
       for (const g of await list.getByRole("group", { name: /^Plan / }).all()) await expect(g.getByRole("button")).toHaveCount(3);
       expect((await box(list.locator("[data-card] .size-16").first())).width).toBe(64);

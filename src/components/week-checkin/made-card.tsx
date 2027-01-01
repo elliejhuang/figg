@@ -28,7 +28,7 @@ export function Stars({ rating, small }: { rating: number; small?: boolean }) {
  * What a recipe's card says: its photo on its plate, or the fig until there is one, then the name, her note and the stars in one
  * column, so every card lines up (Ellie, Dec 27: "the ones that don't have an image, we should put the fill in fig image").
  */
-export function MealBody({ meal, rate = true, often, off, line }: {
+export function MealBody({ meal, rate = true, often, off, why, line }: {
   meal: Pick<MadeMeal, "title" | "period" | "photoUrl" | "imageUrl" | "recipeId" | "plate" | "crop"> & Partial<Pick<MadeMeal, "note" | "rating">>;
   /** False for a recipe with no meal to rate. */
   rate?: boolean;
@@ -36,6 +36,8 @@ export function MealBody({ meal, rate = true, often, off, line }: {
   often?: string;
   /** One Claude won't plan: its picture goes gray. */
   off?: boolean;
+  /** Why it was deleted, as she picked it. */
+  why?: string;
   /** Instead of the stars. */
   line?: ReactNode;
 }) {
@@ -47,6 +49,7 @@ export function MealBody({ meal, rate = true, often, off, line }: {
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
+        {why && <span className="block text-[13px] leading-5 text-fig">{why}</span>}
         {/* Her own note, since it goes to Claude with the rating. */}
         {meal.note && <span className="line-clamp-2 text-[13px] leading-5 text-fig">“{meal.note}”</span>}
         {line ?? <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] leading-5 text-fig">
