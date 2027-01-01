@@ -11,10 +11,17 @@ private struct NoMicrophoneInput: Error {}
 /// Listening uses Apple's on-device speech recognition, which doesn't time out
 /// after a pause the way Safari's does. A pause of about a second ends a
 /// phrase, and the page starts the next listen once it has answered. Speaking
-/// uses AVSpeechSynthesizer, so replies don't need a tap to unlock. Only one of
-/// the two happens at a time, each with its own audio session: a playback session
-/// for replies (full volume, heard with the Silent switch on), a recording one
-/// for the microphone. Keeping the screen awake is the idle timer.
+/// uses AVSpeechSynthesizer, so replies don't need a tap to unlock. Keeping the
+/// screen awake is the idle timer.
+///
+/// The microphone works in one of two ways, and the page chooses with each listen:
+/// - **Opened for each phrase.** Only one of listening and speaking happens at a time,
+///   each with its own audio session: a playback session for replies (full volume,
+///   heard with the Silent switch on), a recording one for the microphone.
+/// - **Kept open** (`keepOpen`). One session and one engine for both, until she stops
+///   talking to it. Only the recognition changes from phrase to phrase, so there's no gap
+///   for a first word to fall into, and "stop" can be heard during a reply (`talkOver`).
+///   If it goes wrong, this falls back to the first way until the page reloads.
 final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerDelegate {
     weak var webView: WKWebView?
 
@@ -25,6 +32,9 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var tapInstalled = false
+    private let feed = MicFeed()
+    /// Which microphone session sound belongs to, so the last of an old one isn't taken for the new one.
+    private var take = 0
     private var currentId: Int?
     private var continuous = false
     /// The recipe's ingredient names, so "gochujang" is likelier to be heard right.
@@ -41,6 +51,27 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     private var listenGeneration = 0
     /// A listen waiting for the app to be active again.
     private var pendingStart: (() -> Void)?
+
+    // MARK: Keeping the microphone open
+    /// What the page asked for with this listen.
+    private var keepOpen = false
+    private var talkOver = false
+    private var headsetMic = false
+    /// What the open session was set up with.
+    private var openedForHeadset = false
+    /// How often the open microphone has gone wrong since the page loaded.
+    private var openTrouble = 0
+    private let openTroubleMost = 2
+    /// Nobody listening and nothing being said for this long: let go of the microphone. Longer than Claude may take to answer.
+    private let idleCloses: TimeInterval = 12
+    private var idleTimer: Timer?
+    /// Listening for "stop" during a reply.
+    private var stopTask: SFSpeechRecognitionTask?
+    private var stopRequest: SFSpeechAudioBufferRecognitionRequest?
+    private var replyWords: Set<String> = []
+
+    private var staysOpen: Bool { keepOpen && openTrouble < openTroubleMost }
+    private var micIsOpen: Bool { tapInstalled && engine.isRunning }
 
     /// Silence that ends a phrase. The page asks for less once it has a whole question.
     private let phraseGap: TimeInterval = 0.9
@@ -81,12 +112,14 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .began else { return }
             self?.stopAll()
+            self?.closeMic()
             self?.speechFailed("interrupted")
         }
         // AirPods in or out: the engine stops itself. Hand over what was heard; the page listens again.
         center.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: .main) { [weak self] note in
-            guard let self, note.object as AnyObject? === self.engine, self.currentId != nil, self.tapInstalled, !self.engine.isRunning else { return }
-            self.finish(sendFinal: true)
+            guard let self, note.object as AnyObject? === self.engine, self.tapInstalled, !self.engine.isRunning else { return }
+            self.finish(sendFinal: true, close: true)
+            self.closeMic()
         }
         // Permission prompts and Control Center only make the app inactive; a listen
         // asked for meanwhile starts once it's back.
@@ -97,8 +130,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         }
         center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
             self?.stopAll()
+            self?.closeMic()
             self?.releaseSession()
         }
+        // A better voice was downloaded in Settings, or one was removed.
+        center.addObserver(forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.findVoice()
+        }
+        findVoice()
+        PhoneTimer.shared.pageCanRing = { [weak self] in self?.webView?.url?.host == siteURL.host }
+    }
+
+    private func findVoice() {
         // Listing the voices is slow the first time, so not on the main queue and not when a reply is waiting.
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let best = Self.bestVoice()
@@ -110,6 +153,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     func reset() {
         stopAll()
         cancelSpeech()
+        closeMic()
+        openTrouble = 0
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -119,11 +164,26 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         switch type {
         case "listen.start":
             hints = (body["hints"] as? [String]) ?? []
+            keepOpen = (body["keepOpen"] as? Bool) ?? false
+            talkOver = (body["talkOver"] as? Bool) ?? false
+            headsetMic = (body["headsetMic"] as? Bool) ?? false
             startListening(id: id, continuous: (body["continuous"] as? Bool) ?? false)
         case "listen.stop":
             if id == currentId { finish(sendFinal: true) }
         case "listen.abort":
             if id == currentId { finish(sendFinal: false) }
+        case "mic.close":
+            stopAll()
+            closeMic()
+        case "timer.set":
+            // Only Figg's own page can set an alarm on this phone.
+            guard isOurs(message), let key = body["key"] as? String, let at = (body["at"] as? NSNumber)?.doubleValue else { return }
+            PhoneTimer.shared.setTimer(key: key, at: Date(timeIntervalSince1970: at / 1000), title: String((body["title"] as? String ?? "").prefix(80))) { [weak self] how in
+                self?.emit(["type": "timer.result", "id": id, "how": how])
+            }
+        case "timer.clear":
+            guard isOurs(message), let key = body["key"] as? String else { return }
+            PhoneTimer.shared.clear(key: key)
         case "speak":
             enqueue(id: id, text: body["text"] as? String ?? "", rate: (body["rate"] as? NSNumber)?.floatValue ?? 1, volume: (body["volume"] as? NSNumber)?.floatValue ?? 1)
         case "speak.cancel":
@@ -132,18 +192,26 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
             let on = (body["on"] as? Bool) ?? false
             UIApplication.shared.isIdleTimerDisabled = on
             // A moment later, once the page has also stopped listening and talking.
-            if !on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.releaseSession() } }
+            if !on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                guard let self, self.currentId == nil, self.speaking == nil else { return }
+                self.closeMic()
+                self.releaseSession()
+            } }
         case "print":
             printPage()
         case "health.read":
             // Health data goes to Figg's own page and nowhere else.
-            guard message.frameInfo.isMainFrame, message.frameInfo.securityOrigin.host == siteURL.host else { return }
+            guard isOurs(message) else { return }
             health.read { [weak self] result in
                 self?.emit(result.merging(["type": "health.result", "id": id]) { _, new in new })
             }
         default:
             break
         }
+    }
+
+    private func isOurs(_ message: WKScriptMessage) -> Bool {
+        message.frameInfo.isMainFrame && message.frameInfo.securityOrigin.host == siteURL.host
     }
 
     /// window.print() does nothing in a web view, so the app opens the print sheet.
@@ -168,6 +236,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         let generation = listenGeneration
         self.continuous = continuous
         lastText = ""
+        idleTimer?.invalidate()
+        if staysOpen, micIsOpen, openedForHeadset == headsetMic, Date().timeIntervalSince(lastBuffer) < 2, let recognizer, recognizer.isAvailable {
+            return recognize(id: id, with: recognizer)
+        }
+        closeMic()
         authorize { [weak self] error in
             guard let self, self.listenGeneration == generation else { return }
             if let error { return self.fail(id: id, error: error) }
@@ -186,6 +259,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         do {
             try beginAudio(id: id)
         } catch {
+            if keepOpen { openTrouble += 1 }
             guard canRetry else { return fail(id: id, error: "audio-capture") }
             // The tap has to go first: installing a second one crashes.
             stopAudio()
@@ -216,24 +290,50 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
 
         try prepareRecording()
         engine = AVAudioEngine()
+        let input = engine.inputNode
+        if staysOpen, talkOver, Self.playsAloud { cancelEcho(on: input) }
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw NoMicrophoneInput() }
+        take += 1
+        let (feed, take) = (feed, take)
+        feed.hold()
+        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            feed.take(buffer)
+            let level = Self.loudness(of: buffer)
+            DispatchQueue.main.async { self?.heard(level: level, take: take) }
+        }
+        tapInstalled = true
+        openedForHeadset = headsetMic
+        engine.prepare()
+        try engine.start()
+        recognize(id: id, with: recognizer)
+    }
+
+    /// Echo cancelling, so "stop" can be made out over the reply. Without it, talking over a reply just works less often.
+    private func cancelEcho(on input: AVAudioInputNode) {
+        guard (try? input.setVoiceProcessingEnabled(true)) != nil else { return }
+        // Otherwise it turns down everything else, replies included.
+        input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+    }
+
+    /// Through the phone's own speaker, where the microphone hears it.
+    private static var playsAloud: Bool {
+        AVAudioSession.sharedInstance().currentRoute.outputs.contains { $0.portType == .builtInSpeaker }
+    }
+
+    private func newRequest(expecting words: [String], from recognizer: SFSpeechRecognizer) -> SFSpeechAudioBufferRecognitionRequest {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
-        request.contextualStrings = ["next step", "next", "go back", "repeat that", "set a timer", "how much", "walk me through this"] + hints
+        request.contextualStrings = words
+        return request
+    }
 
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw NoMicrophoneInput() }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self, weak request] buffer, _ in
-            request?.append(buffer)
-            let level = Self.loudness(of: buffer)
-            DispatchQueue.main.async { self?.heard(level: level, id: id) }
-        }
-        tapInstalled = true
-        engine.prepare()
-        try engine.start()
+    /// Starts a phrase on the open microphone.
+    private func recognize(id: Int, with recognizer: SFSpeechRecognizer) {
+        let request = newRequest(expecting: ["next step", "next", "go back", "repeat that", "set a timer", "how much", "walk me through this"] + hints, from: recognizer)
         self.request = request
-
+        feed.send(to: request)
         task = recognizer.recognitionTask(with: request) { [weak self] result, error in
             DispatchQueue.main.async { self?.handle(id: id, result: result, error: error) }
         }
@@ -242,7 +342,10 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         aliveTimer = Timer.scheduledTimer(withTimeInterval: aliveEvery, repeats: true) { [weak self] _ in
             guard let self, self.currentId == id else { return }
             // No sound at all isn't a quiet kitchen, it's a dead microphone: end, and the page opens a new one.
-            if Date().timeIntervalSince(self.lastBuffer) > 2 { return self.finish(sendFinal: true) }
+            if Date().timeIntervalSince(self.lastBuffer) > 2 {
+                if self.keepOpen { self.openTrouble += 1 }
+                return self.finish(sendFinal: true, close: true)
+            }
             self.emit(["type": "alive", "id": id])
         }
 
@@ -256,10 +359,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     }
 
     /// Sound arrived: the microphone works, and the orb moves with it (about twelve times a second).
-    private func heard(level: Double, id: Int) {
+    private func heard(level: Double, take: Int) {
+        guard take == self.take else { return }
         let now = Date()
         lastBuffer = now
-        guard currentId == id, now.timeIntervalSince(lastLevel) > 0.08 else { return }
+        guard let id = currentId, now.timeIntervalSince(lastLevel) > 0.08 else { return }
         lastLevel = now
         emit(["type": "level", "id": id, "level": level])
     }
@@ -292,8 +396,12 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
             }
             if result.isFinal { finish(sendFinal: true) }
         } else if error != nil {
-            if lastText.isEmpty { emit(["type": "error", "id": id, "error": Self.reason(error! as NSError)]) }
-            finish(sendFinal: true)
+            let reason = Self.reason(error! as NSError)
+            if lastText.isEmpty { emit(["type": "error", "id": id, "error": reason]) }
+            // Not silence, so something is wrong: the next phrase gets a new microphone.
+            let broken = lastText.isEmpty && reason != "no-speech"
+            if broken, keepOpen { openTrouble += 1 }
+            finish(sendFinal: true, close: broken)
         }
     }
 
@@ -312,15 +420,22 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         if currentId == id { finish(sendFinal: false) } else { emit(["type": "end", "id": id]) }
     }
 
-    /// Stops the mic, sends the last words as final (if asked), then "end".
-    private func finish(sendFinal: Bool) {
+    /// Ends the phrase, sends the last words as final (if asked), then "end". The microphone closes too, unless it's kept open.
+    private func finish(sendFinal: Bool, close: Bool = false) {
         guard let id = currentId else { return }
         currentId = nil
         listenGeneration += 1
         silenceTimer?.invalidate()
         noSpeechTimer?.invalidate()
         aliveTimer?.invalidate()
-        stopAudio()
+        if close || !staysOpen || !micIsOpen {
+            stopAudio()
+        } else {
+            feed.hold()
+            request?.endAudio()
+            request = nil
+            closeWhenIdle()
+        }
         task?.cancel()
         task = nil
         if sendFinal, !lastText.isEmpty {
@@ -329,7 +444,24 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         emit(["type": "end", "id": id])
     }
 
+    /// Lets go of the open microphone, and the orange dot with it.
+    private func closeMic() {
+        idleTimer?.invalidate()
+        stopListeningForStop()
+        stopAudio()
+    }
+
+    private func closeWhenIdle() {
+        idleTimer?.invalidate()
+        guard tapInstalled else { return }
+        idleTimer = Timer.scheduledTimer(withTimeInterval: idleCloses, repeats: false) { [weak self] _ in
+            guard let self, self.currentId == nil, self.speaking == nil else { return }
+            self.closeMic()
+        }
+    }
+
     private func stopAudio() {
+        feed.ignore()
         if engine.isRunning { engine.stop() }
         if tapInstalled {
             engine.inputNode.removeTap(onBus: 0)
@@ -342,8 +474,11 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     /// The microphone needs a session that can record.
     private func prepareRecording() throws {
         let session = AVAudioSession.sharedInstance()
-        if session.category != .playAndRecord || !session.categoryOptions.contains(.defaultToSpeaker) {
-            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetoothA2DP])
+        var options: AVAudioSession.CategoryOptions = [.defaultToSpeaker, .allowBluetoothA2DP]
+        // Her choice, since it turns everything in the headphones to phone-call quality.
+        if headsetMic { options.insert(.allowBluetoothHFP) }
+        if session.category != .playAndRecord || session.categoryOptions != options {
+            try session.setCategory(.playAndRecord, mode: .default, options: options)
         }
         try session.setActive(true, options: .notifyOthersOnDeactivation)
     }
@@ -377,11 +512,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         stopAll()
         speaking = speech
         isRetry = retry
-        do {
-            sessionProblem = nil
-            try preparePlayback()
-        } catch {
-            sessionProblem = "session \((error as NSError).code)"
+        sessionProblem = nil
+        idleTimer?.invalidate()
+        if staysOpen, micIsOpen {
+            // The same session plays it, and changing it would stop the microphone.
+            if talkOver { listenForStop(during: speech.text) } else { feed.ignore() }
+        } else {
+            closeMic()
+            do {
+                try preparePlayback()
+            } catch {
+                sessionProblem = "session \((error as NSError).code)"
+            }
         }
         let utterance = AVSpeechUtterance(string: speech.text)
         utterance.voice = (retry ? nil : voice) ?? AVSpeechSynthesisVoice(language: "en-US")
@@ -401,9 +543,59 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     private func sayPlainly(_ speech: Speech) {
         utterance = nil
         voice = nil
+        // The open microphone may be what kept it quiet.
+        if micIsOpen {
+            openTrouble = openTroubleMost
+            closeMic()
+        }
         replaceSynth()
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         say(speech, retry: true)
+    }
+
+    // MARK: - Talking over a reply
+
+    /// Listens for "stop" and nothing else while a reply is being said.
+    private func listenForStop(during text: String) {
+        // The end of the sentence before may still be in the air.
+        replyWords = stopRequest == nil ? Set(StopWords.words(text)) : replyWords.union(StopWords.words(text))
+        guard stopRequest == nil else { return }
+        guard let recognizer, recognizer.isAvailable else { return feed.ignore() }
+        feed.ignore()
+        let request = newRequest(expecting: StopWords.hints, from: recognizer)
+        stopRequest = request
+        feed.send(to: request)
+        stopTask = recognizer.recognitionTask(with: request) { [weak self] result, error in
+            DispatchQueue.main.async {
+                guard let self, self.stopRequest === request else { return }
+                if let result, StopWords.heard(in: result.bestTranscription.formattedString, whileSaying: self.replyWords) { return self.hush() }
+                // It gave up: the reply goes on, and a tap still stops it.
+                if error != nil || result?.isFinal == true { self.feed.ignore() }
+            }
+        }
+    }
+
+    private func stopListeningForStop() {
+        stopRequest?.endAudio()
+        stopRequest = nil
+        stopTask?.cancel()
+        stopTask = nil
+        replyWords = []
+    }
+
+    /// She said stop. To the page it's the same as having finished.
+    private func hush() {
+        let ids = [speaking?.id].compactMap { $0 } + waiting.map(\.id)
+        cancelSpeech(after: 0.4)
+        for id in ids { emit(["type": "speak.end", "id": id]) }
+    }
+
+    /// The reply is over: what she says next is for Figg again. `after` leaves out the end of her "stop".
+    private func replyEnded(after: TimeInterval = 0) {
+        stopListeningForStop()
+        guard currentId == nil, micIsOpen else { return }
+        feed.hold(after: after)
+        closeWhenIdle()
     }
 
     private func preparePlayback() throws {
@@ -420,10 +612,12 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
     }
 
     /// The page asked for quiet; it has already forgotten these replies.
-    private func cancelSpeech() {
+    private func cancelSpeech(after: TimeInterval = 0) {
         let wasSpeaking = speaking != nil
         clearSpeech()
-        if wasSpeaking { synth.stopSpeaking(at: .immediate) }
+        guard wasSpeaking else { return }
+        synth.stopSpeaking(at: .immediate)
+        replyEnded(after: after)
     }
 
     private func clearSpeech() {
@@ -471,6 +665,7 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
             }
             speaking = nil
             self.utterance = nil
+            if waiting.isEmpty { replyEnded() }
             emit(["type": "speak.end", "id": speech.id])
             speakNext()
         }

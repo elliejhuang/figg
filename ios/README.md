@@ -4,10 +4,13 @@ A small native app that shows the live site full screen and handles what Safari 
 
 - **Listening:** Apple's on-device speech recognition, which doesn't cut out after a pause.
 - **Speaking:** the app's own voice, so replies don't need a tap first and are heard with the Silent switch on. If the phone can't say one, voice mode shows why.
+- **Hands-free:** the microphone stays open from when you tap the fig until you stop, so the first word isn't cut off. Say "stop" while it's talking and it stops.
+- **Timers:** ring with the phone locked or the app closed. On iOS 26 and later it's a real alarm, so Silent and Focus don't mute it. Before that it's a notification, which they do.
+- **AirPods:** replies play through them. To talk through them too, turn on **Use the AirPods microphone** at the top of "What voice mode heard". Music and replies sound like a phone call while it's on.
 - **Apple Health:** reads your weight and recent activity into About me, if you turn it on. It never writes to Health.
 - **Screen:** stays on while a recipe is open in cook mode.
 
-`MyTable/bridge.js` stands in for the browser's speech and wake-lock APIs inside the app only, so Safari behaves exactly as before. Changes to the site show up in the app without reinstalling it.
+`MyTable/bridge.js` stands in for the browser's speech and wake-lock APIs inside the app only, so Safari behaves exactly as before. Changes to the site show up in the app without reinstalling it. Changes in this folder don't, so the page asks the app what it can do (`features` in `bridge.js`) before using it, and an older app keeps working as it did.
 
 ## Put it on your iPhone (free)
 
@@ -16,10 +19,12 @@ A small native app that shows the live site full screen and handles what Safari 
 3. **Turn on Developer Mode** on the phone: **Settings → Privacy & Security → Developer Mode**. It restarts; unlock it and tap **Turn On**. Not listed? Keep the phone plugged in and open Xcode once.
 4. **In Terminal, run** `bash ~/Developer/figg/ios/install.sh`. If macOS asks for your Mac password, click **Always Allow**. The first time, it stops at the end because the phone doesn't trust you yet; that's expected.
 5. **First time only, trust yourself:** on the phone, **Settings → General → VPN & Device Management**, tap your Apple ID, then **Trust**.
-6. **Open Figg** from the Home Screen. In voice mode, allow the microphone and speech recognition.
+6. **Open Figg** from the Home Screen. In voice mode, allow the microphone and speech recognition, and alarms the first time you set a timer.
 7. **Every 7 days**, plug in and repeat step 4. Free-account apps stop opening after 7 days; your data stays on the website.
 
 If the script stops, it says why and what to do.
+
+**For a nicer voice** (free): on the phone, **Settings → Accessibility → Read & Speak → Voices → English**, and download one marked Enhanced or Premium for US English. Figg uses the best one it finds.
 
 The paid Apple Developer Program ($99/year) would make each install last a year. You don't need it. If `APP_PASSCODE` is set on Vercel, the app asks for it once and remembers it for a year.
 
@@ -31,8 +36,11 @@ The paid Apple Developer Program ($99/year) would make each install last a year.
 | `MyTable/MyTableApp.swift` | App entry point and the site URL |
 | `MyTable/WebShell.swift` | Full-screen web view, links to other sites open in Safari, offline page |
 | `MyTable/NativeBridge.swift` | Speech recognition, speaking and screen-awake on the iPhone side |
+| `MyTable/MicFeed.swift` | Where the microphone's sound goes between phrases, and the words that hush a reply |
+| `MyTable/PhoneTimer.swift` | Cooking timers as alarms, so they ring with the phone locked |
+| `Info.plist` | Why Figg asks to set alarms (the other reasons are in the project's settings) |
 | `MyTable/HealthReader.swift` | Reads weight, workouts, exercise minutes and steps from Apple Health |
 | `MyTable/MyTable.entitlements` | Asks Apple for Health access when the app is signed |
-| `MyTable/bridge.js` | Injected into the page; adds `readHealth`, replaces `SpeechRecognition`, `speechSynthesis`, `navigator.wakeLock` and `window.print`, and draws the strip behind the clock |
+| `MyTable/bridge.js` | Injected into the page; adds `readHealth`, timers and the list of what this build can do, replaces `SpeechRecognition`, `speechSynthesis`, `navigator.wakeLock` and `window.print`, and draws the strip behind the clock |
 
 `tests/unit/ios-bridge.test.ts` checks that `bridge.js` keeps the shapes that `src/lib/voice/use-voice.ts` expects.

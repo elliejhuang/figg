@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { ring } from "@/lib/voice/chime";
+import { phoneRang } from "@/lib/voice/phone-app";
 import { endTimer, finishedTimer, type FinishedTimer } from "@/lib/voice/cook-memory";
 
 /** A timer set while cooking still rings after she leaves that meal. Voice mode shows its own meal's, so this shows only the others there. */
@@ -31,11 +32,11 @@ function Watcher({ own }: { own?: number }) {
 
   const rings = done !== null;
   useEffect(() => {
-    if (!rings) return;
+    if (!done || phoneRang(done.mealId, done.end)) return;
     ring();
     const again = [setTimeout(ring, 12_000), setTimeout(ring, 24_000)];
     return () => again.forEach(clearTimeout);
-  }, [rings]);
+  }, [done]);
 
   if (!rings) return null;
   const clear = () => {

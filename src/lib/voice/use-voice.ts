@@ -8,6 +8,7 @@
  * starts listening again by itself once the answer is finished.
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { headsetMic, phoneWith } from "./phone-app";
 import { logSound, logTurn, type Turn } from "./voice-log";
 
 type Result = ArrayLike<{ transcript: string }> & { isFinal: boolean };
@@ -17,6 +18,10 @@ type Recognition = {
   interimResults: boolean;
   /** Words to expect. Only the iPhone app's recognizer reads this. */
   hints?: string[];
+  /** The iPhone app, if it can: keep the microphone open between phrases, hear "stop" during a reply, listen through her headphones. */
+  keepOpen?: boolean;
+  talkOver?: boolean;
+  headsetMic?: boolean;
   start(): void;
   stop(): void;
   abort(): void;
@@ -357,6 +362,9 @@ export function useVoice(onHeard: HeardHandler, options: VoiceOptions = {}) {
     r.continuous = false;
     r.interimResults = true;
     r.hints = optionsRef.current.hints ?? [];
+    r.keepOpen = !!phoneWith("open-mic");
+    r.talkOver = !!phoneWith("talk-over");
+    r.headsetMic = !!phoneWith("headset-mic") && headsetMic();
     buffer.current = "";
     endedBy.current = "phone";
     const soFar = held.current.length ? `${held.current.join(" ")} ` : "";
@@ -633,6 +641,12 @@ export function useVoice(onHeard: HeardHandler, options: VoiceOptions = {}) {
     unlock();
     void process(text, "text");
   };
+
+  /* However it stopped being hands-free, a microphone kept open between phrases is let go. */
+  useEffect(() => {
+    if (!active) return;
+    return () => phoneWith("open-mic")?.closeMic();
+  }, [active]);
 
   useEffect(
     () => () => {

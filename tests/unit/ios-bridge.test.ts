@@ -119,3 +119,46 @@ test("recognition: how loud the microphone is reaches the page", () => {
   receive({ type: "level", id: 999, level: 0.9 });
   assert.deepEqual(heard, [0.4]);
 });
+
+test("recognition: what the page asks of the microphone reaches the app, and is off unless asked", () => {
+  const { sent, window } = load();
+  const plain = new window.SpeechRecognition();
+  plain.start();
+  const first = sent.at(-1) as any;
+  assert.deepEqual([first.keepOpen, first.talkOver, first.headsetMic], [false, false, false]);
+  const r = new window.SpeechRecognition();
+  Object.assign(r, { keepOpen: true, talkOver: true, headsetMic: true });
+  r.start();
+  const second = sent.at(-1) as any;
+  assert.deepEqual([second.keepOpen, second.talkOver, second.headsetMic], [true, true, true]);
+  window.__myTableNative.closeMic();
+  assert.equal(sent.at(-1)!.type, "mic.close");
+});
+
+test("timers: set with a key, a time and a title, and the app says how it will ring", async () => {
+  const { sent, window, receive } = load();
+  const how = window.__myTableNative.setTimer(12, 1_800_000_000_000, "Pasta");
+  const sentTimer = sent.at(-1) as any;
+  assert.deepEqual([sentTimer.type, sentTimer.key, sentTimer.at, sentTimer.title], ["timer.set", "12", 1_800_000_000_000, "Pasta"]);
+  receive({ type: "timer.result", id: sentTimer.id, how: "alarm" });
+  assert.equal(await how, "alarm");
+  window.__myTableNative.clearTimer(12);
+  assert.equal(JSON.stringify(sent.at(-1)), JSON.stringify({ type: "timer.clear", key: "12" }));
+});
+
+test("the app lists the features the page looks for, and has a file for each", () => {
+  const { window } = load();
+  const wanted = [...readFileSync("src/lib/voice/phone-app.ts", "utf8").match(/type PhoneFeature = ([^;]+);/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual([...window.__myTableNative.features].sort(), wanted.sort());
+  const swift = readFileSync("ios/MyTable/NativeBridge.swift", "utf8");
+  for (const type of ["timer.set", "timer.clear", "mic.close"]) assert.ok(swift.includes(`case "${type}"`), type);
+});
+
+test("the words that hush a reply are ones the page knows too", async () => {
+  const { interpret } = await import("../../src/lib/voice/cook-engine");
+  const swift = readFileSync("ios/MyTable/MicFeed.swift", "utf8");
+  const hints = [...swift.match(/static let hints = \[([^\]]+)\]/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(hints.length >= 5);
+  const ctx: any = { title: "", recipeServings: 2, steps: ["Boil"], step: 0, ingredients: [], baseMacros: null, groceries: [], today: "2026-12-31", pendingSwap: null, pendingFinish: false, focus: null, timerLeft: null, lastReply: null };
+  for (const w of hints) assert.equal(interpret(w, ctx).effects[0]?.type, "stop-speaking", w);
+});
