@@ -10,7 +10,8 @@
   "tests/e2e/feedback-r19.spec.ts": "63591df851ad22fa47bf4cf6b20d629bad1a996245dd93480c13391afd363b74",
   "tests/e2e/feedback-r20-accounts.spec.ts": "5f43bfcd7c3ff7e902c6e74d621ee24cf5f5648b2fccaf34dbb1c6ed71bbeb1c",
   "tests/e2e/feedback-r20.spec.ts": "21a80a920237ea3000524ba744506812a84a26de55187e52303674b6630e190a",
-  "tests/e2e/feedback-r20b.spec.ts": "de48c60692ba356c65c5e8b7b3773aadb4f153e92580f32d71a1febae1b52216",
+  "tests/e2e/feedback-r20b.spec.ts": "1a0e47274b8d0f54768b9b35d139678551076354d0418808cd947bf1b28f00cf",
+  "tests/e2e/feedback-r21.spec.ts": "3b95fe82344385e074c0d444eb6ef34a5f2e56d55eeb35abb427a29cf57cfb4e",
   "tests/e2e/friends.spec.ts": "4aa9439b583ca910359e5467bb9bc6d4a08261797d1d372537ca2479a648d7f3",
   "tests/e2e/grader-ui.spec.ts": "cf77830dd31de258d114823275cf55d7ae2871cd91bcd000bb6fd74fddb3a464",
   "tests/e2e/groceries-order.spec.ts": "b623a649eaf646765c8911b7556b25bcaf407f56057ede0c47802dc638f3e04b",
@@ -42,6 +43,7 @@
   "tests/unit/recipes-db.test.ts": "3b8fa78507d12ce565f04ac065e7cdf51d55018bab24d108de12d660d85781a6",
   "tests/unit/recipes.test.ts": "bf0ec6f1ec3b0a61d8536c398a1dc51b8d0faf8f4c83e190a0a9b0dd3e6a193f",
   "tests/unit/small-measures.test.ts": "8791dd797bb8e8ae3f0dc57e3bcdd16c0f4457c36bd7a1a4727fbb6bbf46176c",
+  "tests/unit/smarter-week.test.ts": "e1c4e5484a9a878dd0cefe0cf3c7ef34c88d2104167f9c9df461f92ce2499bb8",
   "tests/unit/ui-copy.test.ts": "36012207ca691b2d0c06c171b3f0e47cbf389a4b13de8fcd5aaef20a95e6fcd0",
   "tests/unit/voice.test.ts": "ba9ad31b27537cebda942c7a6a106b5f28364203d3f90d489fd30b0da8d15b97"
 }
