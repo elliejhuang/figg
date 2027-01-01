@@ -111,6 +111,7 @@ test("R20-12 swapping offers the same for the meal that left, and trading days d
   await swap(page, (o) => o.filter({ hasText: /Overnight oats|Lentil soup|Tuna white bean|Turkey taco/ }).first());
   await expect(message(page)).toContainText("Swapped");
   await expect(message(page)).not.toContainText("Swapped for");
+  await expect(message(page), "only \"Swapped\", without the dish's name").not.toContainText(name);
   await again(page).click();
   await expect(page.getByRole("dialog").getByRole("heading", { name })).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Back" }).click();

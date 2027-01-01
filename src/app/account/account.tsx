@@ -245,7 +245,7 @@ export function Account({ name, signedIn, noMore }: { name: string; signedIn: Si
       <section aria-labelledby="about-me" className="mt-7">
         <h2 id="about-me" className="text-[20px] leading-7 font-medium">About me</h2>
         <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Only you can see this, and it’s kept on this phone.</p>
-        <AboutMe state={checkin.state} patch={checkin.patch} bare noMore={{ dishes: noMore, onJudge: async (d, no) => { await judgeDishListed(d.key, verdictFor(d, no)); router.refresh(); } }} />
+        <AboutMe state={checkin.state} patch={checkin.patch} bare noMore={{ dishes: noMore, onJudge: async (d, no) => { await judgeDishListed(d.title, verdictFor(d, no)); router.refresh(); } }} />
       </section>
 
       {signedIn?.canInvite && <InviteCard invited={signedIn.invited} onToast={setToast} />}

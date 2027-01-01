@@ -18,6 +18,12 @@
   transform-origin: 50% 64%;
   transition: transform 400ms cubic-bezier(0.23, 1, 0.32, 1);
 }
+/* On the smallest phones it stands at the very edge, clear of the word. */
+@media (max-width: 359px) {
+  .fig {
+    left: -3px;
+  }
+}
 .pupils {
   /* Looks at the word beside it, at what's to make. */
   transform: translateX(3.5px);

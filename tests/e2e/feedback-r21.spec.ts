@@ -46,7 +46,7 @@ function disliked() {
   sql(`insert into plan_weeks (owner_id, week_of, raw) values (${first}, '2026-11-02', '')`);
   sql("update plan_weeks set id = -1 where week_of = '2026-11-02'");
   sql(`insert into plan_meals (week_id, recipe_id, plan_key, date, period, position, title, servings, status, rating) select -1, recipe_id, 'old-a', '2026-11-03', 'dinner', 0, 'Sardine bake', 1, 'done', 2 from plan_meals limit 1`);
-  sql(`insert into dish_verdicts (owner_id, dish_key, title, verdict, reasons, note) values (${first}, 'liver onion', 'Liver and onions', 'no', '["Sick of it"]', 'never again')`);
+  sql(`insert into dish_verdicts (owner_id, dish_key, title, verdict, reasons, note) values (${first}, 'liver and onion', 'Liver and onions', 'no', '["Sick of it"]', 'never again')`);
 }
 const keyOf = (name: string) => sql(`select dish_key from dish_verdicts where title = '${name}'`);
 
@@ -60,6 +60,8 @@ for (const at of ["/account", "/plan/import"]) {
     await expect(row).toContainText("2");
     await row.click();
     const list = page.locator("[data-no-more-list]");
+    const [box, above] = [(await row.boundingBox())!, (await page.getByLabel("Food I avoid").boundingBox())!];
+    expect(box.y - above.y - above.height, "room under the food box").toBeGreaterThanOrEqual(16);
     await expect(list.getByText("Liver and onions")).toBeVisible();
     await expect(list.getByText("Sick of it · “never again”")).toBeVisible();
     await expect(list.getByText("You gave it 2 stars")).toBeVisible();
@@ -100,7 +102,7 @@ test("R21-1 a switch that doesn't save goes back and says so", async ({ page }) 
   await expect(group.getByRole("radio", { name: "No more" })).toBeChecked();
 });
 
-test("R21-1 nobody can judge a dish that isn't theirs or isn't there", async ({ page }) => {
+test("R21-1 with nothing on the list, it says what goes there", async ({ page }) => {
   await page.goto("/account");
   await page.getByRole("button", { name: /^Don’t plan again/ }).click();
   await expect(page.getByText("Nothing here. Meals you say No more to show up here.")).toBeVisible();
@@ -200,4 +202,19 @@ test("R21-4 Claude gets the whole history, condensed, with the reasons", async (
   expect(text).toContain('"uses_up"');
   // Ellie, Dec 31: "I don't want to say why. That's unnecessary."
   expect(text).not.toMatch(/say why you|explain why/i);
+});
+
+/* ------------------------------------------------------------- Small phones --- */
+
+test("R21-5 the fig on Make and History stands clear of the words on the smallest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await plan(page);
+  for (const name of ["Make", "History"]) {
+    await page.getByRole("tab", { name }).click();
+    await page.waitForTimeout(600);
+    const word = (await page.getByRole("tab", { name }).getByText(name).boundingBox())!;
+    // The drawing has air around it: the fig itself ends four fifths of the way across.
+    const fig = (await page.locator("[data-tab-fig] svg").boundingBox())!;
+    expect(word.x - (fig.x + fig.width * 0.82), name).toBeGreaterThanOrEqual(2);
+  }
 });

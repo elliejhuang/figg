@@ -85,8 +85,8 @@ export async function judgeMeal(mealId: number, verdict: Verdict | null): Promis
 }
 
 /** The same, for a dish in the list of what Claude won't plan. */
-export async function judgeDishListed(key: string, verdict: Verdict | null) {
-  await judgeListed(String(key), verdict);
+export async function judgeDishListed(title: string, verdict: Verdict | null) {
+  await judgeListed(String(title), verdict);
   revalidatePath("/");
 }
 

@@ -332,7 +332,7 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
         {health.owned("weight") && <UseHealth onClick={() => giveBack("weight")} />}
       </div>}
       {/* Ellie, Dec 28: these "feel like they should be text boxes, not text lines", on Edit profile and Plan next week. */}
-      <div className={clsx("flex flex-col gap-4 pt-3.5", !bare && "pb-5")}>
+      <div className={clsx("flex flex-col gap-4 pt-3.5", (!bare || noMore) && "pb-5")}>
         {FOOD.map(([label, key, hint]) => (
           <label key={key} className="block cursor-text">
             <span className={name}>{label}</span>

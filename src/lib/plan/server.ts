@@ -163,14 +163,11 @@ export async function judgeDish(mealId: number, next: Verdict | null): Promise<V
   return judgeTitle(owner, row.leftoverOf ? row.recipe : row.title, next);
 }
 
-/** Writes. The same for a dish already in the list of what not to plan, which can be there without a meal to go by. */
-export async function judgeListed(key: string, next: Verdict | null): Promise<void> {
-  const owner = await me();
-  const [listed, [before]] = [await listNoMore(), await db.select({ title: dishVerdicts.title }).from(dishVerdicts).where(and(eq(dishVerdicts.ownerId, owner), eq(dishVerdicts.dishKey, key)))];
-  // Taken off the list a moment ago, with the switch still there to put it back: then her own meals have its name.
-  const title = listed.find((d) => d.key === key)?.title ?? before?.title ?? (await db.select({ title: planMeals.title }).from(planMeals).where(mealOf(owner))).find((m) => dishKey(m.title) === key)?.title;
-  if (!title) throw new Error("That dish isn't there anymore.");
-  await judgeTitle(owner, title, next);
+/** Writes. The same by the dish's name, for the list of what not to plan: a dish can be on it after its meals are gone. */
+export async function judgeListed(title: string, next: Verdict | null): Promise<void> {
+  const name = title.trim().slice(0, 200);
+  if (!name) throw new Error("That dish has no name.");
+  await judgeTitle(await me(), name, next);
 }
 
 async function judgeTitle(owner: number, title: string, next: Verdict | null): Promise<Verdict | null> {

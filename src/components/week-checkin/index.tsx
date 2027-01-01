@@ -224,7 +224,7 @@ export function WeekCheckin() {
   const judgeListed = async (d: NoMore, no: boolean) => {
     const next = verdictFor(d, no);
     changes.current++;
-    await judgeDishListed(d.key, next);
+    await judgeDishListed(d.title, next);
     setRest((all) => ({ ...all, verdicts: [...(all.verdicts ?? []).filter((x) => x.key !== d.key), ...(next ? [{ ...next, key: d.key, title: d.title }] : [])] }));
   };
   const lastMeals = (
