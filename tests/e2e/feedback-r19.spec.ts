@@ -106,7 +106,7 @@ for (const width of [390, 320]) {
     const heads = page.getByRole("heading", { level: 2 });
     const named = ["Last week", "How many new recipes?", "What’s happening next week?", "Other factors", "Additional media"];
     for (const name of named) expect((await box(heads.filter({ hasText: name }))).x, name).toBeCloseTo(edge, 0);
-    expect((await box(page.getByText(/^Swipe left to leave out/))).x).toBeCloseTo(edge, 0);
+    expect((await box(page.getByText(/^Swipe left to love, mute or delete/))).x).toBeCloseTo(edge, 0);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   });
 }

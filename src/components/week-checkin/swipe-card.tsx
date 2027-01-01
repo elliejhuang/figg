@@ -4,44 +4,58 @@ import { useRef, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
 
 const TILE = 88; // px: the tile that waits at an edge
-const REVEAL = TILE + 8; // px the card slides: the tile and an 8px gap
+const SMALL = 64; // px: one of several
+const GAP = 8; // px between tiles, and beside the card
+const PULL = 48; // px past which letting go opens or closes it
+/** How far the card slides: its tiles and the gap after each. */
+const reveal = (n: number) => (n > 1 ? SMALL + GAP : TILE + GAP) * n;
 const START = 10; // px of clear sideways travel before a swipe takes over
 
-export type SwipeAction = { label: string; danger?: boolean; onPress(): void };
+export type SwipeAction = { label: string; danger?: boolean; /** Over the label. */ icon?: ReactNode; /** Its colours, if not the usual ones. */ cls?: string; onPress(): void };
 
 /**
  * A coloured card that slides like an iOS list row. Swiped left it uncovers `end` at its right edge, swiped right `start`
- * at its left. From the keyboard the arrows do the same, and Delete goes to the red one. Tapping the card is `onOpen`.
+ * at its left, one tile or several. From the keyboard the arrows do the same, and Delete goes to the red one. Tapping the card is `onOpen`.
  */
-export function SwipeCard({ label, openLabel, color, start, end, clip, className, foot, onOpen, children }: {
+export function SwipeCard({ label, openLabel, color, start, end, clip, className, foot, missed, onOpen, children }: {
   label: string;
   openLabel: string;
   color: string;
   start?: SwipeAction;
-  end?: SwipeAction;
+  end?: SwipeAction | SwipeAction[];
   /** Cuts the sliding card off at its own edges, for a card inside a box. */
   clip?: boolean;
   /** The corners and padding. */
   className: string;
   /** Controls of its own along the bottom, over the part that opens it. */
   foot?: ReactNode;
-  onOpen(): void;
+  /** A meal that wasn't made. */
+  missed?: boolean;
+  /** Without it, a tap does nothing. */
+  onOpen?(): void;
   children: ReactNode;
 }) {
   const [x, setX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const g = useRef<{ id: number; sx: number; sy: number; base: number; on: boolean } | null>(null);
   const swiped = useRef(false); // the click that ends a swipe is not a tap
-  const min = end ? -REVEAL : 0;
-  const max = start ? REVEAL : 0;
-  const clamp = (v: number) => Math.max(min * 1.25, Math.min(max * 1.25, v));
-  const rest = (v: number) => (v <= -REVEAL / 2 ? min : v >= REVEAL / 2 ? max : 0);
+  const ends = end ? [end].flat() : [];
+  const min = -reveal(ends.length);
+  const max = start ? reveal(1) : 0;
+  const clamp = (v: number) => Math.max(min - 24, Math.min(max + 24, v));
+  /** Where it settles: a short pull from rest opens it, and the same pull back closes it, however far it slides. */
+  const rest = (v: number, from: number) => {
+    if (from < 0 && v < 0) return v >= from + PULL ? 0 : min;
+    if (from > 0 && v > 0) return v <= from - PULL ? 0 : max;
+    return v <= -PULL ? min : v >= PULL ? max : 0;
+  };
   const round = "rounded-xl"; // inside a 16px box
 
-  const tile = (action: SwipeAction, side: "left" | "right") => {
+  const tile = (action: SwipeAction, side: "left" | "right", n = 0, of = 1) => {
     const shown = side === "left" ? x > 0 : x < 0;
     return (
       <button
+        key={action.label}
         type="button"
         onClick={() => {
           setX(0);
@@ -49,15 +63,16 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
         }}
         tabIndex={shown ? 0 : -1}
         className={clsx(
-          "absolute inset-y-0 px-3 text-[15px] leading-5 font-medium text-white motion-reduce:!transition-none",
+          "absolute inset-y-0 font-medium motion-reduce:!transition-none",
+          of > 1 ? "px-1 text-[13px] leading-5" : "px-3 text-[15px] leading-5",
           round,
-          side === "left" ? "left-0" : "right-0",
-          action.danger ? "bg-[#c9302c] hover:bg-[#b52a26]" : "bg-fig hover:opacity-90",
+          action.cls ?? (action.danger ? "bg-[#c9302c] text-white hover:bg-[#b52a26]" : "bg-fig text-white hover:opacity-90"),
           clip && "focus-visible:-outline-offset-4 focus-visible:outline-white",
         )}
         // Hidden only once the card has slid back over it, so it never peeks round the corners at rest.
-        style={{ width: TILE, visibility: shown ? "visible" : "hidden", transition: dragging || shown ? "none" : "visibility 0s linear 260ms" }}
+        style={{ width: of > 1 ? SMALL : TILE, [side]: (of - 1 - n) * (SMALL + GAP), visibility: shown ? "visible" : "hidden", transition: dragging || shown ? "none" : "visibility 0s linear 260ms" }}
       >
+        {action.icon && <span className="mb-1 flex justify-center">{action.icon}</span>}
         {action.label}
       </button>
     );
@@ -69,6 +84,7 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
     <Card
       role={clip ? "group" : undefined}
       aria-label={label}
+      data-missed={missed || undefined}
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === "Delete" || e.key === "Backspace") {
@@ -107,35 +123,36 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
         g.current = null;
         if (!s?.on) return;
         setDragging(false);
-        setX(rest(clamp(s.base + e.clientX - s.sx)));
+        setX(rest(clamp(s.base + e.clientX - s.sx), s.base));
       }}
       onPointerCancel={() => {
+        const from = g.current?.base ?? 0;
         g.current = null;
         setDragging(false);
-        setX(rest(x));
+        setX(rest(x, from));
       }}
       className={clsx("relative text-ink select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink", round, clip && "overflow-hidden")}
       // At rest the whole card is its colour; slid, the ground is clear so the gap beside the tile shows the page (it returns once the glide home ends).
       style={{ touchAction: "pan-y", backgroundColor: x !== 0 ? "transparent" : color, transition: x !== 0 ? "none" : "background-color 0s linear 260ms" }}
     >
       {start && tile(start, "left")}
-      {end && tile(end, "right")}
+      {ends.map((a, n) => tile(a, "right", n, ends.length))}
       <div
         data-card
         className={clsx("relative flex min-h-[76px] items-center gap-3 motion-reduce:!transition-none", foot && "flex-wrap", round, className)}
         style={{ backgroundColor: color, transform: `translate3d(${x}px,0,0)`, transition: dragging ? "none" : "transform 260ms cubic-bezier(0.23,1,0.32,1)" }}
       >
         {children}
-        <button
+        {(onOpen || x !== 0) && <button
           type="button"
-          aria-label={openLabel}
+          aria-label={onOpen ? openLabel : "Close"}
           onClick={() => {
             if (swiped.current) return;
             if (x !== 0) setX(0);
-            else onOpen();
+            else onOpen?.();
           }}
           className={clsx("absolute inset-0 focus-visible:outline-2 focus-visible:outline-ink", round, clip ? "focus-visible:-outline-offset-2" : "focus-visible:outline-offset-2")}
-        />
+        />}
         {foot}
       </div>
     </Card>

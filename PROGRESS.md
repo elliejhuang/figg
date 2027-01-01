@@ -9,6 +9,12 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+In review (`menu-blacklist`), needs `drizzle/0021_mute.sql` on the live database BEFORE it merges (one nullable column, `dish_verdicts.until`; `getVerdicts` reads every column):
+- **Love, mute, delete** (Ellie, Jan 1: "small buttons, but there should be a heart, the mute, and then the cancel ... the swiping should be these 3 actions as well"). `say-buttons.tsx` has the buttons and the same three as swipe tiles; `dish-say.ts` decides what a tap means. Each is a toggle. Swiping to leave a meal out of the copy is gone; "Put back" stays for ones left out before.
+- **Mute** is 28 days (`MUTE_DAYS`), then it ends by itself. A muted dish keeps its place on the wheel. Delete only stops Claude planning a dish: the recipe stays.
+- **Menu blacklist** ("for now") replaces "Don't plan again" in About me: the same meal cards, grouped Muted and Deleted.
+- **Skip and Swap** offer Not now, Mute for a while and Delete forever in a smaller message. Quick reasons are gone; "why" is only asked after Delete forever, where it can be left empty.
+
 Live (the PR after #90, Jan 1), no database change:
 - **Claude can bring back recent dinners.** The rule against the last three weeks is gone (Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks"), and each line of the history has her latest stars ("full history for context of like what I've rated things").
 - **The "name wasn't saved" tests no longer miss.** The warning was fine. In a built app the offline helper (`public/sw.js`) sometimes carried the save past the tests' pretend outage, so it really saved: 29 of 269 tries. Tests now run with the helper off (`serviceWorkers: "block"` in `playwright.config.ts`); a test that fakes the network with `page.route` needs that. `name-outage.spec.ts` checks the warning with the helper on and the network really cut (225 of 225 in a loop).

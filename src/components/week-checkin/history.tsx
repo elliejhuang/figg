@@ -4,15 +4,16 @@ import { useRef, useState } from "react";
 import { clsx } from "clsx";
 import { useSlidingPill } from "@/lib/motion/use-sliding-pill";
 import type { Dish, RecipeList, MadeMeal, WheelRecipe } from "@/lib/plan/checkin";
-import { PERIOD_COLOR, PLAN_PERIODS, type PlanPeriod } from "@/lib/plan/types";
+import { periodFor } from "@/lib/plan/dish-looks";
+import { PERIOD_COLOR } from "@/lib/plan/types";
 import { MealBody } from "./made-card";
 import { SwipeCard } from "./swipe-card";
 
 const SHOWS = ["All", "Recipes I’ve made"] as const;
 type Shows = (typeof SHOWS)[number];
 
-/** The card's colour. A lunch and dinner recipe takes dinner's. */
-export const wheelPeriod = (r: WheelRecipe): PlanPeriod => (r.periods.includes("main") ? "dinner" : (PLAN_PERIODS.find((p) => r.periods.includes(p)) ?? "dinner"));
+/** The card's colour. */
+export const wheelPeriod = (r: WheelRecipe) => periodFor(r.periods);
 
 /**
  * Every recipe she has: what she made, newest first, then the rest of her wheel. Ellie, Dec 27: no meal, date or count on a

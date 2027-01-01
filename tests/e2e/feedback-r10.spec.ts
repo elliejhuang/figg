@@ -129,7 +129,7 @@ test("R10-5 Last week's hint is one line, above the meals", async ({ page }) => 
   sql("update plan_meals set status='skipped', acted_at=now() where plan_key = 'tue-lunch'");
   await pinClock(page);
   await page.goto(`/plan/import?${DS}`);
-  const hint = page.getByText("Swipe left to leave out");
+  const hint = page.getByText("Swipe left to love, mute or delete");
   await expect(hint).toContainText("1 skipped");
   const b = await rect(hint);
   expect(b.height).toBeLessThanOrEqual(21);

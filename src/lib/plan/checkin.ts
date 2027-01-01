@@ -8,10 +8,12 @@ import { comingUpLines, reviveDays, weekAhead, type Days } from "./coming-up";
 import { NEW_DEFAULT, newShareLine, reviveNew } from "./new-share";
 import { CLAUDE_PROMPT } from "./prompt";
 import { shortName } from "./variant";
-import { PERIOD_LABEL, type DishVerdict, type PlanPeriod, type SavedNumbers } from "./types";
+import { PERIOD_LABEL, shortDate, type DishVerdict, type PlanPeriod, type SavedNumbers } from "./types";
 
 /** How a recipe's picture is shown. `imageUrl` is the site's own picture, for when there's no photo of hers. */
 type Look = { imageUrl?: string | null; plate?: string | null; crop?: { x: number; y: number; zoom: number }; };
+/** What a dish's card shows, for a list that only has its name. */
+export type DishLook = { recipeId: number; period: PlanPeriod; photoUrl: string | null } & Look;
 /** A recipe on the wheel, as the Recipes page has it. */
 export type WheelRecipe = { recipeId: number; title: string; periods: string[]; lastMade: string | null; photoUrl: string | null } & Look;
 export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: string; /** "+ oranges" */ variant?: string | null; minutes: number | null; rating: number | null; note: string | null; photoUrl: string | null; dish?: string; recipeId?: number; inRotation?: boolean } & Look;
@@ -20,13 +22,13 @@ export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: st
 export const dishOf = (m: { title: string; dish?: string }) => dishKey(m.dish ?? m.title);
 
 /** What she didn't cook: skipped, or swapped (and for what). */
-export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; /** Why it was skipped, if she said. */ why?: string | null; dish?: string; recipeId?: number; photoUrl?: string | null } & Look;
+export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; dish?: string; recipeId?: number; photoUrl?: string | null } & Look;
 /** One rating she gave, from any week. */
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
-export type Skip = { title: string; date: string; why: string | null };
+export type Skip = { title: string; date: string };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; /** Every meal she skipped, in any week. */ skipped?: Skip[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** What she said outright about a dish. */ verdicts?: DishVerdict[]; /** The Monday of the newest plan. */ weekOf?: string };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; /** Every meal she skipped, in any week. */ skipped?: Skip[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** What she said outright about a dish. */ verdicts?: DishVerdict[]; /** Every recipe's picture, by dish. */ looks?: Record<string, DishLook>; /** The Monday of the newest plan. */ weekOf?: string };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -88,16 +90,17 @@ const counted = (all: Rated[], leftOut: number[]) => latestRatings(all.filter((r
 export const disliked = (all: Rated[], leftOut: number[] = []) => counted(all, leftOut).filter((r) => r.rating <= 2);
 
 /**
- * The dishes not to plan again: whatever she said "No more" to, and whatever she rated 1 or 2 unless she said she'd have it
- * again. The one place that decides this, for the check-in, what Claude is told, the connector and the swaps.
+ * The Menu blacklist, which is every dish not to plan: what she deleted, what she muted until a day, and whatever she rated 1
+ * or 2 unless she said she'd have it again. The one place that decides this, for the check-in, what Claude is told, the
+ * connector and the swaps. A mute that has run out never gets here (getVerdicts drops it).
  */
-export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string; /** On the list for its stars alone; she never said so. */ byStars?: boolean };
+export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string; /** Muted: the day it comes back. */ until?: string | null; /** On the list for its stars alone; she never said so. */ byStars?: boolean };
 export function noMore(all: Rated[], verdicts: DishVerdict[] = [], leftOut: number[] = []): NoMore[] {
   const said = new Map(verdicts.map((v) => [v.key, v]));
   const ratingOf = new Map(counted(all, leftOut).map((r) => [dishKey(r.title), r.rating]));
   return [
     ...disliked(all, leftOut).filter((r) => !said.has(dishKey(r.title))).map((r) => ({ key: dishKey(r.title), title: r.title.trim(), rating: r.rating, reasons: [], note: "", byStars: true })),
-    ...verdicts.filter((v) => v.verdict === "no").map((v) => ({ key: v.key, title: v.title.trim(), rating: ratingOf.get(v.key) ?? null, reasons: v.reasons, note: v.note })),
+    ...verdicts.filter((v) => v.verdict === "no").map((v) => ({ key: v.key, title: v.title.trim(), rating: ratingOf.get(v.key) ?? null, reasons: v.reasons, note: v.note, ...(v.until ? { until: v.until } : null) })),
   ];
 }
 const noMoreLine = (d: NoMore) => {
@@ -248,10 +251,9 @@ export function mealLine(m: MadeMeal) {
 }
 
 const missedLine = (m: MissedMeal) =>
-  `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : `skipped${m.why ? ` (${m.why.toLowerCase()})` : ""}`}`;
+  `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : "skipped"}`;
 
 
-const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 /** More dishes than this would bury the rest of the message. */
 const MAX_HISTORY = 150;
 /**
@@ -272,10 +274,9 @@ export function historyLines(history: HistoryMeal[], skipped: Skip[] = [], s: Pi
     .map((key) => {
       const made = known.get(key);
       const missed = skips.get(key) ?? [];
-      const why = [...new Set(missed.flatMap((m) => (m.why ? [m.why.toLowerCase()] : [])))].join(", ");
       const said = [
-        made && `${PERIOD_LABEL[made.period].toLowerCase()}, made ${made.times}×, last ${shortDay(made.lastMade)}${made.rating ? `, rated ${made.rating}/5` : ""}`,
-        missed.length > 0 && `skipped ${missed.length}×${made ? "" : `, last ${shortDay(missed[0].date)}`}${why && ` (${why})`}`,
+        made && `${PERIOD_LABEL[made.period].toLowerCase()}, made ${made.times}×, last ${shortDate(made.lastMade)}${made.rating ? `, rated ${made.rating}/5` : ""}`,
+        missed.length > 0 && `skipped ${missed.length}×${made ? "" : `, last ${shortDate(missed[0].date)}`}`,
       ].filter(Boolean);
       return `- ${oneLine((made ?? missed[0]).title)}: ${said.join("; ")}`;
     });
@@ -330,9 +331,12 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
   // `rated` has the left-out ones gone already.
   const no = noMore(rated, rest.verdicts);
   const bad = new Set(no.map((d) => d.key));
+  const loved = (rest.verdicts ?? []).filter((v) => v.verdict === "again" && !rated.some((r) => r.rating <= 2 && dishKey(r.title) === v.key));
   const line = (rs: Rated[]) => rs.map((r) => `${r.title.trim()} (${r.rating}/5)`).join(", ");
   block(
-    field("Recipes I don't like", no.map(noMoreLine).join(", ")),
+    field("Recipes I don't like", no.filter((d) => !d.until).map(noMoreLine).join(", ")),
+    field("Muted for now", no.filter((d) => d.until).map((d) => `${oneLine(d.title)} (not before ${shortDate(d.until!)})`).join(", ")),
+    field("I'd love these again", loved.map((v) => oneLine(v.title)).join(", ")),
     // Its low stars would otherwise say the opposite.
     field("Rated low, but I'd have them again", line(rated.filter((r) => r.rating <= 2 && !bad.has(dishKey(r.title))))),
     field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek && !bad.has(dishKey(r.title))).slice(0, 40))),

@@ -2,7 +2,7 @@
  * The meal deck's database side: importing a week, reading the deck, and the
  * four things a card can do. Server-only; the actions in ./actions.ts wrap it.
  */
-import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cooks,
@@ -29,7 +29,7 @@ import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
 import { me, mealOf, recipesOf } from "@/lib/auth/me";
 import { noMore, type NoMore } from "./checkin";
-import { NO_REASONS, PLAN_PERIODS, SKIP_REASONS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
+import { NO_REASONS, PLAN_PERIODS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -128,11 +128,16 @@ export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
 
 /** What she said outright about her dishes. */
 export async function getVerdicts(): Promise<DishVerdict[]> {
-  const rows = await db.select().from(dishVerdicts).where(eq(dishVerdicts.ownerId, await me())).orderBy(desc(dishVerdicts.updatedAt), asc(dishVerdicts.dishKey));
-  return rows.map(({ dishKey: key, title, verdict, reasons, note }) => ({ key, title, verdict, reasons, note }));
+  const rows = await db
+    .select()
+    .from(dishVerdicts)
+    // A mute that has run out says nothing anymore.
+    .where(and(eq(dishVerdicts.ownerId, await me()), or(isNull(dishVerdicts.until), gt(dishVerdicts.until, new Date().toISOString().slice(0, 10)))))
+    .orderBy(desc(dishVerdicts.updatedAt), asc(dishVerdicts.dishKey));
+  return rows.map(({ dishKey: key, title, verdict, reasons, note, until }) => ({ key, title, verdict, reasons, note, ...(until ? { until } : null) }));
 }
 
-/** Every dish Claude is told not to plan, by what she said or by its stars. */
+/** The Menu blacklist: every dish Claude is told not to plan, by what she said or by its stars. */
 export async function listNoMore(): Promise<NoMore[]> {
   if (process.env.OFFLINE_DB === "1") return [];
   const [verdicts, rated] = await Promise.all([
@@ -177,15 +182,17 @@ export async function judgeListed(title: string, next: Verdict | null): Promise<
 async function judgeTitle(owner: number, title: string, next: Verdict | null): Promise<Verdict | null> {
   const mine = and(eq(dishVerdicts.ownerId, owner), eq(dishVerdicts.dishKey, dishKey(title)));
   return db.transaction(async (tx) => {
-    const [was] = await tx.select({ verdict: dishVerdicts.verdict, reasons: dishVerdicts.reasons, note: dishVerdicts.note }).from(dishVerdicts).where(mine);
+    const [was] = await tx.select({ verdict: dishVerdicts.verdict, reasons: dishVerdicts.reasons, note: dishVerdicts.note, until: dishVerdicts.until }).from(dishVerdicts).where(mine);
     if (!next) await tx.delete(dishVerdicts).where(mine);
     else {
       if (next.verdict !== "again" && next.verdict !== "no") throw new Error("Unknown answer.");
+      if (next.until && (next.verdict !== "no" || !/^\d{4}-\d{2}-\d{2}$/.test(next.until))) throw new Error("That isn't a day to come back on.");
       const set = {
         title,
         verdict: next.verdict,
         reasons: NO_REASONS.filter((r) => next.reasons.includes(r)),
         note: String(next.note ?? "").trim().slice(0, 500),
+        until: next.until || null,
         updatedAt: new Date(),
       };
       await tx.insert(dishVerdicts).values({ ownerId: owner, dishKey: dishKey(title), ...set }).onConflictDoUpdate({ target: [dishVerdicts.ownerId, dishVerdicts.dishKey], set });
@@ -804,13 +811,6 @@ export async function markSkipped(id: number) {
     .where(and(eq(planMeals.id, meal.id), eq(planMeals.status, "queued")));
 }
 
-/** Writes. Why a skipped meal was skipped, in one of SKIP_REASONS' words, or null to take it back. */
-export async function saySkipped(id: number, reason: string | null): Promise<void> {
-  if (reason !== null && !(SKIP_REASONS as readonly string[]).includes(reason)) throw new Error("Unknown reason.");
-  const meal = await current(id);
-  await db.update(planMeals).set({ note: reason }).where(and(eq(planMeals.id, meal.id), eq(planMeals.status, "skipped")));
-}
-
 /**
  * Puts something else in this card's place. Keys: "alt:<plan meal id>" (one
  * of Claude's alternates), "week:<plan meal id>" (a meal skipped or swapped out
@@ -916,18 +916,18 @@ export async function restoreMeal(id: number, date: string) {
     .orderBy(asc(planMeals.position), asc(planMeals.id));
   await db
     .update(planMeals)
-    // Why it was skipped doesn't go with it, or it would turn up as her note once it's made.
+    // Until Jan 1 a skipped meal could hold why it was. That doesn't go with it, or it would turn up as her note once it's made.
     .set({ status: "queued", actedAt: null, date, position: slotPosition(onDay, meal.period as PlanPeriod, meal.position), ...(meal.status === "skipped" ? { note: null } : null) })
     .where(and(eq(planMeals.id, id), eq(planMeals.status, meal.status)));
 }
 
-/** Undoes restoreMeal: skipped or swapped out again, in its old place, with the reason it had. */
-export async function putBackMeal(id: number, place: { date: string; position: number; why?: string | null }) {
+/** Undoes restoreMeal: skipped or swapped out again, in its old place. */
+export async function putBackMeal(id: number, place: { date: string; position: number }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(place.date) || !Number.isInteger(place.position)) throw new Error("That isn't a place in the plan.");
   const meal = await getMeal(id);
   await db
     .update(planMeals)
-    .set({ status: meal.swappedTo ? "swapped" : "skipped", actedAt: new Date(), date: place.date, position: place.position, ...(!meal.swappedTo && (SKIP_REASONS as readonly string[]).includes(place.why ?? "") ? { note: place.why } : null) })
+    .set({ status: meal.swappedTo ? "swapped" : "skipped", actedAt: new Date(), date: place.date, position: place.position })
     .where(and(eq(planMeals.id, id), eq(planMeals.status, "queued")));
 }
 

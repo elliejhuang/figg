@@ -19,7 +19,6 @@ const actions: DeckActions = {
   restore: (id, date) => later("restore", id, date),
   putBack: (id, place) => later("putBack", id, place),
   undo: (id) => later("undo", id),
-  why: (id, reason) => later("why", id, reason),
   judge: (id, verdict) => later("judge", id, verdict).then(() => null),
 };
 

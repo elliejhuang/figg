@@ -13,8 +13,8 @@
  *  - Last-week meal card: <article aria-label="Dinner: Chicken and broccoli"> (period label, colon, title),
  *    only meals with status done. Its star rating: an element inside the article with role="img" and
  *    aria-label="4 out of 5 stars" (the rating she gave; N out of 5 stars).
- *  - Swiping a card left with the mouse/pointer reveals a button named "Remove" INSIDE that article; it stays revealed
- *    after release. Clicking it leaves the meal out of the copied text.
+ *  - Swiping a card left with the mouse/pointer reveals buttons INSIDE that article that stay revealed after release. Since
+ *    round 22 they are "Love", "Mute" and "Delete"; "Remove", which left the meal out of the copied text, is gone.
  *  - textbox "How last week went", textbox "Leftovers" (free text; auto-saved within 1 s, prefilled next visit).
  *  - button "About you" with aria-expanded (false on load). Its text includes the summary line, e.g.
  *    "About you Lose fat, Build muscle · 138 lb · Active". When expanded:
@@ -293,12 +293,12 @@ test("R2-8 Media: an 'Add photos' control under the Media header, between This w
   expect(ay).toBeLessThan(await y(page.getByRole("button", { name: "Copy for Claude" })));
 });
 
-test("R2-9 Swiping a last-week meal left reveals Remove; removing it leaves that meal out of the copy", async ({ page }) => {
-  // "Swiping a last-week meal card left reveals a 'Remove' action; removing it leaves that meal out of the copied text."
+test("R2-9 Swiping a last-week meal left reveals Delete; deleting it tells Claude not to plan it", async ({ page }) => {
+  // Ellie, Jan 1: "get rid of the swipe to leave out now ... the swiping should be these 3 actions as well."
   markMade();
   await open(page);
   const card = page.getByRole("article", { name: "Dinner: Chicken and broccoli" });
-  await expect(card.getByRole("button", { name: "Remove" })).toBeHidden(); // not there until swiped
+  await expect(card.getByRole("button", { name: "Delete", exact: true })).toBeHidden(); // not there until swiped
   const b = (await card.boundingBox())!;
   const yy = b.y + b.height / 2;
   const x0 = b.x + b.width - 24;
@@ -306,13 +306,12 @@ test("R2-9 Swiping a last-week meal left reveals Remove; removing it leaves that
   await page.mouse.down();
   for (let i = 1; i <= 12; i++) await page.mouse.move(x0 - (130 * i) / 12, yy);
   await page.mouse.up();
-  const remove = card.getByRole("button", { name: "Remove" });
+  const remove = card.getByRole("button", { name: "Delete", exact: true });
   await expect(remove).toBeVisible(); // stays revealed after release
   await remove.click();
-  await expect(page.getByRole("article", { name: "Dinner: Chicken and broccoli" })).toHaveCount(0);
-  await expect(page.getByRole("article", { name: MADE[0].label })).toBeVisible(); // the others stay
+  await expect(card.getByRole("button", { name: "Delete Chicken and broccoli forever" })).toHaveAttribute("aria-pressed", "true");
   const text = await copyText(page);
-  expect(text).not.toContain("Chicken and broccoli");
+  expect(text.split("\n").find((l) => l.startsWith("Recipes I don't like:"))).toContain("Chicken and broccoli");
   expect(text).toContain("Black bean and sweet potato tacos");
   expect(text).toContain("Cottage cheese and pear");
 });

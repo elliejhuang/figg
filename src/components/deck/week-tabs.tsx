@@ -136,7 +136,6 @@ function Row({ meal, when, onOpen, rating, children }: { meal: DeckMeal; when: s
           </div>
           <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">{meal.title}</span>
           {meal.variant && <span className="line-clamp-2 text-[13px] leading-5 text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
-          {meal.status === "skipped" && meal.note && <span data-skip-why className="block text-[13px] leading-5 text-secondary">{meal.note}</span>}
           {swapped && <span className="line-clamp-2 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{meal.swappedFor ?? "Something else"} instead</span>}
         </div>
       </div>

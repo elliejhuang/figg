@@ -13,7 +13,7 @@ type Answer = (reasons: string[], note: string) => void;
  */
 export function NoMoreSheet({ title, onDone, onClose }: { title: string; onDone: Answer; onClose(): void }) {
   return (
-    <BottomSheet back label="Don’t give me this again" title={<span className="line-clamp-2 [overflow-wrap:anywhere]">{title}</span>} onClose={onClose}>
+    <BottomSheet back label="Delete forever" title={<span className="line-clamp-2 [overflow-wrap:anywhere]">{title}</span>} onClose={onClose}>
       <Why onDone={onDone} />
     </BottomSheet>
   );
