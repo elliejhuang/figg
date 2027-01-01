@@ -297,7 +297,8 @@ final class NativeBridge: NSObject, WKScriptMessageHandler, AVSpeechSynthesizerD
         take += 1
         let (feed, take) = (feed, take)
         feed.hold()
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+        // No format: the microphone's own is the only one that's always right, and a wrong one crashes.
+        input.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
             feed.take(buffer)
             let level = Self.loudness(of: buffer)
             DispatchQueue.main.async { self?.heard(level: level, take: take) }
