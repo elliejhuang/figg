@@ -12,8 +12,14 @@ const skip = (title: string, date: string, why: string | null = null): Skip => (
 test("history: one line a dish, newest first, with how often", () => {
   const lines = historyLines([made(1, "Lentil soup", "2026-12-01"), made(2, "Lentil soups", "2026-12-20"), made(3, "Tofu bowl", "2026-12-22", 5, "lunch")]);
   assert.equal(lines.length, 2);
-  assert.match(lines[0], /^- Tofu bowl: lunch, made 1×, last Dec 22/);
+  assert.match(lines[0], /^- Tofu bowl: lunch, made 1×, last Dec 22, rated 5\/5$/);
   assert.match(lines[1], /^- Lentil soups?: dinner, made 2×, last Dec 20/);
+});
+
+test("history: the stars are the last she gave, even if she's made it since without any", () => {
+  const [soup, tofu] = historyLines([made(1, "Lentil soup", "2026-12-01", 2), made(2, "Lentil soup", "2026-12-10", 5), made(3, "Lentil soup", "2026-12-20"), made(4, "Tofu bowl", "2026-12-02")]);
+  assert.equal(soup, "- Lentil soup: dinner, made 3×, last Dec 20, rated 5/5");
+  assert.equal(tofu, "- Tofu bowl: dinner, made 1×, last Dec 2");
 });
 
 test("history: skips count beside the times it was made, with each reason said once", () => {

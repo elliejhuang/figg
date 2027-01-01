@@ -16,6 +16,9 @@ export default defineConfig({
   expect: { timeout: 7_000 },
   reporter: [["list"]],
   use: {
+    // Figg's offline helper (public/sw.js) sometimes carries a request past page.route, so a pretend outage let the real save
+    // through: 29 of 269 times. Tests of the helper itself turn it on.
+    serviceWorkers: "block",
     // Copy for Claude shows the box for the reply only once it has copied, as it can on a phone.
     permissions: ["clipboard-read", "clipboard-write"], baseURL: `http://localhost:${PORT}`, trace: "off", ...devices["iPhone 13"], browserName: "chromium" },
   webServer: {

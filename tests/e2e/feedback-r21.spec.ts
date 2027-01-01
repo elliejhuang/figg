@@ -212,15 +212,17 @@ test("R21-4 Claude gets the whole history, condensed, with the reasons", async (
   expect(from).toBeGreaterThan(-1);
   const history = lines.slice(from + 1, lines.indexOf("", from));
   const line = (name: string) => history.find((l) => l.startsWith(`- ${name}: `)) ?? "";
-  expect(line(title("mon-dinner"))).toMatch(/: dinner, made 1×, last [A-Z][a-z]{2} \d+$/);
-  expect(line("Sardine bake"), "from weeks ago").toBe("- Sardine bake: dinner, made 1×, last Nov 3");
+  expect(line(title("mon-dinner"))).toMatch(/: dinner, made 1×, last [A-Z][a-z]{2} \d+, rated 5\/5$/);
+  expect(line("Sardine bake"), "from weeks ago").toBe("- Sardine bake: dinner, made 1×, last Nov 3, rated 2/5");
   expect(line(title("mon-snack"))).toMatch(/: skipped 1×, last [A-Z][a-z]{2} \d+ \(no time\)$/);
   expect(history.at(-1), "oldest last").toContain("Sardine bake");
   expect(text).toMatch(new RegExp(`${title("mon-snack").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — skipped \\(no time\\)`));
   expect(text).toContain("Use up my leftovers in the first two days of the week. On each meal that uses one, name it in \"uses_up\"");
   expect(text).toMatch(/fresh food that spoils fast, .* in the first half of the week/);
   expect(text).toMatch(/If I said why I skipped it, go by that: "no time" means I still want it.*"missing something" means plan it again.*"not feeling it" means give it a rest/);
-  expect(text).toMatch(/"My meal history", if listed above, is everything I've made or skipped\. Don't bring back a dinner from the last three weeks/);
+  expect(text).toMatch(/"My meal history", if listed above, is everything I've made or skipped, with the stars I last gave it\. Use it to see what I've been liking lately\. It's fine to bring back something I had in the last few weeks\./);
+  // Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks."
+  expect(text).not.toMatch(/three weeks|same few favorites/);
   // Ellie, Dec 31: "I don't want to say why. That's unnecessary."
   expect(text).not.toMatch(/say why you|explain why/i);
 });
