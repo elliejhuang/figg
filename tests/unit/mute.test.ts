@@ -1,7 +1,9 @@
 /** Hearts, mutes and deletes (Ellie, Jan 1 2027): what each tap saves, and what Claude is told. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { afterTap, sayOf } from "../../src/lib/plan/dish-say";
+import { afterTap, saidNow, sayOf } from "../../src/lib/plan/dish-say";
+import { cautiousToday } from "../../src/lib/mcp/guard";
+import { latestSaves } from "../../src/lib/plan/latest-save";
 import { buildCopyText, EMPTY_STATE, noMore, reusable } from "../../src/lib/plan/checkin";
 import { muteUntil, type DishVerdict } from "../../src/lib/plan/types";
 
@@ -20,7 +22,7 @@ test("a mute lasts 28 days, over a month's end and a leap day", () => {
 test("each tap saves one thing, and the same tap again takes it back", () => {
   const high = { low: false, today };
   assert.deepEqual(afterTap("love", null, high), again);
-  assert.deepEqual(afterTap("mute", "love", high), { ...gone, until: "2027-01-29" });
+  assert.deepEqual(afterTap("mute", null, high), { ...gone, until: "2027-01-29" });
   assert.deepEqual(afterTap("delete", "mute", high), gone);
   for (const tap of ["love", "mute", "delete"] as const) assert.equal(afterTap(tap, tap, high), null);
 });
@@ -31,6 +33,57 @@ test("with low stars, turning a delete or a mute off is said outright, and delet
   assert.deepEqual(afterTap("mute", "mute", low), again);
   assert.equal(afterTap("delete", "love", low), null);
   assert.deepEqual(afterTap("delete", "love", { ...low, kept: { reasons: ["Sick of it"], note: "" } }), { ...gone, reasons: ["Sick of it"] });
+});
+
+test("a mute keeps the heart: it comes back when the mute ends, or is turned off", () => {
+  const high = { low: false, today };
+  assert.deepEqual(afterTap("mute", "love", high), { ...gone, until: "2027-01-29", then: "again" });
+  assert.deepEqual(afterTap("mute", "mute", { ...high, kept: { reasons: [], note: "", then: "again" } }), again);
+  assert.equal(afterTap("delete", "mute", high)!.then, undefined);
+  // Low stars alone would delete it the day its mute ends, and she only meant "not for a while".
+  for (const now of ["love", "delete"] as const) assert.equal(afterTap("mute", now, { low: true, today })!.then, "again");
+});
+
+test("a mute is over once its day has begun everywhere, never on her evening before", () => {
+  const row = (verdict: "again" | "no", until: string | null) => ({ verdict, reasons: [], note: "", until });
+  const at = (iso: string) => cautiousToday(new Date(iso));
+  const evening = at("2027-01-29T03:30:00Z"); // 10:30pm on Jan 28 in New York
+  assert.deepEqual(saidNow(row("no", "2027-01-29"), evening), { ...gone, until: "2027-01-29" });
+  assert.deepEqual(saidNow(row("again", "2027-01-29"), evening), { ...gone, until: "2027-01-29", then: "again" });
+  assert.equal(saidNow(row("no", "2027-01-29"), at("2027-01-29T12:00:00Z")), null);
+  assert.deepEqual(saidNow(row("again", "2027-01-29"), at("2027-01-29T12:00:00Z")), again);
+  assert.deepEqual(saidNow(row("no", null), evening), gone);
+});
+
+test("a save that fails goes back to what was really saved, and never over a newer tap", async () => {
+  const shown: Record<string, string> = {};
+  const save = latestSaves<string>();
+  const sends: { ok(): void; no(): void }[] = [];
+  const tap = (key: string, now: string, next: string) => {
+    shown[key] = next;
+    return save(key, now, next, () => new Promise<void>((ok, no) => sends.push({ ok, no: () => no(new Error("offline")) })), (kept) => void (shown[key] = kept));
+  };
+  const soup = tap("soup", "none", "mute");
+  const stew = tap("stew", "none", "love");
+  sends[0].no();
+  sends[1].ok();
+  assert.deepEqual([await soup, await stew], [false, true]);
+  assert.deepEqual(shown, { soup: "none", stew: "love" }, "another dish tapped since doesn't matter");
+
+  const [one, two] = [tap("soup", "none", "mute"), tap("soup", "mute", "delete")];
+  sends[2].no();
+  await one;
+  assert.equal(shown.soup, "delete", "the newer tap stays");
+  sends[3].no();
+  await two;
+  assert.equal(shown.soup, "none", "back past the one that never saved");
+
+  const [three, four] = [tap("soup", "none", "mute"), tap("soup", "mute", "love")];
+  sends[4].ok();
+  await three;
+  sends[5].no();
+  await four;
+  assert.equal(shown.soup, "mute", "back to the one that did");
 });
 
 test("what's lit: a tap wins over the stars", () => {

@@ -12,15 +12,27 @@ export const offSay = (d: NoMore): Say => (d.until ? "mute" : "delete");
 
 /**
  * What a tap leaves behind; null saves nothing and lets the stars decide. Tapping what's lit turns it off, which for a dish
- * with 1 or 2 stars has to be said outright, or its stars would put it straight back. `kept` is why she deleted it, if she said.
+ * with 1 or 2 stars has to be said outright, or its stars would put it straight back. `kept` is why she deleted it, if she said,
+ * and the heart a mute is keeping.
  */
-export function afterTap(tap: Say, now: Say | null, { low, today, kept }: { /** Its stars alone say no. */ low: boolean; today: string; kept?: Pick<Verdict, "reasons" | "note"> }): Verdict | null {
+export function afterTap(tap: Say, now: Say | null, { low, today, kept }: { /** Its stars alone say no. */ low: boolean; today: string; kept?: Pick<Verdict, "reasons" | "note" | "then"> }): Verdict | null {
   const again: Verdict = { verdict: "again", reasons: [], note: "" };
-  if (tap === now) return tap !== "love" && low ? again : null;
+  if (tap === now) return tap !== "love" && (low || (tap === "mute" && kept?.then)) ? again : null;
   if (tap === "love") return again;
-  if (tap === "mute") return { verdict: "no", reasons: [], note: "", until: muteUntil(today) };
+  if (tap === "mute") return { verdict: "no", reasons: [], note: "", until: muteUntil(today), ...(low || now === "love" ? { then: "again" } : null) };
   const why = { reasons: kept?.reasons ?? [], note: kept?.note ?? "" };
   return low && !why.reasons.length && !why.note ? null : { verdict: "no", ...why };
+}
+
+/**
+ * What a saved answer says on a day. A mute is a row with a day on it, and its verdict is what comes after, so one that has run
+ * out says "again" or nothing. `today` is the server's most cautious day, so a mute never ends early on her evening before.
+ */
+export function saidNow({ verdict, reasons, note, until }: Omit<Verdict, "then">, today: string): Verdict | null {
+  if (!until) return { verdict, reasons, note };
+  const loved = verdict === "again";
+  if (until > today) return { verdict: "no", reasons, note, until, ...(loved ? { then: "again" } : null) };
+  return loved ? { verdict, reasons, note } : null;
 }
 
 /** What a dish's card says about it, in words, beside the buttons. */

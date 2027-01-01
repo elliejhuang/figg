@@ -12,8 +12,8 @@ const SAYS = [
   { say: "delete", label: "Delete", name: (t: string) => `Delete ${t} forever`, Icon: Ban, cls: "bg-[#c9302c] text-white" },
 ] as const;
 
-/** The same three, for a swipe. */
-export const saySwipes = (onSay: (say: Say) => void): SwipeAction[] => SAYS.map(({ say, label, Icon, cls }) => ({ label, cls, icon: <Icon aria-hidden size={20} strokeWidth={1.75} />, onPress: () => onSay(say) }));
+/** The same three, for a swipe. They don't show what's lit, so each only ever says what's on it: Delete on a deleted one changes nothing. */
+export const saySwipes = (now: Say | null, onSay: (say: Say) => void): SwipeAction[] => SAYS.map(({ say, label, Icon, cls }) => ({ label, cls, icon: <Icon aria-hidden size={20} strokeWidth={1.75} />, onPress: () => void (say !== now && onSay(say)) }));
 
 /**
  * Whether Claude should plan a dish again (Ellie, Jan 1: "I like the small buttons, but there should be a heart, the mute, and

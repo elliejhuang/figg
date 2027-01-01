@@ -196,8 +196,11 @@ export type LastNote = { text: string; date: string };
 
 /** Why a dish shouldn't come back. Claude is told in these words. */
 export const NO_REASONS = ["Didn’t like it", "Sick of it", "Too much work", "Not filling"] as const;
-/** Said outright about a dish, by a tap. It wins over the stars. `until` (YYYY-MM-DD) is the day a muted one comes back. */
-export type Verdict = { verdict: "again" | "no"; reasons: string[]; note: string; until?: string | null };
+/**
+ * Said outright about a dish, by a tap. It wins over the stars. `until` (YYYY-MM-DD) is the day a muted one comes back, and
+ * `then` what it goes back to when that isn't nothing: a heart she gave it, or the heart a dish with low stars needs to come back at all.
+ */
+export type Verdict = { verdict: "again" | "no"; reasons: string[]; note: string; until?: string | null; then?: "again" };
 /** What one of the three buttons on a dish says (Ellie, Jan 1: "a heart, the mute, and then the cancel"). */
 export type Say = "love" | "mute" | "delete";
 /** How long a mute lasts. */

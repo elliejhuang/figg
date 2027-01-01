@@ -40,8 +40,9 @@ for (const width of [390, 320]) {
     await expect(message(page)).toContainText("Skipped");
     await expect(message(page)).not.toContainText(name);
     await expect(message(page).getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.waitForTimeout(300); // it has finished sliding in
     const [bar, button] = [await box(page.locator("[data-toast-undo]")), await box(again(page))];
-    expect(button.y, "under the words").toBeGreaterThan(bar.y + bar.height - 1); // the rows touch, and it is still sliding in as they are measured
+    expect(button.y, "under the words").toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(button.height).toBeGreaterThanOrEqual(44);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/skip-${width}.png` });

@@ -2,7 +2,7 @@
  * The meal deck's database side: importing a week, reading the deck, and the
  * four things a card can do. Server-only; the actions in ./actions.ts wrap it.
  */
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, like, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, like, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   cooks,
@@ -29,6 +29,8 @@ import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
 import { me, mealOf, recipesOf } from "@/lib/auth/me";
 import { noMore, type NoMore } from "./checkin";
+import { saidNow } from "./dish-say";
+import { cautiousToday } from "@/lib/mcp/guard";
 import { NO_REASONS, PLAN_PERIODS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
 
 export const ROTATION_LIST = "Rotation";
@@ -128,13 +130,16 @@ export async function getOnWheel(): Promise<(recipeId: number) => boolean> {
 
 /** What she said outright about her dishes. */
 export async function getVerdicts(): Promise<DishVerdict[]> {
+  const today = cautiousToday();
   const rows = await db
     .select()
     .from(dishVerdicts)
-    // A mute that has run out says nothing anymore.
-    .where(and(eq(dishVerdicts.ownerId, await me()), or(isNull(dishVerdicts.until), gt(dishVerdicts.until, new Date().toISOString().slice(0, 10)))))
+    .where(eq(dishVerdicts.ownerId, await me()))
     .orderBy(desc(dishVerdicts.updatedAt), asc(dishVerdicts.dishKey));
-  return rows.map(({ dishKey: key, title, verdict, reasons, note, until }) => ({ key, title, verdict, reasons, note, ...(until ? { until } : null) }));
+  return rows.flatMap((r) => {
+    const said = saidNow(r, today);
+    return said ? [{ key: r.dishKey, title: r.title, ...said }] : [];
+  });
 }
 
 /** The Menu blacklist: every dish Claude is told not to plan, by what she said or by its stars. */
@@ -189,7 +194,8 @@ async function judgeTitle(owner: number, title: string, next: Verdict | null): P
       if (next.until && (next.verdict !== "no" || !/^\d{4}-\d{2}-\d{2}$/.test(next.until))) throw new Error("That isn't a day to come back on.");
       const set = {
         title,
-        verdict: next.verdict,
+        // A mute keeps the heart she gave it, wherever she muted it from.
+        verdict: next.until && (next.then === "again" || was?.verdict === "again") ? ("again" as const) : next.verdict,
         reasons: NO_REASONS.filter((r) => next.reasons.includes(r)),
         note: String(next.note ?? "").trim().slice(0, 500),
         until: next.until || null,
@@ -197,7 +203,7 @@ async function judgeTitle(owner: number, title: string, next: Verdict | null): P
       };
       await tx.insert(dishVerdicts).values({ ownerId: owner, dishKey: dishKey(title), ...set }).onConflictDoUpdate({ target: [dishVerdicts.ownerId, dishVerdicts.dishKey], set });
     }
-    return was ?? null;
+    return was ? saidNow(was, cautiousToday()) : null;
   });
 }
 

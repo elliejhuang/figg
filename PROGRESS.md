@@ -10,8 +10,8 @@ This repo is public: keep health details, secrets, account ids and security gaps
 ## Now
 
 In review (`menu-blacklist`), needs `drizzle/0021_mute.sql` on the live database BEFORE it merges (one nullable column, `dish_verdicts.until`; `getVerdicts` reads every column):
-- **Love, mute, delete** (Ellie, Jan 1: "small buttons, but there should be a heart, the mute, and then the cancel ... the swiping should be these 3 actions as well"). `say-buttons.tsx` has the buttons and the same three as swipe tiles; `dish-say.ts` decides what a tap means. Each is a toggle. Swiping to leave a meal out of the copy is gone; "Put back" stays for ones left out before.
-- **Mute** is 28 days (`MUTE_DAYS`), then it ends by itself. A muted dish keeps its place on the wheel. Delete only stops Claude planning a dish: the recipe stays.
+- **Love, mute, delete** (Ellie, Jan 1: "small buttons, but there should be a heart, the mute, and then the cancel ... the swiping should be these 3 actions as well"). `say-buttons.tsx` has the buttons and the same three as swipe tiles; `dish-say.ts` decides what a tap means. The buttons are toggles; the swipe tiles only ever say what's on them. Overlapping saves go through `latest-save.ts`. Swiping to leave a meal out of the copy is gone; "Put back" stays for ones left out before.
+- **Mute** is 28 days (`MUTE_DAYS`), then it ends by itself, once that day has begun everywhere. In the table `until` is the day and `verdict` is what comes after: "again" keeps a heart, "no" means nothing (`saidNow`). A muted dish keeps its place on the wheel. Delete only stops Claude planning a dish: the recipe stays.
 - **Menu blacklist** ("for now") replaces "Don't plan again" in About me: the same meal cards, grouped Muted and Deleted.
 - **Skip and Swap** offer Not now, Mute for a while and Delete forever in a smaller message. Quick reasons are gone; "why" is only asked after Delete forever, where it can be left empty.
 

@@ -151,7 +151,8 @@ export function SwipeCard({ label, openLabel, color, start, end, clip, className
             if (x !== 0) setX(0);
             else onOpen?.();
           }}
-          className={clsx("absolute inset-0 focus-visible:outline-2 focus-visible:outline-ink", round, clip ? "focus-visible:-outline-offset-2" : "focus-visible:outline-offset-2")}
+          // Slid, a tap anywhere on the card only closes it, even over the controls in `foot`.
+          className={clsx("absolute inset-0 focus-visible:outline-2 focus-visible:outline-ink", x !== 0 && "z-20", round, clip ? "focus-visible:-outline-offset-2" : "focus-visible:outline-offset-2")}
         />}
         {foot}
       </div>

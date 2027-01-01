@@ -94,13 +94,13 @@ export const disliked = (all: Rated[], leftOut: number[] = []) => counted(all, l
  * or 2 unless she said she'd have it again. The one place that decides this, for the check-in, what Claude is told, the
  * connector and the swaps. A mute that has run out never gets here (getVerdicts drops it).
  */
-export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string; /** Muted: the day it comes back. */ until?: string | null; /** On the list for its stars alone; she never said so. */ byStars?: boolean };
+export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string; /** Muted: the day it comes back. */ until?: string | null; /** And to what. */ then?: "again"; /** On the list for its stars alone; she never said so. */ byStars?: boolean };
 export function noMore(all: Rated[], verdicts: DishVerdict[] = [], leftOut: number[] = []): NoMore[] {
   const said = new Map(verdicts.map((v) => [v.key, v]));
   const ratingOf = new Map(counted(all, leftOut).map((r) => [dishKey(r.title), r.rating]));
   return [
     ...disliked(all, leftOut).filter((r) => !said.has(dishKey(r.title))).map((r) => ({ key: dishKey(r.title), title: r.title.trim(), rating: r.rating, reasons: [], note: "", byStars: true })),
-    ...verdicts.filter((v) => v.verdict === "no").map((v) => ({ key: v.key, title: v.title.trim(), rating: ratingOf.get(v.key) ?? null, reasons: v.reasons, note: v.note, ...(v.until ? { until: v.until } : null) })),
+    ...verdicts.filter((v) => v.verdict === "no").map((v) => ({ key: v.key, title: v.title.trim(), rating: ratingOf.get(v.key) ?? null, reasons: v.reasons, note: v.note, ...(v.until ? { until: v.until, ...(v.then ? { then: v.then } : null) } : null) })),
   ];
 }
 const noMoreLine = (d: NoMore) => {

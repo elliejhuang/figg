@@ -19,6 +19,7 @@ import {
 } from "@/lib/plan/checkin";
 import { setDay, weekAhead } from "@/lib/plan/coming-up";
 import { afterTap, sayOf } from "@/lib/plan/dish-say";
+import { latestSaves } from "@/lib/plan/latest-save";
 import { PERIOD_COLOR, type CookedMeal, type DishVerdict, type Say, type Verdict } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { LastMeals } from "./last-meals";
@@ -106,6 +107,8 @@ export function WeekCheckin() {
   const started = useRef(false);
   /** Counts the changes made here, so a slower reload can tell it is out of date. */
   const changes = useRef(0);
+  const [saveSaid] = useState(() => latestSaves<DishVerdict | undefined>());
+  const whys = useRef(new Map<string, Pick<Verdict, "reasons" | "note">>());
 
   useEffect(() => {
     if (started.current) return;
@@ -210,15 +213,16 @@ export function WeekCheckin() {
     const key = dishOf(m);
     const was = rest.verdicts?.find((v) => v.key === key);
     const low = noMore(ratingsOf(history), [], state.leftOut).some((d) => d.key === key);
-    const next = afterTap(tap, sayOf(key, off, rest.verdicts), { low, today: today(), kept: was });
+    // Why she deleted it comes back if she deletes it again.
+    if (was?.reasons.length || was?.note) whys.current.set(key, was);
+    const why = whys.current.get(key);
+    const next = afterTap(tap, sayOf(key, off, rest.verdicts), { low, today: today(), kept: { reasons: why?.reasons ?? [], note: why?.note ?? "", then: was?.then } });
     const put = (v: DishVerdict | undefined) => setRest((all) => ({ ...all, verdicts: [...(all.verdicts ?? []).filter((x) => x.key !== key), ...(v ? [v] : [])] }));
-    const mine = ++changes.current;
+    changes.current++;
     setJudgeFailed(false);
-    put(next ? { ...next, key, title: m.dish ?? m.title } : undefined);
-    judgeMeal(m.id, next).catch(() => {
-      setJudgeFailed(true);
-      if (mine === changes.current) put(was);
-    });
+    const now = next ? { ...next, key, title: m.dish ?? m.title } : undefined;
+    put(now);
+    void saveSaid(key, was, now, () => judgeMeal(m.id, next), put).then((ok) => ok || setJudgeFailed(true));
   };
   /** The same from About me, for a dish that may have left Last week. Waits for the save, which the list shows itself. */
   const judgeListed = async (d: NoMore, next: Verdict | null) => {

@@ -309,7 +309,7 @@ export const dishVerdicts = pgTable(
     verdict: text("verdict").$type<"again" | "no">().notNull(),
     reasons: jsonb("reasons").$type<string[]>().default([]).notNull(),
     note: text("note").default("").notNull(),
-    until: date("until", { mode: "string" }), // a "no" that runs out on this day: muted
+    until: date("until", { mode: "string" }), // muted until this day; the verdict is what comes after
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (t) => [primaryKey({ columns: [t.ownerId, t.dishKey] })],

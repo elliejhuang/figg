@@ -4,13 +4,14 @@ import { useState } from "react";
 import { afterTap, offSay } from "@/lib/plan/dish-say";
 import type { DishLook, NoMore } from "@/lib/plan/checkin";
 import { localDay } from "@/lib/plan/checkin";
+import { latestSaves } from "@/lib/plan/latest-save";
 import { PERIOD_COLOR, type Say, type Verdict } from "@/lib/plan/types";
 import { MealBody } from "./made-card";
 import { SayButtons, saySwipes } from "./say-buttons";
 import { SwipeCard } from "./swipe-card";
 
 const GROUPS = [["mute", "Muted"], ["delete", "Deleted"]] as const;
-type Now = { say: Say | null; until?: string | null };
+type Now = { say: Say | null; until?: string | null; then?: "again" };
 
 /**
  * The Menu blacklist: every dish Claude is told not to plan, as the same cards as Last week, muted ones first (Ellie, Jan 1:
@@ -26,18 +27,17 @@ export function NoMoreList({ dishes, looks = {}, onJudge, onOpen }: {
   const [listed] = useState(dishes);
   const [changed, setChanged] = useState<Record<string, Now>>({});
   const [failed, setFailed] = useState(false);
-  const nowOf = (d: NoMore): Now => changed[d.key] ?? { say: offSay(d), until: d.until };
+  const [save] = useState(() => latestSaves<Now>());
+  const nowOf = (d: NoMore): Now => changed[d.key] ?? { say: offSay(d), until: d.until, then: d.then };
   const say = (d: NoMore, tap: Say) => {
     const was = nowOf(d);
     const low = d.rating !== null && d.rating <= 2;
-    const next = afterTap(tap, was.say, { low, today: localDay(new Date()), kept: d });
+    const next = afterTap(tap, was.say, { low, today: localDay(new Date()), kept: { reasons: d.reasons, note: d.note, then: was.then } });
     const set = (n: Now) => setChanged((all) => ({ ...all, [d.key]: n }));
     setFailed(false);
-    set(next ? { say: next.verdict === "again" ? "love" : next.until ? "mute" : "delete", until: next.until } : { say: low ? "delete" : null });
-    onJudge(d, next).catch(() => {
-      set(was);
-      setFailed(true);
-    });
+    const now: Now = next ? { say: next.verdict === "again" ? "love" : next.until ? "mute" : "delete", until: next.until, then: next.then } : { say: low ? "delete" : null };
+    set(now);
+    void save(d.key, was, now, () => onJudge(d, next), set).then((ok) => ok || setFailed(true));
   };
   if (!listed.length) return <p className="text-[15px] leading-6 text-secondary">Nothing here. Meals you mute or delete show up here.</p>;
   return (
@@ -59,7 +59,7 @@ export function NoMoreList({ dishes, looks = {}, onJudge, onOpen }: {
                       label={d.title}
                       openLabel={`Open ${d.title}`}
                       color={now.say === "delete" ? "var(--color-card)" : PERIOD_COLOR[look?.period ?? "dinner"]}
-                      end={saySwipes((s) => say(d, s))}
+                      end={saySwipes(now.say, (s) => say(d, s))}
                       className="p-3"
                       onOpen={onOpen && look ? () => onOpen(d, look) : undefined}
                       foot={<SayButtons title={d.title} now={now.say} says={now.say === null ? "Back on the menu" : undefined} until={now.until} onSay={(s) => say(d, s)} />}

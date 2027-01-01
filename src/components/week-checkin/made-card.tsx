@@ -78,7 +78,7 @@ export function MadeCard({ meal, often, say, until, onSay, onOpen }: { meal: Mad
       label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`}
       openLabel={`Open ${meal.title}`}
       color={off ? "var(--color-card)" : PERIOD_COLOR[meal.period]}
-      end={saySwipes(onSay)}
+      end={saySwipes(say, onSay)}
       className="p-3"
       foot={<SayButtons title={meal.title} now={say} until={until} onSay={onSay} />}
       onOpen={onOpen}
@@ -92,7 +92,7 @@ export function MadeCard({ meal, often, say, until, onSay, onOpen }: { meal: Mad
 /** One that was skipped or swapped: gray where a made one has its meal's color. */
 export function MissedCard({ meal, times = 1, say, until, onSay, onOpen }: { meal: MissedMeal; /** How many times that week. */ times?: number; onOpen(): void } & Saying) {
   return (
-    <SwipeCard missed label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`} openLabel={`Open ${meal.title}`} color="var(--color-card)" end={saySwipes(onSay)} className="p-3" foot={<SayButtons title={meal.title} now={say} until={until} onSay={onSay} />} onOpen={onOpen}>
+    <SwipeCard missed label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`} openLabel={`Open ${meal.title}`} color="var(--color-card)" end={saySwipes(say, onSay)} className="p-3" foot={<SayButtons title={meal.title} now={say} until={until} onSay={onSay} />} onOpen={onOpen}>
       <MealBody
         off
         meal={{ ...meal, photoUrl: meal.photoUrl ?? null }}

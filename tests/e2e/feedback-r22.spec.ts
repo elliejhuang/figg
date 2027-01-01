@@ -99,7 +99,7 @@ test("R22-1 a tap lights one, tapping it again turns it off, and it's all kept",
   await say(last, top, "mute").click();
   await lit(last, top, "mute");
   await expect(last.getByText(`Muted until ${words(until)}`)).toBeVisible();
-  await expect.poll(verdicts).toBe(`${top}|no|[]||${until}`);
+  await expect.poll(verdicts, "with the heart it goes back to").toBe(`${top}|again|[]||${until}`);
   expect((await order(last))[0], "a muted one stays where it is").toBe(top);
   await say(last, top, "delete").click();
   await expect.poll(verdicts).toBe(`${top}|no|[]||`);
@@ -134,6 +134,55 @@ test("R22-1 a tap that couldn't be saved goes back and says so", async ({ page }
   await lit(last, top, null);
 });
 
+test("R22-1 a failed save goes back even when another meal was tapped meanwhile", async ({ page }) => {
+  lived();
+  const last = await checkin(page);
+  const [top, plain] = [title("mon-dinner"), title("mon-breakfast")];
+  let posts = 0;
+  await page.route("**/plan/import**", async (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    if (++posts > 1) return r.fallback();
+    await new Promise((ok) => setTimeout(ok, 800));
+    await r.abort();
+  });
+  await say(last, top, "mute").click();
+  await say(last, plain, "love").click();
+  await expect(last.getByText("Couldn’t save that. Try again.")).toBeVisible();
+  await lit(last, top, null);
+  await lit(last, plain, "love");
+  await expect.poll(verdicts).toBe(`${plain}|again|[]||`);
+});
+
+test("R22-1 why she deleted it comes back when delete is turned off and on", async ({ page }) => {
+  lived();
+  const top = title("mon-dinner");
+  let last = await checkin(page);
+  await say(last, top, "delete").click();
+  await expect.poll(verdicts).toBe(`${top}|no|[]||`);
+  sql(`update dish_verdicts set reasons = '["Sick of it"]', note = 'too salty'`);
+  await page.reload();
+  last = await checkin(page);
+  await say(last, top, "delete").click();
+  await expect.poll(verdicts).toBe("");
+  await say(last, top, "delete").click();
+  await expect.poll(verdicts).toBe(`${top}|no|["Sick of it"]|too salty|`);
+});
+
+test("R22-1 when a mute ends, a heart is back, and low stars don't delete it", async ({ page }) => {
+  lived();
+  const [top, low, plain] = ["mon-dinner", "tue-lunch", "mon-breakfast"].map(title);
+  let last = await checkin(page);
+  await say(last, top, "love").click();
+  for (const name of [top, low, plain]) await say(last, name, "mute").click();
+  await expect.poll(() => sql("select count(*) from dish_verdicts where until is not null")).toBe("3");
+  sql("update dish_verdicts set until = current_date - 2");
+  await page.reload();
+  last = await checkin(page);
+  await lit(last, top, "love");
+  await lit(last, low, "love");
+  await lit(last, plain, null);
+});
+
 /* -------------------------------------------------------------------- Swipe --- */
 
 for (const width of [390, 320]) {
@@ -146,6 +195,7 @@ for (const width of [390, 320]) {
     for (const name of [top, skipped]) {
       const card = last.getByRole("article", { name: new RegExp(`: ${name}$`) });
       await drag(page, card, -70);
+      await expect(card.locator("xpath=./button")).toHaveText(["Love", "Mute", "Delete"]);
       const tiles = ["Love", "Mute", "Delete"].map((t) => card.getByRole("button", { name: t, exact: true }));
       const at = [];
       for (const t of tiles) {
@@ -172,7 +222,36 @@ for (const width of [390, 320]) {
     await drag(page, card, -70);
     await card.getByRole("button", { name: "Mute", exact: true }).click();
     await lit(last, top, "mute");
+    for (const [label, what] of [["Love", "love"], ["Delete", "delete"]] as const) {
+      await drag(page, card, -70);
+      await card.getByRole("button", { name: label, exact: true }).click();
+      await lit(last, top, what);
+    }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const width of [390, 320]) {
+  test(`R22-2 swiping to what's already so changes nothing, and a tap on a slid card only closes it (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    lived();
+    const last = await checkin(page);
+    const [top, low] = [title("mon-dinner"), title("tue-lunch")];
+    const cardOf = (name: string) => last.getByRole("article", { name: new RegExp(`: ${name}$`) });
+    await drag(page, cardOf(low), -70);
+    await cardOf(low).getByRole("button", { name: "Delete", exact: true }).click();
+    await page.waitForTimeout(600);
+    await lit(last, low, "delete");
+    expect(verdicts(), "its stars say it already").toBe("");
+
+    await drag(page, cardOf(top), -70);
+    const at = await box(say(last, top, "delete"));
+    expect(at.x + at.width / 2, "its own small Delete is still on the screen").toBeGreaterThan(0);
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(cardOf(top).getByRole("button", { name: "Delete", exact: true })).toBeHidden();
+    await page.waitForTimeout(300);
+    await lit(last, top, null);
+    expect(verdicts()).toBe("");
   });
 }
 
@@ -222,6 +301,8 @@ test("R22-3 Claude hears what's loved, what's muted until when, and what's delet
   for (const name of [top, plain]) expect(line("Recipes I don't like:")).not.toContain(name);
   expect(text.toLowerCase(), "no reasons for skipping").not.toMatch(/no time|missing something|not feeling it/);
   expect(text).toContain("Skipping or swapping a meal only means not that day");
+  expect(text).toMatch(/"Muted for now" are ones I like .*don't plan them before the day beside them/);
+  expect(text).toMatch(/"I'd love these again" are favorites/);
 });
 
 test("R22-3 a muted dish isn't offered as a swap until its time is up", async ({ page }) => {
@@ -264,6 +345,7 @@ for (const at of ["/account", "/plan/import"]) {
       if (at !== "/account") await page.getByRole("button", { name: "About me", exact: true }).click();
       const row = page.getByRole("button", { name: /^Menu blacklist/ });
       await expect(row).toHaveText("Menu blacklist 3");
+      await expect(row.locator("svg")).toHaveClass(/lucide-chevron-down/);
       const turned = () => row.locator("svg").evaluate((s) => getComputedStyle(s).rotate);
       await expect(row).toHaveAttribute("aria-expanded", "false");
       expect(await turned(), "the arrow points down while it's closed").toBe("none");
@@ -283,7 +365,7 @@ for (const at of ["/account", "/plan/import"]) {
       await expect(page.getByText("Old stew")).toHaveCount(0);
       await expect(deleted.getByText("Sick of it · Too much work")).toBeVisible();
       // Nothing said beside the buttons is cut off.
-      for (const words of await list.locator("[data-says]").all()) expect(await words.evaluate((e) => e.scrollHeight - e.clientHeight), await words.innerText()).toBeLessThanOrEqual(1);
+      for (const words of await list.locator("[data-says]").all()) expect(await words.evaluate((e) => Math.max(e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth)), await words.innerText()).toBeLessThanOrEqual(1);
       await expect(muted.locator("[data-says]")).toHaveText(/^Muted until\s[A-Z][a-z]{2}\s\d+$/);
       // A card like Last week's: a plate, and the same three buttons.
       for (const g of await list.getByRole("group", { name: /^Plan / }).all()) await expect(g.getByRole("button")).toHaveCount(3);
@@ -291,11 +373,22 @@ for (const at of ["/account", "/plan/import"]) {
       expect(await sideways(page)).toBeLessThanOrEqual(0);
       await page.waitForTimeout(350);
       await shot(list, `list${at.replace(/\//g, "-")}-${width}`);
-      if (width === 320) return;
+      // Gray once it's deleted, like there.
+      const gray = (at: Locator) => at.locator("[data-card] > span").first().evaluate((e) => getComputedStyle(e).filter);
+      expect(await gray(muted)).toBe("none");
+      expect(await gray(deleted)).toContain("grayscale");
+      // And the same swipe.
+      const oats = list.getByRole("group", { name: "Overnight oats with chia", exact: true });
+      await drag(page, oats, -70);
+      for (const t of ["Love", "Mute", "Delete"]) await expect(oats.getByRole("button", { name: t, exact: true })).toBeVisible();
+      await oats.press("Escape");
 
       await say(list, "Liver and onions", "delete").click();
       await lit(list, "Liver and onions", null);
       await expect(list.getByText("Back on the menu")).toBeVisible();
+      const back = list.getByText("Back on the menu");
+      expect(await back.evaluate((e) => Math.max(e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth)), "not cut off").toBeLessThanOrEqual(1);
+      if (width === 320) return;
       await expect.poll(verdicts).not.toContain("Liver");
       await say(list, "Liver and onions", "delete").click();
       await expect.poll(verdicts, "its reasons come back with it").toContain('Liver and onions|no|["Sick of it", "Too much work"]|never again|');
