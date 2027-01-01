@@ -268,6 +268,7 @@ for (const at of ["/account", "/plan/import"]) {
       await expect(row).toHaveAttribute("aria-expanded", "false");
       expect(await turned(), "the arrow points down while it's closed").toBe("none");
       const around = async (name: string) => { if (process.env.SHOTS && width === 390 && at !== "/account") { const b = await box(row); await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, clip: { x: 0, y: Math.max(0, b.y - 12), width, height: Math.min(name === "row-open" ? 220 : b.height + 24, 844 - Math.max(0, b.y - 12)) } }); } };
+      await page.waitForTimeout(500); // About me has finished opening
       await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
       await around("row-closed");
       await row.click();
