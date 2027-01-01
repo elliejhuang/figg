@@ -17,8 +17,8 @@ test("history: one line a dish, newest first, with how often", () => {
 });
 
 test("history: the stars are the last she gave, even if she's made it since without any", () => {
-  const [soup, tofu] = historyLines([made(1, "Lentil soup", "2026-12-01", 2), made(2, "Lentil soup", "2026-12-10", 5), made(3, "Lentil soup", "2026-12-20"), made(4, "Tofu bowl", "2026-12-02")]);
-  assert.equal(soup, "- Lentil soup: dinner, made 3×, last Dec 20, rated 5/5");
+  const [soup, tofu] = historyLines([made(1, "Lentil soup", "2026-12-01", 2), made(2, "Lentil soup", "2026-12-10", 5), made(5, "Lentil soup", "2026-12-15", 3), made(3, "Lentil soup", "2026-12-20"), made(4, "Tofu bowl", "2026-12-02")]);
+  assert.equal(soup, "- Lentil soup: dinner, made 4×, last Dec 20, rated 3/5");
   assert.equal(tofu, "- Tofu bowl: dinner, made 1×, last Dec 2");
 });
 

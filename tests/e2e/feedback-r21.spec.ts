@@ -220,9 +220,9 @@ test("R21-4 Claude gets the whole history, condensed, with the reasons", async (
   expect(text).toContain("Use up my leftovers in the first two days of the week. On each meal that uses one, name it in \"uses_up\"");
   expect(text).toMatch(/fresh food that spoils fast, .* in the first half of the week/);
   expect(text).toMatch(/If I said why I skipped it, go by that: "no time" means I still want it.*"missing something" means plan it again.*"not feeling it" means give it a rest/);
-  expect(text).toMatch(/"My meal history", if listed above, is everything I've made or skipped, with the stars I last gave it\. Use it to see what I've been liking lately\. It's fine to bring back something I had in the last few weeks\./);
+  expect(text).toMatch(/"My meal history", if listed above, is everything I've made or skipped, with the stars I last gave it\. Use it to see what I've been liking lately\. It's fine to bring back something I had in the last few weeks, but don't lean on the same few favorites every week\./);
   // Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks."
-  expect(text).not.toMatch(/three weeks|same few favorites/);
+  expect(text).not.toMatch(/Don't bring back a dinner|(three|3) weeks|21 days/i);
   // Ellie, Dec 31: "I don't want to say why. That's unnecessary."
   expect(text).not.toMatch(/say why you|explain why/i);
 });
