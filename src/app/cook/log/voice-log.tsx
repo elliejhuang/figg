@@ -3,15 +3,45 @@
 /** What voice mode heard and said on this device, newest first, to read or copy when an answer was wrong. */
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
+import { clsx } from "clsx";
 import { X } from "lucide-react";
 import { isNativeApp } from "@/lib/voice/use-voice";
+import { headsetMic, phoneWith, setHeadsetMic } from "@/lib/voice/phone-app";
 import { readLog, turnText, type Turn } from "@/lib/voice/voice-log";
 
-/** Which app this is matters for sound: only builds since replies got their own playback session can read Health. */
+/** Which app this is matters when something goes wrong: the site updates by itself, and the app only when it's installed again. */
 function device(): string {
   if (!isNativeApp()) return "Opened in a browser, not the iPhone app.";
+  if (phoneWith("open-mic")) return "iPhone app, with locked-phone timers and a microphone that stays open.";
   const app = (window as unknown as { __myTableNative?: { readHealth?: unknown } }).__myTableNative;
   return app?.readHealth ? "iPhone app, with the Silent mode fix." : "iPhone app from before the Silent mode fix. Install it again from the Mac to get it.";
+}
+
+/** Only in an app that can do it. Off at first: with it on, music and replies sound like a phone call too. */
+function HeadsetSwitch() {
+  const [on, setOn] = useState(headsetMic);
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Use the AirPods microphone"
+      aria-describedby="headset-says"
+      onClick={() => {
+        setHeadsetMic(!on);
+        setOn(!on);
+      }}
+      className="mt-3 flex w-full items-center gap-4 rounded-btn py-3 text-left focus-visible:outline-2 focus-visible:outline-ink"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-[17px] leading-6 font-medium">Use the AirPods microphone</span>
+        <span id="headset-says" className="mt-0.5 block text-[13px] leading-5 text-fig">Hears you from across the kitchen, but music and replies sound like a phone call.</span>
+      </span>
+      <span aria-hidden className={clsx("flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 motion-reduce:transition-none", on ? "bg-fig" : "bg-ink/15")}>
+        <span className={clsx("size-6 rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none", on && "translate-x-5")} />
+      </span>
+    </button>
+  );
 }
 
 type Seen = { turns: Turn[]; device: string };
@@ -51,6 +81,7 @@ export function VoiceLog() {
           </button>
         </div>
         <p className="mt-1 text-[15px] leading-5 text-fig">Kept on this phone only. {log.device}</p>
+        {phoneWith("headset-mic") && <HeadsetSwitch />}
         {log.turns.length === 0 ? (
           <p className="mt-6 text-[17px] leading-6 text-fig">Nothing yet. Ask voice mode something first.</p>
         ) : (

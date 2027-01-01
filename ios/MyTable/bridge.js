@@ -11,6 +11,7 @@
   const listeners = new Map();
   const utterances = new Map();
   const healthReads = new Map();
+  const timers = new Map();
   let nextId = 1;
 
   const call = (fn, arg) => {
@@ -24,6 +25,23 @@
   };
 
   window.__myTableNative = {
+    // What this build can do. The site updates by itself and the app only when it's installed again, so the site asks.
+    features: ["timer", "open-mic", "talk-over", "headset-mic"],
+    // A cooking timer that rings with the phone locked (PhoneTimer.swift). Resolves to "alarm", "notification", "denied" or "cleared".
+    setTimer(key, at, title) {
+      return new Promise((resolve) => {
+        const id = nextId++;
+        timers.set(id, resolve);
+        post({ type: "timer.set", id, key: String(key), at: Number(at), title: String(title ?? "") });
+      });
+    },
+    clearTimer(key) {
+      post({ type: "timer.clear", key: String(key) });
+    },
+    // She's done talking: lets go of a microphone kept open between phrases.
+    closeMic() {
+      post({ type: "mic.close" });
+    },
     // Apple Health, read only (src/lib/plan/health.ts). Resolves to { data } or { error }.
     readHealth() {
       return new Promise((resolve) => {
@@ -37,6 +55,12 @@
         const resolve = healthReads.get(e.id);
         healthReads.delete(e.id);
         if (resolve) resolve(e.data ? { data: e.data } : { error: String(e.error || "not-allowed") });
+        return;
+      }
+      if (e.type === "timer.result") {
+        const resolve = timers.get(e.id);
+        timers.delete(e.id);
+        if (resolve) resolve(String(e.how));
         return;
       }
       if (e.type.startsWith("speak.")) {
@@ -80,13 +104,17 @@
       this.onend = null;
       this.onalive = null;
       this.onlevel = null;
+      // Keep the microphone open between phrases, listen for "stop" during replies, and use the headphones' own microphone.
+      this.keepOpen = false;
+      this.talkOver = false;
+      this.headsetMic = false;
       this._id = 0;
     }
     start() {
       if (this._id) return;
       this._id = nextId++;
       listeners.set(this._id, this);
-      post({ type: "listen.start", id: this._id, continuous: !!this.continuous, hints: Array.isArray(this.hints) ? this.hints.slice(0, 80).map(String) : [] });
+      post({ type: "listen.start", id: this._id, continuous: !!this.continuous, keepOpen: !!this.keepOpen, talkOver: !!this.talkOver, headsetMic: !!this.headsetMic, hints: Array.isArray(this.hints) ? this.hints.slice(0, 80).map(String) : [] });
     }
     stop() {
       if (this._id) post({ type: "listen.stop", id: this._id });

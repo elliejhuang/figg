@@ -21,6 +21,7 @@ import { PERIOD_COLOR } from "@/lib/plan/types";
 import { applyEffect, restoreIngredients, sameAmounts, interpret, isSettled, isUnfinished, recentForClaude, UNKNOWN_REPLY, type CookCtx } from "@/lib/voice/cook-engine";
 import { primeChime, ring } from "@/lib/voice/chime";
 import { endTimer, finishedTimer, forgetCook, loadCook, saveCook, stillRings } from "@/lib/voice/cook-memory";
+import { phoneRang } from "@/lib/voice/phone-app";
 import { isNativeApp, useVoice, type VoiceState } from "@/lib/voice/use-voice";
 import css from "./cook.module.css";
 import { Offline } from "@/components/offline";
@@ -316,6 +317,8 @@ export function CookScreen({
         timerEndRef.current = null;
         setTimerEnd(null);
         setRang(timerEnd);
+        // The phone was locked, and its own alarm has rung.
+        if (phoneRang(data.mealId, timerEnd)) return;
         navigator.vibrate?.([200, 100, 200]);
         ring();
         // Said after the ring, not over it.
@@ -326,14 +329,14 @@ export function CookScreen({
       }
     }, 250);
     return () => clearInterval(id);
-  }, [timerEnd]);
+  }, [timerEnd, data.mealId]);
 
   /* A ring is easy to miss with the tap running: again at 12 and 24 seconds, until she dismisses it. */
   useEffect(() => {
-    if (!timerDone) return;
+    if (rang === null || phoneRang(data.mealId, rang)) return;
     const again = [setTimeout(ring, 12_000), setTimeout(ring, 24_000)];
     return () => again.forEach(clearTimeout);
-  }, [timerDone]);
+  }, [rang, data.mealId]);
   /* Left open, it lets go after half an hour, like the alert on the other screens. */
   useEffect(() => {
     if (rang === null) return;
@@ -368,7 +371,7 @@ export function CookScreen({
           setNow(Date.now());
         } else if (stillRings(m.timerEnd)) {
           setRang(m.timerEnd);
-          ring();
+          if (!phoneRang(data.mealId, m.timerEnd)) ring();
         }
       }
     }

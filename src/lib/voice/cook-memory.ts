@@ -1,4 +1,5 @@
 import type { CookIngredient } from "@/lib/cook/types";
+import { syncPhoneTimer } from "./phone-app";
 
 /** Where she was in a recipe, kept on this device for a few hours, so leaving voice mode loses nothing. */
 export type CookMemory = { at: number; step: number; timerEnd: number | null; title: string; scale?: number; /** Ingredients she has crossed off. */ crossed?: string[]; ingredients: CookIngredient[] };
@@ -26,9 +27,10 @@ export function saveCook(mealId: number, m: Omit<CookMemory, "at">) {
   } catch {
     /* Storage full or off: it just won't be remembered. */
   }
+  syncPhoneTimer(mealId, m.timerEnd, m.title);
 }
 
-export type FinishedTimer = { mealId: number; title: string };
+export type FinishedTimer = { mealId: number; title: string; end: number };
 
 /** A timer that ran out in the last half hour and hasn't been dismissed, leaving out one meal if it shows its own. */
 export function finishedTimer(except?: number): FinishedTimer | null {
@@ -37,7 +39,7 @@ export function finishedTimer(except?: number): FinishedTimer | null {
       const id = localStorage.key(i)?.match(/^recipe-box:cook@1:(\d+)$/)?.[1];
       if (id === undefined || Number(id) === except) continue;
       const m = loadCook(Number(id));
-      if (m?.timerEnd && stillRings(m.timerEnd)) return { mealId: Number(id), title: m.title ?? "" };
+      if (m?.timerEnd && stillRings(m.timerEnd)) return { mealId: Number(id), title: m.title ?? "", end: m.timerEnd };
     }
   } catch {
     /* No storage, no timer. */
@@ -62,4 +64,5 @@ export function forgetCook(mealId: number) {
   } catch {
     /* Nothing to forget. */
   }
+  syncPhoneTimer(mealId, null, "");
 }

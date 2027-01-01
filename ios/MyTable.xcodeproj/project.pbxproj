@@ -172,6 +172,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Figg";
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Figg uses the camera when you take a photo of a meal or a recipe.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Figg fills in your weight and activity level, so your weekly plan fits you.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Figg listens while you cook so you can ask for the next step hands-free.";
@@ -203,6 +204,7 @@
 				DEVELOPMENT_TEAM = "";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Figg";
+				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "Figg uses the camera when you take a photo of a meal or a recipe.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Figg fills in your weight and activity level, so your weekly plan fits you.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Figg listens while you cook so you can ask for the next step hands-free.";
