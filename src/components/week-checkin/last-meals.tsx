@@ -6,7 +6,28 @@ import { dishOf, type MadeMeal, type MissedMeal } from "@/lib/plan/checkin";
 import { AgainSwitch } from "./again-switch";
 import { MadeCard, MissedCard } from "./made-card";
 
-type Item = { key: string; made?: MadeMeal; missed?: MissedMeal };
+type Item = { key: string; made?: MadeMeal; missed?: MissedMeal; /** Every time it was made, for leaving it out. */ ids: number[]; often?: string; times: number };
+
+/**
+ * One card a dish, however often it came up: whether to plan it again is one question, and four cards asked it four times. It
+ * shows the newest time it was rated, by the dish's own name instead of "Leftover ...". A dish that was made and
+ * also skipped says both.
+ */
+function byDish(made: MadeMeal[], missed: MissedMeal[]): Item[] {
+  const all = new Map<string, { made: MadeMeal[]; missed: MissedMeal[] }>();
+  const of = (m: MadeMeal | MissedMeal) => all.get(dishOf(m)) ?? all.set(dishOf(m), { made: [], missed: [] }).get(dishOf(m))!;
+  const newest = <T extends { date: string; id: number }>(l: T[]) => [...l].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  for (const m of made) of(m).made.push(m);
+  for (const m of missed) of(m).missed.push(m);
+  return [...all].map(([dish, times]) => {
+    const [made, missed] = [newest(times.made), newest(times.missed)];
+    if (!made.length) return { key: `missed:${dish}`, missed: missed[0], ids: [], times: missed.length };
+    const shown = made.find((m) => m.rating) ?? made[0];
+    const skipped = missed.filter((m) => !m.swappedFor).length;
+    const often = [made.length > 1 && `Made ${made.length}×`, skipped > 0 && `${made.length > 1 ? "skipped" : "Skipped"} ${skipped > 1 ? `${skipped}×` : "once"}`].filter(Boolean).join(", ");
+    return { key: `made:${dish}`, made: { ...shown, title: shown.dish ?? shown.title }, ids: made.map((m) => m.id), often: often || undefined, times: made.length };
+  });
+}
 /** The best first, then what has no stars, then what wasn't made. */
 const rank = (i: Item) => (i.made ? -(i.made.rating ?? 0) : 1);
 
@@ -21,7 +42,7 @@ export function LastMeals({ made, missed, no, onJudge, onOpen, onRemove }: {
   no: Set<string>;
   onJudge(meal: MadeMeal | MissedMeal, no: boolean): void;
   onOpen(meal: MadeMeal | MissedMeal): void;
-  onRemove(id: number): void;
+  onRemove(ids: number[]): void;
 }) {
   // A card waits for its switch to finish moving before it goes to its new place.
   const said = [...no].sort().join("\n");
@@ -32,7 +53,7 @@ export function LastMeals({ made, missed, no, onJudge, onOpen, onRemove }: {
   }, [said]);
   const down = new Set(placed.split("\n"));
 
-  const items: Item[] = [...made.map((m) => ({ key: `made${m.id}`, made: m })), ...missed.map((m) => ({ key: `missed${m.id}`, missed: m }))];
+  const items = byDish(made, missed);
   const isDown = (i: Item) => down.has(dishOf((i.made ?? i.missed)!));
   const inOrder = items.sort((a, b) => Number(isDown(a)) - Number(isDown(b)) || rank(a) - rank(b));
   const firstDown = inOrder.findIndex(isDown);
@@ -62,7 +83,7 @@ export function LastMeals({ made, missed, no, onJudge, onOpen, onRemove }: {
         return (
           <li key={i.key} data-key={i.key}>
             {n === firstDown && <h3 className={`${n ? "pt-3 " : ""}pb-2 text-[15px] leading-5 font-medium text-ink`}>Claude won’t plan these again</h3>}
-            {i.made ? <MadeCard meal={i.made} foot={foot} onOpen={() => onOpen(meal)} onRemove={() => onRemove(meal.id)} /> : <MissedCard meal={i.missed!} foot={foot} onOpen={() => onOpen(meal)} />}
+            {i.made ? <MadeCard meal={i.made} often={i.often} foot={foot} onOpen={() => onOpen(meal)} onRemove={() => onRemove(i.ids)} /> : <MissedCard meal={i.missed!} times={i.times} foot={foot} onOpen={() => onOpen(meal)} />}
           </li>
         );
       })}

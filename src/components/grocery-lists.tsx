@@ -93,18 +93,16 @@ export function GroceryLists({
       </Link>
       <h1 className="mt-4 mb-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Groceries</h1>
 
+      {/* The same field as Find people. */}
       <div className="relative mb-5">
-        <Search
-          size={20}
-          strokeWidth={1.75}
-          className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint"
-        />
+        <Search aria-hidden size={18} strokeWidth={1.75} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-secondary" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search grocery lists…"
-          className="field !pl-11"
+          aria-label="Search grocery lists"
+          placeholder="Search grocery lists"
+          className="h-11 w-full rounded-btn border-0 bg-card pr-11 pl-10 text-[15px] leading-5 placeholder:text-secondary focus:outline-2 focus:outline-ink"
         />
         {query && (
           <button

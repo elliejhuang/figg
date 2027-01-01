@@ -121,7 +121,7 @@ function PickRow({ id, label, chosen, count, children, startOpen = false }: { id
   const [times, setTimes] = useState(0);
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { if (!open) setTimes((n) => n + 1); setOpen(!open); }} className="block w-full rounded-xl py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { if (!open) setTimes((n) => n + 1); setOpen(!open); }} className="block w-full rounded-btn py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
         {/* The arrow stays level with the name; what's chosen has the whole row under them. */}
         <span className="flex items-center justify-between gap-4">
           <span className={name}>{label}</span>{" "}
@@ -167,8 +167,8 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
   brief?: boolean;
   /** "Recipe history", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
-  /** What Claude won't plan. Missing until it has loaded, and on a first visit. */
-  noMore?: { dishes: NoMore[]; onJudge(d: NoMore, no: boolean): Promise<void> };
+  /** What Claude won't plan. Missing on a first visit. The row is there before its dishes are, so nothing moves under a tap. */
+  noMore?: { dishes: NoMore[] | null; onJudge(d: NoMore, no: boolean): Promise<void> };
 }) {
   const [open, setOpen] = useState(false);
   const [moreGoals, setMoreGoals] = useState(brief);
@@ -340,8 +340,8 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
           </label>
         ))}
       </div>
-      {noMore && <PickRow id="no-more-panel" label="Don’t plan again" count={noMore.dishes.length}>
-        {(times) => <NoMoreList key={times} dishes={noMore.dishes} onJudge={noMore.onJudge} />}
+      {noMore && <PickRow id="no-more-panel" label="Don’t plan again" count={noMore.dishes?.length}>
+        {(times) => noMore.dishes && <NoMoreList key={times} dishes={noMore.dishes} onJudge={noMore.onJudge} />}
       </PickRow>}
       {recipes && list && <PickRow id="history-panel" label="Recipe history" count={total}>
         <History list={list} onEdit={recipes.onEdit} onOpen={recipes.onOpen} onDelete={(title) => patch(deleteRecipe(state, recipes.history, title))} onPutBack={() => patch(putBackRecipes(state, recipes.history))} />

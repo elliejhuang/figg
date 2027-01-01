@@ -239,7 +239,7 @@ export function WeekCheckin() {
           if (m.recipeId === undefined) return;
           setRecipe("rating" in m ? m : { recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
         }}
-        onRemove={(id) => patch({ leftOut: [...latest.current.leftOut, id] })}
+        onRemove={(ids) => patch({ leftOut: [...latest.current.leftOut, ...ids] })}
       />
       <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
     </>
@@ -255,7 +255,7 @@ export function WeekCheckin() {
       </Link>
       <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Plan next week</h1>
 
-      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={meals ? { dishes: noMore(ratingsOf(history), rest.verdicts, state.leftOut), onJudge: judgeListed } : undefined} />
+      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={lastFailed ? undefined : { dishes: meals && noMore(ratingsOf(history), rest.verdicts, state.leftOut), onJudge: judgeListed }} />
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (

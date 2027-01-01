@@ -441,7 +441,7 @@ export function MealCard({ meal, open, reduced, cookHref, swiped, onSwiped, onTo
               {/* Ellie, Dec 30: her own recipe, and what's different that day under its name. */}
               {meal.variant && <span data-meal-variant className="mt-1 block text-[15px] leading-5 font-medium text-ink [overflow-wrap:anywhere]">{meal.variant}</span>}
               {/* Ellie, Dec 31: leftovers go first, and the card says which one it uses. */}
-              {!!meal.uses?.length && <span data-meal-uses className="mt-1 block text-[13px] leading-5 text-fig [overflow-wrap:anywhere]">Uses your {listed(meal.uses)}</span>}
+              {!!meal.uses?.length && <span data-meal-uses className="mt-1 line-clamp-2 text-[13px] leading-5 text-fig [overflow-wrap:anywhere]">Uses your {listed(meal.uses)}</span>}
               {meal.leftoverOf && <span className="mt-1 block text-[13px] leading-5 text-fig">Leftover of {meal.leftoverOf}</span>}
             </span>
           </span>

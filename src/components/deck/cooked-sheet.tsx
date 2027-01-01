@@ -8,6 +8,7 @@ import { RecipeImage } from "@/components/recipe-image";
 import { Plate } from "@/components/plate";
 import { plateFor } from "@/lib/plates";
 import { useFocusTrap } from "./use-focus-trap";
+import { saidNotNow, sayNotNow } from "@/lib/plan/not-now";
 import { WheelStep } from "./wheel-step";
 import { PERIOD_COLOR, type CookedMeal } from "@/lib/plan/types";
 
@@ -118,7 +119,7 @@ export function CookedSheet({
       if (rating !== stars.current.saved) {
         await actions.rate(meal.mealId, rating > 0 ? rating : null, meal.note ?? "");
       }
-      if (done && rating >= 4 && !meal.inRotation) {
+      if (done && rating >= 4 && !meal.inRotation && !saidNotNow(meal.recipeId)) {
         setBusy(null);
         setPage("wheel");
       } else onClose();
@@ -185,7 +186,10 @@ export function CookedSheet({
               upload={(f) => (actions.uploadPhoto ?? uploadToRecipe)(meal.recipeId, f, true, meal.mealId)}
               onBack={start === "rate" ? back : undefined}
               onAdd={() => actions.saveToWheel(meal.mealId)} onAdded={() => (tweaks ? onClose() : setPage("tweak"))}
-              onClose={onClose}
+              onClose={() => {
+                sayNotNow(meal.recipeId);
+                onClose();
+              }}
             />
           </>
         ) : (

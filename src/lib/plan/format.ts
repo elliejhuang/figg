@@ -237,6 +237,9 @@ export function dayTotals(week: PlanWeek) {
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** A food in a few words. One that runs on stops at a comma or a whole word. */
+const shortFood = (f: string) => (f.length <= 40 ? f : f.slice(0, 41).replace(/(?:,.*|\s+\S*)$/, "").slice(0, 40));
+
 /** Which of her leftovers each meal uses up, by the meal's id, from the reply as it was pasted. */
 export function usesUp(raw: string): Map<string, string[]> {
   const out = new Map<string, string[]>();
@@ -250,7 +253,7 @@ export function usesUp(raw: string): Map<string, string[]> {
   }
   for (const m of Array.isArray(meals) ? (meals as { id?: unknown; uses_up?: unknown }[]) : []) {
     if (typeof m?.id !== "string" || !Array.isArray(m.uses_up)) continue;
-    const foods = m.uses_up.flatMap((f) => (typeof f === "string" && f.trim() ? [f.trim().slice(0, 40)] : [])).slice(0, 4);
+    const foods = m.uses_up.flatMap((f) => (typeof f === "string" && f.trim() ? [shortFood(f.trim())] : [])).slice(0, 4);
     if (foods.length) out.set(m.id, foods);
   }
   return out;
