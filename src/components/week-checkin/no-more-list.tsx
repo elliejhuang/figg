@@ -39,7 +39,7 @@ export function NoMoreList({ dishes, onJudge }: { dishes: NoMore[]; onJudge(d: N
           return (
             <li key={d.key} className="rounded-xl bg-card p-3">
               <p className="px-1 text-[17px] leading-6 font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">{d.title}</p>
-              {why && <p className="px-1 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{why}</p>}
+              {why && <p className="line-clamp-3 px-1 text-[13px] leading-5 text-secondary [overflow-wrap:anywhere]">{why}</p>}
               <div className="mt-3">
                 <AgainSwitch title={d.title} no={!again.includes(d.key)} onChange={(no) => flip(d, no)} />
               </div>

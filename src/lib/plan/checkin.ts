@@ -34,7 +34,7 @@ export function latestRatings(all: Rated[]): Rated[] {
   return [...all].sort((a, b) => b.date.localeCompare(a.date)).filter((r) => !seen.has(dishKey(r.title)) && seen.add(dishKey(r.title)));
 }
 /** The ratings inside the history, in the shape the copy uses. */
-export const ratingsOf = (history: HistoryMeal[]): Rated[] => history.flatMap((h) => (h.rating ? [{ ...h, rating: h.rating }] : []));
+export const ratingsOf = (history: HistoryMeal[]): Rated[] => history.flatMap((h) => (h.rating ? [{ ...h, title: h.dish ?? h.title, rating: h.rating }] : []));
 
 /** One dish in "Recipes I've made": the cook that holds her latest rating, when she last made it, and how many times. */
 export type Dish = HistoryMeal & { lastMade: string; times: number };
@@ -259,7 +259,8 @@ const MAX_HISTORY = 150;
  * when last, and how often she skipped it. Ratings have lines of their own. Nothing she left out or deleted.
  */
 export function historyLines(history: HistoryMeal[], skipped: Skip[] = [], s: Pick<CheckinState, "leftOut" | "deleted"> = EMPTY_STATE): string[] {
-  const counted = history.filter((h) => !s.leftOut.includes(h.id));
+  // Leftovers count as the dish they're from.
+  const counted = history.filter((h) => !s.leftOut.includes(h.id)).map((h) => ({ ...h, title: h.dish ?? h.title }));
   const known = new Map(dishes(counted).map((d) => [dishKey(d.title), d]));
   const skips = new Map<string, Skip[]>();
   for (const k of [...skipped].sort((a, b) => b.date.localeCompare(a.date))) skips.set(dishKey(k.title), [...(skips.get(dishKey(k.title)) ?? []), k]);

@@ -141,6 +141,7 @@ export function NewRecipe({
 
   return (
     <>
+      <h1 className="sr-only">Add a recipe</h1>
       <input
         id={SCAN_INPUT_ID}
         type="file"

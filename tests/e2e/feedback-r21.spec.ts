@@ -6,6 +6,8 @@
  *  Skipping: the message offers a quick reason. It's optional, it can be taken back, History and Last week show it, Claude hears
  *   it, and it never turns into a note on a meal she made after all.
  *  History: the copy for Claude lists every dish she made or skipped, one line each. Claude isn't asked to explain itself.
+ *  Last week: one card a dish, however often it came up, and "leftover" meals count as their dish everywhere.
+ *  The wheel: "Not now" is remembered, so a dish made again that week isn't asked about again.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { DS, pinClock, reseed, sandboxQuery } from "./helpers";
@@ -221,4 +223,68 @@ test("R21-5 the fig on Make and History stands clear of the words on the smalles
     const fig = (await page.locator("[data-tab-fig] svg").boundingBox())!;
     expect(word.x - (fig.x + fig.width * 0.82), name).toBeGreaterThanOrEqual(2);
   }
+});
+
+/* ------------------------------------------------- A whole week, used for real --- */
+
+test("R21-6 Last week has one card for a dish, which says how often and is left out as one", async ({ page }) => {
+  const again = title("mon-lunch");
+  sql(`update plan_meals set status = 'done', rating = 3 where plan_key = 'mon-lunch'`);
+  sql(`update plan_meals set status = 'done', rating = 5 where title = '${again}' and plan_key = 'thu-lunch'`);
+  sql(`update plan_meals set status = 'skipped', note = 'No time' where title = '${again}' and plan_key = 'fri-lunch'`);
+  sql(`update plan_meals set status = 'skipped' where plan_key in ('mon-snack', 'tue-snack')`);
+  await checkin(page);
+  const last = page.getByRole("region", { name: "Last week" });
+  const group = page.getByRole("radiogroup", { name: `Plan ${again} again?` });
+  await expect(group).toHaveCount(1);
+  const card = last.locator("li").filter({ has: group });
+  await expect(card.locator("[data-often]")).toHaveText("Made 2×, skipped once");
+  await expect(card.getByRole("img", { name: "5 out of 5 stars" }), "the newest stars").toBeVisible();
+  await expect(last.locator("[data-missed]").filter({ hasText: title("mon-snack") }).locator("[data-often]")).toHaveText("2×");
+  if (process.env.SHOTS) await last.screenshot({ path: `${process.env.SHOTS}/last-week-dishes.png` });
+  const at = (await card.getByText(again).boundingBox())!;
+  await page.mouse.move(at.x + at.width - 5, at.y + 5);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 90, at.y + 5, { steps: 10 });
+  await page.mouse.up();
+  await card.getByRole("button", { name: "Remove" }).click();
+  await expect(card.locator("[data-often]"), "only the time it was skipped is left").toHaveCount(0);
+  await expect(card).toContainText("Skipped");
+});
+
+test("R21-6 a leftover's stars count for the dish it's from", async ({ page }) => {
+  const dish = title("tue-dinner");
+  sql(`update plan_meals set status = 'done', rating = 1 where plan_key = 'wed-lunch'`);
+  await checkin(page);
+  const last = page.getByRole("region", { name: "Last week" });
+  await expect(last.getByRole("radiogroup", { name: `Plan ${dish} again?` }).getByRole("radio", { name: "No more" })).toBeChecked();
+  const text = await copied(page);
+  expect(text).toContain(`- ${dish}: lunch, made 1×`);
+  expect(text).not.toContain(`- ${title("wed-lunch")}: lunch, made`);
+  await page.goto(`/account?${DS}`);
+  await page.getByRole("button", { name: /^Don’t plan again/ }).click();
+  await expect(page.locator("[data-no-more-list]").getByText(dish, { exact: true })).toBeVisible();
+});
+
+test("R21-7 Not now is remembered for that dish", async ({ page }) => {
+  await plan(page);
+  const rate = async () => {
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("radio", { name: /5/ }).or(dialog.getByRole("button", { name: /^5 / })).first().click();
+    await dialog.getByRole("button", { name: "Done" }).click();
+  };
+  const card = () => page.locator("article").filter({ hasText: "Chicken, farro and cucumber salad" }).first();
+  await card().getByRole("button", { name: "Made it" }).press("Enter");
+  await rate();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await card().getByRole("button", { name: "Made it" }).press("Enter");
+  await rate();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("R21-8 a long leftover ends on a whole word", async ({ page }) => {
+  sql(`update plan_weeks set raw = '{"meals":[{"id":"${FIRST}","uses_up":["half a can of San Marzano tomatoes, opened","roasted butternut squash from Sunday night"]}]}' where id = (select max(id) from plan_weeks)`);
+  await plan(page);
+  await expect(page.locator("[data-meal-uses]").first()).toHaveText("Uses your half a can of San Marzano tomatoes and roasted butternut squash from Sunday");
 });

@@ -239,7 +239,7 @@ export function WeekCheckin() {
           if (m.recipeId === undefined) return;
           setRecipe("rating" in m ? m : { recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
         }}
-        onRemove={(id) => patch({ leftOut: [...latest.current.leftOut, id] })}
+        onRemove={(ids) => patch({ leftOut: [...latest.current.leftOut, ...ids] })}
       />
       <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
     </>

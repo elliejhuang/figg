@@ -46,15 +46,18 @@ export async function lastWeekAction(): Promise<LastWeek> {
   const rows = all.filter((r) => r.status === "done");
   // Everything she has made or rated in any week: her history, and the ratings Claude hears about.
   const past = await db
-    .select({ id: planMeals.id, title: planMeals.title, rating: planMeals.rating, date: planMeals.date, weekId: planMeals.weekId, period: planMeals.period, minutes: planMeals.minutes, note: planMeals.note, recipeId: planMeals.recipeId })
+    .select({ id: planMeals.id, title: planMeals.title, rating: planMeals.rating, date: planMeals.date, weekId: planMeals.weekId, period: planMeals.period, minutes: planMeals.minutes, note: planMeals.note, recipeId: planMeals.recipeId, leftoverOf: planMeals.leftoverOfKey, recipe: recipes.title })
     .from(planMeals)
+    .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(and(mealOf(owner), or(eq(planMeals.status, "done"), isNotNull(planMeals.rating))));
-  const skipped = await db
-    .select({ title: planMeals.title, date: planMeals.date, why: planMeals.note })
+  const skips = await db
+    .select({ title: planMeals.title, date: planMeals.date, why: planMeals.note, leftoverOf: planMeals.leftoverOfKey, recipe: recipes.title })
     .from(planMeals)
+    .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(and(mealOf(owner), eq(planMeals.status, "skipped")));
+  const skipped = skips.map((s) => ({ title: s.leftoverOf ? s.recipe : s.title, date: s.date, why: s.why }));
   const onWheel = await getOnWheel();
-  const history = past.map(({ weekId, ...r }) => ({ ...r, period: periodOf(r.period), thisWeek: weekId === week?.id, inRotation: onWheel(r.recipeId), ...look(r.recipeId) }));
+  const history = past.map(({ weekId, leftoverOf, recipe, ...r }) => ({ ...r, dish: leftoverOf ? recipe : r.title, period: periodOf(r.period), thisWeek: weekId === week?.id, inRotation: onWheel(r.recipeId), ...look(r.recipeId) }));
   const titleOf = new Map(all.map((r) => [r.id, r.title]));
   const missed = all
     .filter((r) => r.status === "skipped" || r.status === "swapped")

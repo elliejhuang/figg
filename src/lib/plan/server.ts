@@ -137,9 +137,13 @@ export async function listNoMore(): Promise<NoMore[]> {
   if (process.env.OFFLINE_DB === "1") return [];
   const [verdicts, rated] = await Promise.all([
     getVerdicts(),
-    db.select({ title: planMeals.title, rating: planMeals.rating, date: planMeals.date }).from(planMeals).where(and(mealOf(await me()), isNotNull(planMeals.rating))),
+    db
+      .select({ title: planMeals.title, leftoverOf: planMeals.leftoverOfKey, recipe: recipes.title, rating: planMeals.rating, date: planMeals.date })
+      .from(planMeals)
+      .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+      .where(and(mealOf(await me()), isNotNull(planMeals.rating))),
   ]);
-  return noMore(rated.map((r) => ({ ...r, rating: r.rating!, thisWeek: false })), verdicts);
+  return noMore(rated.map((r) => ({ title: r.leftoverOf ? r.recipe : r.title, rating: r.rating!, date: r.date, thisWeek: false })), verdicts);
 }
 
 /** Whether a dish, by name, is one she doesn't want again. */
