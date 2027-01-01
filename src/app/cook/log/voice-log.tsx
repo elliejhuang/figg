@@ -31,7 +31,7 @@ function HeadsetSwitch() {
         setHeadsetMic(!on);
         setOn(!on);
       }}
-      className="mt-5 flex w-full items-center gap-4 rounded-[20px] bg-white px-4 py-3.5 text-left focus-visible:outline-2 focus-visible:outline-ink"
+      className="mt-3 flex w-full items-center gap-4 rounded-btn py-3 text-left focus-visible:outline-2 focus-visible:outline-ink"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-[17px] leading-6 font-medium">Use the AirPods microphone</span>
