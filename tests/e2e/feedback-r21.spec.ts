@@ -8,6 +8,7 @@
  *  History: the copy for Claude lists every dish she made or skipped, one line each. Claude isn't asked to explain itself.
  *  Last week: one card a dish, however often it came up, and "leftover" meals count as their dish everywhere.
  *  The wheel: "Not now" is remembered, so a dish made again that week isn't asked about again.
+ *  About me: its rows are all there from the start, so nothing moves under a tap when last week's meals arrive.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { DS, pinClock, reseed, sandboxQuery } from "./helpers";
@@ -287,4 +288,24 @@ test("R21-8 a long leftover ends on a whole word", async ({ page }) => {
   sql(`update plan_weeks set raw = '{"meals":[{"id":"${FIRST}","uses_up":["half a can of San Marzano tomatoes, opened","roasted butternut squash from Sunday night"]}]}' where id = (select max(id) from plan_weeks)`);
   await plan(page);
   await expect(page.locator("[data-meal-uses]").first()).toHaveText("Uses your half a can of San Marzano tomatoes and roasted butternut squash from Sunday");
+});
+
+test("R21-9 nothing in About me moves when last week arrives, so a tap lands where it was aimed", async ({ page }) => {
+  // Last week comes from a server action, held back here as a slow connection would.
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await pinClock(page);
+  await page.goto(`/plan/import?${DS}`);
+  await page.getByRole("button", { name: "About me", exact: true }).click();
+  const history = page.getByRole("button", { name: /^Recipe history/ });
+  await expect(history).toBeVisible();
+  await page.waitForTimeout(500);
+  const before = (await history.boundingBox())!.y;
+  arrive();
+  await expect(page.getByRole("button", { name: /^Don’t plan again \d/ })).toBeVisible();
+  expect((await history.boundingBox())!.y).toBe(before);
 });
