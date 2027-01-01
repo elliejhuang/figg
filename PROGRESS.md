@@ -9,6 +9,10 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+Live (the PR after #90, Jan 1), no database change:
+- **Claude can bring back recent dinners.** The rule against the last three weeks is gone (Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks"), and each line of the history has her latest stars ("full history for context of like what I've rated things").
+- **The "name wasn't saved" tests no longer miss.** The warning was fine. In a built app the offline helper (`public/sw.js`) sometimes carried the save past the tests' pretend outage, so it really saved: 29 of 269 tries. Tests now run with the helper off (`serviceWorkers: "block"` in `playwright.config.ts`); a test that fakes the network with `page.route` needs that. `name-outage.spec.ts` checks the warning with the helper on and the network really cut (225 of 225 in a loop).
+
 Live (the voice PR after #89, Jan 1): voice that can be counted on in the iPhone app. It needs the app reinstalled (`ios/install.sh`); the website alone doesn't change. No database change.
 
 - **The timer rings with the phone locked.** The app sets a real iPhone alarm (AlarmKit, iOS 26 and up; a notification before that) 2 seconds after the page's own ring, and takes it back if Figg is on the screen (`ios/MyTable/PhoneTimer.swift`, `lib/voice/phone-app.ts`).

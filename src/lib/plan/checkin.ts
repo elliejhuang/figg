@@ -256,7 +256,7 @@ const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString
 const MAX_HISTORY = 150;
 /**
  * Her whole history in one line a dish (Ellie, Dec 31: "a full history ... even if it's condensed"): how often she made it,
- * when last, and how often she skipped it. Ratings have lines of their own. Nothing she left out or deleted.
+ * when last, her latest stars, and how often she skipped it. Nothing she left out or deleted.
  */
 export function historyLines(history: HistoryMeal[], skipped: Skip[] = [], s: Pick<CheckinState, "leftOut" | "deleted"> = EMPTY_STATE): string[] {
   // Leftovers count as the dish they're from.
@@ -274,7 +274,7 @@ export function historyLines(history: HistoryMeal[], skipped: Skip[] = [], s: Pi
       const missed = skips.get(key) ?? [];
       const why = [...new Set(missed.flatMap((m) => (m.why ? [m.why.toLowerCase()] : [])))].join(", ");
       const said = [
-        made && `${PERIOD_LABEL[made.period].toLowerCase()}, made ${made.times}×, last ${shortDay(made.lastMade)}`,
+        made && `${PERIOD_LABEL[made.period].toLowerCase()}, made ${made.times}×, last ${shortDay(made.lastMade)}${made.rating ? `, rated ${made.rating}/5` : ""}`,
         missed.length > 0 && `skipped ${missed.length}×${made ? "" : `, last ${shortDay(missed[0].date)}`}${why && ` (${why})`}`,
       ].filter(Boolean);
       return `- ${oneLine((made ?? missed[0]).title)}: ${said.join("; ")}`;
