@@ -921,13 +921,13 @@ export async function restoreMeal(id: number, date: string) {
     .where(and(eq(planMeals.id, id), eq(planMeals.status, meal.status)));
 }
 
-/** Undoes restoreMeal: skipped or swapped out again, in its old place. */
-export async function putBackMeal(id: number, place: { date: string; position: number }) {
+/** Undoes restoreMeal: skipped or swapped out again, in its old place, with the reason it had. */
+export async function putBackMeal(id: number, place: { date: string; position: number; why?: string | null }) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(place.date) || !Number.isInteger(place.position)) throw new Error("That isn't a place in the plan.");
   const meal = await getMeal(id);
   await db
     .update(planMeals)
-    .set({ status: meal.swappedTo ? "swapped" : "skipped", actedAt: new Date(), date: place.date, position: place.position })
+    .set({ status: meal.swappedTo ? "swapped" : "skipped", actedAt: new Date(), date: place.date, position: place.position, ...(!meal.swappedTo && (SKIP_REASONS as readonly string[]).includes(place.why ?? "") ? { note: place.why } : null) })
     .where(and(eq(planMeals.id, id), eq(planMeals.status, "queued")));
 }
 

@@ -314,7 +314,7 @@ export function MealDeck({
       [[m.id, { status: "queued", place: { date, position } }]],
       date === today ? "Moved to today" : `Back on ${weekday(date)}`,
       () => actions.restore(m.id, date),
-      () => actions.putBack(m.id, from),
+      () => actions.putBack(m.id, { ...from, why: m.note }),
     );
     showInPlan(m.id);
   };
