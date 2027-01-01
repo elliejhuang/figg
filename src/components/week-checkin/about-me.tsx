@@ -121,7 +121,7 @@ function PickRow({ id, label, chosen, count, children, startOpen = false }: { id
   const [times, setTimes] = useState(0);
   return (
     <div>
-      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { if (!open) setTimes((n) => n + 1); setOpen(!open); }} className="block w-full rounded-xl py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => { if (!open) setTimes((n) => n + 1); setOpen(!open); }} className="block w-full rounded-btn py-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-ink">
         {/* The arrow stays level with the name; what's chosen has the whole row under them. */}
         <span className="flex items-center justify-between gap-4">
           <span className={name}>{label}</span>{" "}
