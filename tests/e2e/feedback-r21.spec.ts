@@ -60,12 +60,16 @@ for (const at of ["/account", "/plan/import"]) {
     await expect(row).toContainText("2");
     await row.click();
     const list = page.locator("[data-no-more-list]");
-    const [box, above] = [(await row.boundingBox())!, (await page.getByLabel("Food I avoid").boundingBox())!];
-    expect(box.y - above.y - above.height, "room under the food box").toBeGreaterThanOrEqual(16);
+    // About me may still be folding open.
+    await expect.poll(async () => {
+      const [box, above] = [(await row.boundingBox())!, (await page.getByLabel("Food I avoid").boundingBox())!];
+      return box.y - above.y - above.height;
+    }, "room under the food box").toBeGreaterThanOrEqual(16);
     await expect(list.getByText("Liver and onions")).toBeVisible();
     await expect(list.getByText("Sick of it · “never again”")).toBeVisible();
     await expect(list.getByText("You gave it 2 stars")).toBeVisible();
     await page.waitForTimeout(350);
+    await list.scrollIntoViewIfNeeded();
     await shot(page, `no-more${at.replaceAll("/", "-")}`);
 
     const say = (dish: string, to: string) => list.getByRole("radiogroup", { name: `Plan ${dish} again?` }).getByRole("radio", { name: to });
