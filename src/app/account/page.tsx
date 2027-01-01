@@ -4,6 +4,7 @@ import { people } from "@/db/schema";
 import { FIRST_PERSON, me, myName, signedIn } from "@/lib/auth/me";
 import { KeepFace } from "@/components/profile-picture";
 import { getMyFace } from "@/lib/friends/server";
+import { listNoMore } from "@/lib/plan/server";
 import { Account } from "./account";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,7 @@ export default async function AccountPage() {
     {face && <KeepFace saved={face} />}
     <Account
       name={await myName()}
+      noMore={await listNoMore()}
       signedIn={
         person && {
           email: person.email ?? "",

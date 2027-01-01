@@ -63,6 +63,7 @@ export function MissedCard({ meal, foot, onOpen }: { meal: MissedMeal; foot?: Re
         <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
         <span className="mt-0.5 flex items-center gap-1">
           <NotMade swapped={!!meal.swappedFor} />
+          {meal.why && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">· {meal.why}</span>}
           {meal.swappedFor && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">for {meal.swappedFor}</span>}
         </span>
       </span>

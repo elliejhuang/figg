@@ -20,12 +20,13 @@ export type MadeMeal = { id: number; date: string; period: PlanPeriod; title: st
 export const dishOf = (m: { title: string; dish?: string }) => dishKey(m.dish ?? m.title);
 
 /** What she didn't cook: skipped, or swapped (and for what). */
-export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; dish?: string; recipeId?: number; photoUrl?: string | null } & Look;
+export type MissedMeal = { id: number; date: string; period: PlanPeriod; title: string; swappedFor: string | null; /** Why it was skipped, if she said. */ why?: string | null; dish?: string; recipeId?: number; photoUrl?: string | null } & Look;
 /** One rating she gave, from any week. */
 export type Rated = { id?: number; title: string; rating: number; date: string; thisWeek: boolean; period?: PlanPeriod; minutes?: number | null; photoUrl?: string | null };
+export type Skip = { title: string; date: string; why: string | null };
 /** One time she made (or rated) something, in any week. */
 export type HistoryMeal = MadeMeal & { recipeId: number; inRotation: boolean; thisWeek: boolean };
-export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** What she said outright about a dish. */ verdicts?: DishVerdict[]; /** The Monday of the newest plan. */ weekOf?: string };
+export type LastWeek = { made: MadeMeal[]; missed: MissedMeal[]; targets: string; ratings?: Rated[]; history?: HistoryMeal[]; /** Every meal she skipped, in any week. */ skipped?: Skip[]; wheel?: WheelRecipe[]; saved?: SavedNumbers[]; /** What she said outright about a dish. */ verdicts?: DishVerdict[]; /** The Monday of the newest plan. */ weekOf?: string };
 
 /** Feedback r7: one rating per recipe, the latest she gave it, newest first. */
 export function latestRatings(all: Rated[]): Rated[] {
@@ -90,12 +91,12 @@ export const disliked = (all: Rated[], leftOut: number[] = []) => counted(all, l
  * The dishes not to plan again: whatever she said "No more" to, and whatever she rated 1 or 2 unless she said she'd have it
  * again. The one place that decides this, for the check-in, what Claude is told, the connector and the swaps.
  */
-export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string };
+export type NoMore = { key: string; title: string; rating: number | null; reasons: string[]; note: string; /** On the list for its stars alone; she never said so. */ byStars?: boolean };
 export function noMore(all: Rated[], verdicts: DishVerdict[] = [], leftOut: number[] = []): NoMore[] {
   const said = new Map(verdicts.map((v) => [v.key, v]));
   const ratingOf = new Map(counted(all, leftOut).map((r) => [dishKey(r.title), r.rating]));
   return [
-    ...disliked(all, leftOut).filter((r) => !said.has(dishKey(r.title))).map((r) => ({ key: dishKey(r.title), title: r.title.trim(), rating: r.rating, reasons: [], note: "" })),
+    ...disliked(all, leftOut).filter((r) => !said.has(dishKey(r.title))).map((r) => ({ key: dishKey(r.title), title: r.title.trim(), rating: r.rating, reasons: [], note: "", byStars: true })),
     ...verdicts.filter((v) => v.verdict === "no").map((v) => ({ key: v.key, title: v.title.trim(), rating: ratingOf.get(v.key) ?? null, reasons: v.reasons, note: v.note })),
   ];
 }
@@ -247,8 +248,37 @@ export function mealLine(m: MadeMeal) {
 }
 
 const missedLine = (m: MissedMeal) =>
-  `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : "skipped"}`;
+  `${dayName(m.date)} ${PERIOD_LABEL[m.period].toLowerCase()}: ${m.title} — ${m.swappedFor ? `swapped for ${m.swappedFor}` : `skipped${m.why ? ` (${m.why.toLowerCase()})` : ""}`}`;
 
+
+const shortDay = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** More dishes than this would bury the rest of the message. */
+const MAX_HISTORY = 150;
+/**
+ * Her whole history in one line a dish (Ellie, Dec 31: "a full history ... even if it's condensed"): how often she made it,
+ * when last, and how often she skipped it. Ratings have lines of their own. Nothing she left out or deleted.
+ */
+export function historyLines(history: HistoryMeal[], skipped: Skip[] = [], s: Pick<CheckinState, "leftOut" | "deleted"> = EMPTY_STATE): string[] {
+  const counted = history.filter((h) => !s.leftOut.includes(h.id));
+  const known = new Map(dishes(counted).map((d) => [dishKey(d.title), d]));
+  const skips = new Map<string, Skip[]>();
+  for (const k of [...skipped].sort((a, b) => b.date.localeCompare(a.date))) skips.set(dishKey(k.title), [...(skips.get(dishKey(k.title)) ?? []), k]);
+  const keys = [...new Set([...known.keys(), ...skips.keys()])].filter((key) => known.has(key) || !s.deleted.includes(key));
+  const last = (key: string) => [known.get(key)?.lastMade ?? "", skips.get(key)?.[0].date ?? ""].sort()[1];
+  return keys
+    .sort((a, b) => last(b).localeCompare(last(a)) || a.localeCompare(b))
+    .slice(0, MAX_HISTORY)
+    .map((key) => {
+      const made = known.get(key);
+      const missed = skips.get(key) ?? [];
+      const why = [...new Set(missed.flatMap((m) => (m.why ? [m.why.toLowerCase()] : [])))].join(", ");
+      const said = [
+        made && `${PERIOD_LABEL[made.period].toLowerCase()}, made ${made.times}×, last ${shortDay(made.lastMade)}`,
+        missed.length > 0 && `skipped ${missed.length}×${made ? "" : `, last ${shortDay(missed[0].date)}`}${why && ` (${why})`}`,
+      ].filter(Boolean);
+      return `- ${oneLine((made ?? missed[0]).title)}: ${said.join("; ")}`;
+    });
+}
 
 /** A long list would bury the rest of the message. */
 const MAX_SAVED = 80;
@@ -306,6 +336,8 @@ export function buildCopyText(s: CheckinState, meals: MadeMeal[] | null, today: 
     field("Rated low, but I'd have them again", line(rated.filter((r) => r.rating <= 2 && !bad.has(dishKey(r.title))))),
     field("Rated in earlier weeks", line(rated.filter((r) => r.rating > 2 && !r.thisWeek && !bad.has(dishKey(r.title))).slice(0, 40))),
   );
+  const past = historyLines(rest.history ?? [], rest.skipped, s);
+  if (past.length) block("My meal history, newest first:", ...past);
   const mine = reusable(s, rest.saved ?? [], rest.history ?? [], rest.ratings ?? [], rest.verdicts);
   if (mine.length) block("My saved recipes, with Figg's numbers per serving (calories / protein g / carbs g / fat g / fiber g), and what's in them:", ...mine.map(savedLine));
   const meaning = ACTIVITY_MEANS[s.activity as (typeof ACTIVITY)[number]];

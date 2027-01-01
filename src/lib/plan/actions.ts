@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { me } from "@/lib/auth/me";
 import { parseWeek } from "./format";
 import type { CookedMeal, PlanPeriod, SavedTwin, Verdict } from "./types";
-import { addMealAgain, findTwin, getCookedMeal, importWeek, judgeDish, logMade, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, splitVariant, swapMeal, undoMeal, unlogMade, unsplitVariant } from "./server";
+import { addMealAgain, findTwin, getCookedMeal, importWeek, judgeDish, judgeListed, logMade, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, saySkipped, splitVariant, swapMeal, undoMeal, unlogMade, unsplitVariant } from "./server";
 
 export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: string[] };
 
@@ -37,6 +37,12 @@ export async function deckDone(mealId: number) {
 
 export async function deckSkip(mealId: number) {
   await markSkipped(mealId);
+  revalidatePath("/");
+}
+
+/** Why she skipped it, or null to take that back. */
+export async function deckWhy(mealId: number, reason: string | null) {
+  await saySkipped(mealId, reason);
   revalidatePath("/");
 }
 
@@ -76,6 +82,12 @@ export async function judgeMeal(mealId: number, verdict: Verdict | null): Promis
   const was = await judgeDish(mealId, verdict);
   revalidatePath("/");
   return was;
+}
+
+/** The same, for a dish in the list of what Claude won't plan. */
+export async function judgeDishListed(key: string, verdict: Verdict | null) {
+  await judgeListed(String(key), verdict);
+  revalidatePath("/");
 }
 
 /** "I made this" on a recipe. Hands back the meal, ready to rate. `date` is the phone's. */

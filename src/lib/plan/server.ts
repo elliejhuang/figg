@@ -23,13 +23,13 @@ import { portion, share } from "@/lib/portion";
 import { dishKey } from "@/lib/dish-key";
 import { choiceSlots, withUniqueNames, type DraftSlot } from "@/lib/slots";
 import type { MealPeriod } from "@/lib/meal-periods";
-import { asBookDish, type PlanDish, type PlanWeek } from "./format";
+import { asBookDish, usesUp, type PlanDish, type PlanWeek } from "./format";
 import { addedSteps, applyChanges, changeLabel, findVariant, foodKey, variantMacros, type BookDish, type Change } from "./variant";
 import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
 import { me, mealOf, recipesOf } from "@/lib/auth/me";
-import { noMore } from "./checkin";
-import { NO_REASONS, PLAN_PERIODS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
+import { noMore, type NoMore } from "./checkin";
+import { NO_REASONS, PLAN_PERIODS, SKIP_REASONS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -132,13 +132,19 @@ export async function getVerdicts(): Promise<DishVerdict[]> {
   return rows.map(({ dishKey: key, title, verdict, reasons, note }) => ({ key, title, verdict, reasons, note }));
 }
 
-/** Whether a dish, by name, is one she doesn't want again. */
-async function getNoMore(): Promise<(title: string) => boolean> {
+/** Every dish Claude is told not to plan, by what she said or by its stars. */
+export async function listNoMore(): Promise<NoMore[]> {
+  if (process.env.OFFLINE_DB === "1") return [];
   const [verdicts, rated] = await Promise.all([
     getVerdicts(),
     db.select({ title: planMeals.title, rating: planMeals.rating, date: planMeals.date }).from(planMeals).where(and(mealOf(await me()), isNotNull(planMeals.rating))),
   ]);
-  const no = new Set(noMore(rated.map((r) => ({ ...r, rating: r.rating!, thisWeek: false })), verdicts).map((d) => d.key));
+  return noMore(rated.map((r) => ({ ...r, rating: r.rating!, thisWeek: false })), verdicts);
+}
+
+/** Whether a dish, by name, is one she doesn't want again. */
+async function getNoMore(): Promise<(title: string) => boolean> {
+  const no = new Set((await listNoMore()).map((d) => d.key));
   return (title) => no.has(dishKey(title));
 }
 
@@ -154,7 +160,20 @@ export async function judgeDish(mealId: number, next: Verdict | null): Promise<V
     .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
     .where(and(eq(planMeals.id, mealId), mealOf(owner)));
   if (!row) throw new Error("That meal isn't in the plan anymore.");
-  const title = row.leftoverOf ? row.recipe : row.title;
+  return judgeTitle(owner, row.leftoverOf ? row.recipe : row.title, next);
+}
+
+/** Writes. The same for a dish already in the list of what not to plan, which can be there without a meal to go by. */
+export async function judgeListed(key: string, next: Verdict | null): Promise<void> {
+  const owner = await me();
+  const [listed, [before]] = [await listNoMore(), await db.select({ title: dishVerdicts.title }).from(dishVerdicts).where(and(eq(dishVerdicts.ownerId, owner), eq(dishVerdicts.dishKey, key)))];
+  // Taken off the list a moment ago, with the switch still there to put it back: then her own meals have its name.
+  const title = listed.find((d) => d.key === key)?.title ?? before?.title ?? (await db.select({ title: planMeals.title }).from(planMeals).where(mealOf(owner))).find((m) => dishKey(m.title) === key)?.title;
+  if (!title) throw new Error("That dish isn't there anymore.");
+  await judgeTitle(owner, title, next);
+}
+
+async function judgeTitle(owner: number, title: string, next: Verdict | null): Promise<Verdict | null> {
   const mine = and(eq(dishVerdicts.ownerId, owner), eq(dishVerdicts.dishKey, dishKey(title)));
   return db.transaction(async (tx) => {
     const [was] = await tx.select({ verdict: dishVerdicts.verdict, reasons: dishVerdicts.reasons, note: dishVerdicts.note }).from(dishVerdicts).where(mine);
@@ -685,7 +704,8 @@ export async function getDeckData(): Promise<DeckData | null> {
       swapOptions,
     };
   };
-  const meals = queued.map(toDeck);
+  const uses = usesUp(week.raw);
+  const meals = queued.map((r) => ({ ...toDeck(r), uses: uses.get(r.meal.planKey) }));
 
   // Totals for every day, not just one: which day is "today" is the device's call (see useToday).
   const eatenByDate: Record<string, PlanMacros> = {};
@@ -781,6 +801,13 @@ export async function markSkipped(id: number) {
     .update(planMeals)
     .set({ status: "skipped", actedAt: new Date(), swappedTo: null })
     .where(and(eq(planMeals.id, meal.id), eq(planMeals.status, "queued")));
+}
+
+/** Writes. Why a skipped meal was skipped, in one of SKIP_REASONS' words, or null to take it back. */
+export async function saySkipped(id: number, reason: string | null): Promise<void> {
+  if (reason !== null && !(SKIP_REASONS as readonly string[]).includes(reason)) throw new Error("Unknown reason.");
+  const meal = await current(id);
+  await db.update(planMeals).set({ note: reason }).where(and(eq(planMeals.id, meal.id), eq(planMeals.status, "skipped")));
 }
 
 /**
@@ -888,7 +915,8 @@ export async function restoreMeal(id: number, date: string) {
     .orderBy(asc(planMeals.position), asc(planMeals.id));
   await db
     .update(planMeals)
-    .set({ status: "queued", actedAt: null, date, position: slotPosition(onDay, meal.period as PlanPeriod, meal.position) })
+    // Why it was skipped doesn't go with it, or it would turn up as her note once it's made.
+    .set({ status: "queued", actedAt: null, date, position: slotPosition(onDay, meal.period as PlanPeriod, meal.position), ...(meal.status === "skipped" ? { note: null } : null) })
     .where(and(eq(planMeals.id, id), eq(planMeals.status, meal.status)));
 }
 
@@ -1024,7 +1052,7 @@ export async function undoMeal(id: number): Promise<void> {
     if (meal.status !== "queued" && meal.status !== "alternate") {
       await tx
         .update(planMeals)
-        .set({ status: "queued", actedAt: null, swappedTo: null, ...(place ?? {}) })
+        .set({ status: "queued", actedAt: null, swappedTo: null, ...(meal.status === "skipped" ? { note: null } : null), ...(place ?? {}) })
         .where(eq(planMeals.id, id));
     }
   });

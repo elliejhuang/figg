@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { usePathname, useRouter } from "next/navigation";
 import { clearFinishedTimer } from "@/lib/voice/cook-memory";
 import type { CookedMeal, DeckActions, DeckData, DeckMeal, MealStatus, SwapOption, Verdict } from "@/lib/plan/types";
-import { PERIOD_COLOR, PERIOD_LABEL, byEatingOrder, slotPosition } from "@/lib/plan/types";
+import { PERIOD_COLOR, PERIOD_LABEL, SKIP_REASONS, byEatingOrder, slotPosition } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "./cooked-sheet";
 import { NoMoreSheet } from "./no-more-sheet";
 import { SwapSheet } from "./swap-sheet";
@@ -29,7 +29,8 @@ type Override = Change & { from?: MealStatus };
 type Undo = { before: [id: number, prev: Override | undefined][]; saved: Promise<boolean>; call(): Promise<void> };
 /** `skips`: how many skipped meals this one Undo brings back. */
 /** `left`: the meal that just left the plan, whose dish she might not want again. */
-type Toast = { id: number; text: string; undo?: Undo; skips?: number; left?: DeckMeal };
+/** `why`: the reason she gave for skipping it, null until she does. Left out when it wasn't a skip. */
+type Toast = { id: number; text: string; undo?: Undo; skips?: number; left?: DeckMeal; why?: string | null };
 
 
 /** Puts each card back to what it showed before. */
@@ -70,6 +71,7 @@ const effective = (m: DeckMeal, o: Override | undefined): DeckMeal => {
           wheel: s.wheel ?? null,
           inRotation: !!s.wheel,
           leftoverOf: null,
+          uses: undefined,
           lastNote: null,
           recipeNotes: null,
           ingredients: s.ingredients ?? [],
@@ -184,8 +186,18 @@ export function MealDeck({
   }, [swipedId]);
 
   const notify = useCallback((text: string, undo?: Undo, skips?: number, left?: DeckMeal) => {
-    setToast({ id: ++seq.current, text, undo, skips, left });
+    setToast({ id: ++seq.current, text, undo, skips, left, ...(skips && left ? { why: null } : null) });
   }, []);
+
+  /** Ellie, Dec 31: why she skipped, in one tap if she feels like it, in the message that says it was. */
+  const sayWhy = (m: DeckMeal, reason: string) => {
+    const next = toast?.why === reason ? null : reason;
+    const show = (why: string | null) => setToast((t) => (t?.left?.id === m.id ? { ...t, why } : t));
+    const before = toast?.why ?? null;
+    show(next);
+    // The skip is sent first, so this finds it skipped.
+    void toast?.undo?.saved.then((ok) => (ok ? actions.why?.(m.id, next) : undefined)).catch(() => show(before));
+  };
 
   /** Show the change now, save it behind, and offer Undo; if saving fails, put it back and say so. */
   const run = (wanted: [id: number, next: Change][], text: string, call: () => Promise<void>, reverse: () => Promise<void>, { skipping = false, left }: { skipping?: boolean; left?: DeckMeal } = {}) => {
@@ -461,7 +473,7 @@ export function MealDeck({
           }}
         />
       )}
-      <ToastBar toast={covered || !toast ? null : { ...toast, ask: toast.left && actions.judge ? { label: "Don’t give me this again", onPress: () => setNoMore(toast.left!) } : undefined }} onUndo={undo} />
+      <ToastBar toast={covered || !toast ? null : { ...toast, ask: toast.left && actions.judge ? { label: "Don’t give me this again", onPress: () => setNoMore(toast.left!) } : undefined, why: toast.left && toast.why !== undefined && actions.why ? { options: SKIP_REASONS, picked: toast.why, onPick: (r) => sayWhy(toast.left!, r) } : undefined }} onUndo={undo} />
     </>
   );
 
