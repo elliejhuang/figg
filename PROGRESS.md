@@ -9,6 +9,15 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+In review (branch `voice-iphone`, Dec 31, night): voice that can be counted on in the iPhone app. It needs the app reinstalled (`ios/install.sh`); the website alone doesn't change. No database change.
+
+- **The timer rings with the phone locked.** The app sets a real iPhone alarm (AlarmKit, iOS 26 and up; a notification before that) 2 seconds after the page's own ring, and takes it back if Figg is on the screen (`ios/MyTable/PhoneTimer.swift`, `lib/voice/phone-app.ts`).
+- **The mic stays open between phrases** and keeps the last 1.5 seconds, so a first word isn't cut (`MicFeed.swift`). It closes 12 seconds after voice mode is left. If it can't be opened twice, the old way is used until the page reloads.
+- **"Stop" works over a reply,** using the iPhone's echo cancelling, only through its own speaker.
+- **AirPods microphone** is a switch on the "What voice mode heard" page, off by default, because it drops sound to call quality.
+- Checked in the simulator: the alarm on a locked screen, setting it again, clearing it, and that the open mic starts. The simulator can't recognise speech, so hearing words, "stop" over a reply, loudness and AirPods still need a real phone.
+- Tests: `tests/unit/ios-bridge.test.ts`, `tests/unit/phone-timer.test.ts`.
+
 In review (branch `week-and-voice`, Dec 31, evening), from Ellie's answers that night. No database change.
 
 - **Don't plan again** lists the No more dishes, in About me on Edit profile and on Plan next week, so one can be taken back after its meal has left Last week. `judgeListed` saves by the dish's name, since its meal may be gone.
