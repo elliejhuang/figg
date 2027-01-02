@@ -87,7 +87,7 @@ export function WeekCheckin() {
   const { state, latest, patch } = useSavedCheckin();
   const [meals, setMeals] = useState<MadeMeal[] | null>(null);
   const [lastFailed, setLastFailed] = useState(false);
-  const [judgeFailed, setJudgeFailed] = useState<"last" | "list" | null>(null);
+  const [judgeFailed, setJudgeFailed] = useState<{ at: "last" | "list"; when: number } | null>(null);
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
@@ -222,7 +222,7 @@ export function WeekCheckin() {
     setJudgeFailed(null);
     const now = next ? { ...next, key, title } : undefined;
     put(now);
-    void saveSaid(key, was, now, () => send(next), put).then((ok) => ok || setJudgeFailed(at));
+    void saveSaid(key, was, now, () => send(next), put).then((ok) => ok || setJudgeFailed({ at, when: performance.now() }));
   };
   const saysOf = (key: string) => ({ say: sayOf(key, off, rest.verdicts), until: off.find((d) => d.key === key)?.until });
   // Her history has the meal each dish was for; the rest only have their recipe.
@@ -246,7 +246,7 @@ export function WeekCheckin() {
           setRecipe("rating" in m ? m : { recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
         }}
       />
-      <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed === "last" && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
+      <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed?.at === "last" && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
     </>
   );
   // Which week comes next depends on the plan she has, so the dates wait for it.
@@ -260,7 +260,7 @@ export function WeekCheckin() {
       </Link>
       <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Plan next week</h1>
 
-      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={lastFailed ? undefined : { dishes: meals && off, looks, says: (d) => saysOf(d.key), onSay: (d, tap) => judge(d.key, d.title, tap, "list", (next) => judgeDishListed(d.title, next)), failed: judgeFailed === "list", onOpen: (d, look) => setRecipe({ ...look, title: d.title, periods: [look.period], lastMade: null }) }} />
+      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={lastFailed ? undefined : { dishes: meals && off, looks, says: (d) => saysOf(d.key), onSay: (d, tap) => judge(d.key, d.title, tap, "list", (next) => judgeDishListed(d.title, next)), failed: judgeFailed?.at === "list" ? judgeFailed.when : 0, onOpen: (d, look) => setRecipe({ ...look, title: d.title, periods: [look.period], lastMade: null }) }} />
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (

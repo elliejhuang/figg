@@ -13,12 +13,12 @@ import { SwipeCard } from "./swipe-card";
 const GROUPS = [["mute", "Muted"], ["delete", "Deleted"]] as const;
 type Now = { say: Say | null; until?: string | null; then?: "again" };
 /** What's said about each dish now, and what a tap does. Plan next week shares these with Last week's cards, so the two always agree. */
-export type Says = { says(d: NoMore): Now; onSay(d: NoMore, tap: Say): void; failed: boolean };
+export type Says = { says(d: NoMore): Now; onSay(d: NoMore, tap: Say): void; /** When the last tap here couldn’t be saved, by `performance.now()`; 0 if it could. */ failed: number };
 
 /** The answers for a page with only the blacklist on it. */
 export function useSays(send: (d: NoMore, next: Verdict | null) => Promise<void>): Says {
   const [changed, setChanged] = useState<Record<string, Now>>({});
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState(0);
   const [save] = useState(() => latestSaves<Now>());
   const says = (d: NoMore): Now => changed[d.key] ?? { say: offSay(d), until: d.until, then: d.then };
   const onSay = (d: NoMore, tap: Say) => {
@@ -26,10 +26,10 @@ export function useSays(send: (d: NoMore, next: Verdict | null) => Promise<void>
     const low = d.rating !== null && d.rating <= 2;
     const next = afterTap(tap, was.say, { low, today: localDay(new Date()), kept: { reasons: d.reasons, note: d.note, then: was.then } });
     const set = (n: Now) => setChanged((all) => ({ ...all, [d.key]: n }));
-    setFailed(false);
+    setFailed(0);
     const now: Now = next ? { say: next.verdict === "again" ? "love" : next.until ? "mute" : "delete", until: next.until, then: next.then } : { say: low ? "delete" : null };
     set(now);
-    void save(d.key, was, now, () => send(d, next), set).then((ok) => ok || setFailed(true));
+    void save(d.key, was, now, () => send(d, next), set).then((ok) => ok || setFailed(performance.now()));
   };
   return { says, onSay, failed };
 }
@@ -45,6 +45,8 @@ export function NoMoreList({ dishes, looks = {}, says, onSay: say, failed, onOpe
   onOpen?(d: NoMore, look: DishLook): void;
 }) {
   const [listed] = useState(dishes);
+  // Opening the list again starts it fresh, so an old failure isn’t still there.
+  const [opened] = useState(() => performance.now());
   if (!listed.length) return <p className="text-[15px] leading-6 text-secondary">Nothing here. Meals you mute or delete show up here.</p>;
   return (
     <div data-no-more-list>
@@ -80,7 +82,7 @@ export function NoMoreList({ dishes, looks = {}, says, onSay: say, failed, onOpe
           </section>
         );
       })}
-      <p role="status" className="text-[13px] leading-5 text-secondary">{failed && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
+      <p role="status" className="text-[13px] leading-5 text-secondary">{failed > opened && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
     </div>
   );
 }

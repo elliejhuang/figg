@@ -14,6 +14,14 @@ const say = (at: Locator | Page, name: string, what: Say) => at.getByRole("butto
 async function lit(at: Locator | Page, name: string, what: Say | null) {
   for (const s of Object.keys(SAYS) as Say[]) await expect(say(at, name, s), `${s} on ${name}`).toHaveAttribute("aria-pressed", String(s === what));
 }
+/** Closes the blacklist and opens it again. */
+async function reopen(page: Page) {
+  const row = page.getByRole("button", { name: /^Menu blacklist/ });
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+}
 const three = (page: Page) => message(page).getByRole("group").getByRole("button");
 async function plan(page: Page) {
   await pinClock(page);
@@ -47,9 +55,11 @@ test("R22-4 in the blacklist, an older save that fails doesn't undo a newer tap"
   });
   await say(list, "Liver and onions", "mute").click();
   await say(list, "Liver and onions", "love").click();
-  await expect(page.getByText("Couldn’t save that. Try again.")).toBeVisible();
+  await expect(list.getByText("Couldn’t save that. Try again.")).toBeVisible();
   await expect.poll(verdicts).toContain("Liver and onions|again|");
   await lit(list, "Liver and onions", "love");
+  await reopen(page);
+  await expect(page.getByText("Couldn’t save that. Try again.")).toHaveCount(0);
 });
 
 test("R22-5 a dish with low stars that's muted from the skip message is back on the menu after, not deleted", async ({ page }) => {
@@ -126,6 +136,9 @@ for (const fails of [false, true]) {
     await page.waitForTimeout(300);
     await lit(last, name, "love");
     await lit(list, name, "love");
-    if (fails) await expect(page.getByText("Couldn’t save that. Try again.")).toBeVisible();
+    if (!fails) return;
+    await expect(list.getByText("Couldn’t save that. Try again.")).toBeVisible();
+    await reopen(page);
+    await expect(page.getByText("Couldn’t save that. Try again.")).toHaveCount(0);
   });
 }
