@@ -9,6 +9,16 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+Live (the PR after #92, Jan 1): swap rows that line up, and a question when a new recipe is close to one she has (Ellie: "The swaps kind of look unintuitive here, like they're kind of misaligned", "when you add a new thing, it should ask if you want to merge it with a different recipe, if it's like somewhat similar, and then if you don't, then you can just skip it"). No database change.
+
+- Ingredients with several swaps chosen at once are a row each, with their amounts in the same column as everything else. Every arrow is on the right edge. The opened list has ticks when more than one can be picked, and dots when it's one.
+- Saving a new recipe asks "Merge with one you have?" when it's close to one on the Recipes page: up to three foods different and cooked the same way (`findSimilar` in `plan/variant.ts`; the plan's own variants still allow two, because there she isn't asked). The names have to be alike, or else most of the food the same. A recipe with only a name goes by its name. It's asked once, before anything is saved, by every way of adding. The same dish by name still gets "You already have this one".
+- Merging leaves the saved recipe as it was. What's swapped joins that ingredient's swaps, what's added becomes a side, and the new photo joins the recipe's photos (it's the one shown only if there was none). A side is an ingredient with its own slot that isn't chosen; on the recipe's sheet it can be added to the recipe or removed. Amounts, steps and the name of the new one aren't kept, and there's no one-tap undo.
+- Recipes already saved as near-copies are still left alone; Ellie hasn't asked to combine them.
+- Also fixed: a planned dish with several foods chosen for one ingredient counted them as additions, so it never matched its recipe. The accounts test covers every newer action again.
+- Not decided: showing several photos on a merged recipe (Ellie: "maybe ... I don't know"). Mockups are in the thread.
+- Tests: `merge.spec.ts`, `variant.test.ts` (not locked).
+
 Live (PR #92, Jan 1), no database change: **adding a recipe by hand comes first** (Ellie: "ask for the photo and the title, and then other options can be like paste a link, scan a screenshot, paste the text").
 
 - The sheet opens on the photo's plate, the name and Next. Next goes to the meal, ingredients and notes, which can all be left as they are. Under it, "Or bring one in" has the three other ways as small tiles; "Paste a link" is now a step of its own, like "Paste text".

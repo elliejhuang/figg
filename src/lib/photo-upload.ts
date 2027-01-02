@@ -10,11 +10,13 @@ export async function uploadCoverPhoto(
   file: File,
   send: typeof fetch = fetch,
   failed = "The recipe saved, but the photo didn't upload. Save again to retry.",
+  /** False: it joins the recipe's other photos, and the one on its plate stays. */
+  cover = true,
 ): Promise<string | null> {
   try {
     const form = new FormData();
     form.set("recipeId", String(recipeId));
-    form.set("cover", "1");
+    if (cover) form.set("cover", "1");
     form.append("files", await shrinkPhoto(file));
     const response = await send("/api/photos", { method: "POST", body: form });
     if (response.ok) return null;

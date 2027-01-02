@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { me } from "@/lib/auth/me";
 import { parseWeek } from "./format";
-import type { CookedMeal, PlanPeriod, SavedTwin, Verdict } from "./types";
-import { addMealAgain, findTwin, getCookedMeal, importWeek, judgeDish, judgeListed, logMade, markDone, markSkipped, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, saySkipped, splitVariant, swapMeal, undoMeal, unlogMade, unsplitVariant } from "./server";
+import type { CookedMeal, NewDish, PlanPeriod, SavedTwin, Similar, Verdict } from "./types";
+import { addMealAgain, findSimilarTo, findTwin, getCookedMeal, importWeek, judgeDish, judgeListed, logMade, markDone, markSkipped, mergeNew, putBackMeal, rateMealRow, removeMealCopy, restoreMeal, saveMealToWheel, saySkipped, splitVariant, swapMeal, undoMeal, unlogMade, unsplitVariant } from "./server";
 
 export type ImportResult = { ok: true; weekId: number } | { ok: false; errors: string[] };
 
@@ -28,6 +28,17 @@ export async function importWeekAction(raw: string): Promise<ImportResult> {
 /** Reads only. Asked before a recipe is added by hand, from a link, from text or from a photo. */
 export async function findSavedRecipe(title: string, sourceUrl: string | null): Promise<SavedTwin | null> {
   return findTwin(title, sourceUrl);
+}
+
+/** Reads only. Asked before a recipe is added, once it isn't one she has already. */
+export async function findSimilarRecipe(dish: NewDish): Promise<Similar | null> {
+  return findSimilarTo(dish);
+}
+
+export async function mergeIntoSaved(recipeId: number, dish: NewDish) {
+  await mergeNew(recipeId, dish);
+  revalidatePath("/");
+  revalidatePath(`/recipes/${recipeId}`);
 }
 
 export async function deckDone(mealId: number) {
