@@ -160,3 +160,30 @@ t("D19: searching for % or _ matches them literally", async () => {
   assert.deepEqual(await titles("100%"), ["100% juice"]);
   assert.deepEqual(await titles("snake_case"), ["snake_case stew"]);
 });
+
+t("a new main photo takes the old one's place, and the plate keeps the merged photos but not the one it replaced", async () => {
+  const { makeWayForCover } = await import("@/lib/photo-order");
+  const { platePhotos } = await import("@/lib/recipe-photos");
+  const r = await save({ title: "Photos", ingredientLines: ["1 cup rice"] });
+  const other = await save({ title: "Other photos", ingredientLines: ["1 cup rice"] });
+  const add = (url: string, position: number, isCover: boolean, recipeId = r.id) => m.db.insert(m.s.photos).values({ recipeId, storagePath: url, url, position, isCover });
+  const shown = async (id = r.id) => platePhotos(await m.db.select().from(m.s.photos).where(m.eq(m.s.photos.recipeId, id)), null);
+  assert.equal(await makeWayForCover(r.id), null, "no photos yet");
+
+  await add("main", 0, true);
+  await add("merged", 1, false);
+  await add("elsewhere", 0, true, other.id);
+  for (const next of ["second", "third"]) {
+    await add(next, (await makeWayForCover(r.id))!, true);
+    assert.deepEqual(await shown(), [next, "merged"]);
+  }
+  const covers = (await m.db.select().from(m.s.photos).where(m.eq(m.s.photos.recipeId, r.id))).filter((p) => p.isCover);
+  assert.deepEqual(covers.map((p) => p.url), ["third"]);
+  assert.deepEqual(await shown(other.id), ["elsewhere"], "another recipe's is left alone");
+
+  // None marked as the main one: the first was the one on the plate.
+  await m.db.update(m.s.photos).set({ isCover: false }).where(m.eq(m.s.photos.recipeId, other.id));
+  await add("later", 1, false, other.id);
+  await add("new", (await makeWayForCover(other.id))!, true, other.id);
+  assert.deepEqual(await shown(other.id), ["new", "later"]);
+});

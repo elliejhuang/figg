@@ -4,6 +4,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { photos, planMeals, recipes } from "@/db/schema";
 import { meOrNull, recipesOf } from "@/lib/auth/me";
+import { makeWayForCover } from "@/lib/photo-order";
 import { PHOTO_BUCKET, createAdminClient } from "@/lib/supabase";
 import { checkPhotoBatch, sniffImageType } from "@/lib/photo-validate";
 
@@ -147,10 +148,7 @@ export async function POST(request: Request) {
   }
 
   if (makeCover && count > 0) {
-    await db
-      .update(photos)
-      .set({ isCover: false })
-      .where(and(eq(photos.recipeId, recipeId), eq(photos.isCover, true)));
+    rows[0].position = (await makeWayForCover(recipeId)) ?? rows[0].position;
   }
   if (makeCover && form.get("resetCrop") === "1") {
     await db.update(recipes).set({ photoFocusX: 50, photoFocusY: 50, photoZoom: 1 }).where(eq(recipes.id, recipeId));
