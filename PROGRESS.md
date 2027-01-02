@@ -9,7 +9,7 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
-In review (Jan 1, branch `claude/project-thread-877cnr`), no database change: **adding a recipe by hand comes first** (Ellie: "ask for the photo and the title, and then other options can be like paste a link, scan a screenshot, paste the text").
+Live (PR #92, Jan 1), no database change: **adding a recipe by hand comes first** (Ellie: "ask for the photo and the title, and then other options can be like paste a link, scan a screenshot, paste the text").
 
 - The sheet opens on the photo's plate, the name and Next. Next goes to the meal, ingredients and notes, which can all be left as they are. Under it, "Or bring one in" has the three other ways as small tiles; "Paste a link" is now a step of its own, like "Paste text".
 - A name or photo put in first is kept when a recipe is then read in, and closing asks before losing either. Zooming the photo stays on the second step, so the first is only two questions.
