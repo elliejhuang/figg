@@ -379,6 +379,7 @@ for (const at of ["/account", "/plan/import"]) {
       expect(await gray(deleted)).toContain("grayscale");
       // And the same swipe.
       const oats = list.getByRole("group", { name: "Overnight oats with chia", exact: true });
+      await oats.evaluate((el) => el.scrollIntoView({ block: "center" })); // the mouse only reaches what's on the screen
       await drag(page, oats, -70);
       for (const t of ["Love", "Mute", "Delete"]) await expect(oats.getByRole("button", { name: t, exact: true })).toBeVisible();
       await oats.press("Escape");
