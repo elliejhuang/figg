@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import { useRouter } from "next/navigation";
 import { Camera, Loader2, Plus, X } from "lucide-react";
 import { AlreadySaved } from "./already-saved";
+import { SimilarRecipe } from "./similar-recipe";
 import { FoodIcon } from "./food-icons";
 import { clsx } from "clsx";
 import {
@@ -12,8 +13,8 @@ import {
   setPlate,
   type RecipeInput,
 } from "@/lib/actions";
-import { findSavedRecipe } from "@/lib/plan/actions";
-import type { SavedTwin } from "@/lib/plan/types";
+import { findSavedRecipe, findSimilarRecipe, mergeIntoSaved } from "@/lib/plan/actions";
+import type { NewDish, SavedTwin, Similar } from "@/lib/plan/types";
 import { estimateMacros, type LearnedFoods } from "@/lib/nutrition";
 import { ADD_INGREDIENT } from "./recipe-fields";
 import { joinAmount, parseIngredientLine, splitAmount } from "@/lib/parse-ingredient";
@@ -108,6 +109,9 @@ export function RecipeEditor({
   const router = useRouter();
   const [twin, setTwin] = useState<{ saved: SavedTwin; saving: boolean } | null>(null);
   const addAnyway = useRef(new Set<number>());
+  // One that's close to it, to merge with or not. Asked once: after that it's its own recipe.
+  const [similar, setSimilar] = useState<Similar | null>(null);
+  const asked = useRef(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -155,6 +159,24 @@ export function RecipeEditor({
     onClose();
   };
 
+  const asNew = (): NewDish => ({ title: draft.title, servings: draft.servings, slots: draft.slots, method: draft.method ?? null, mealPeriods: draft.mealPeriods ?? [], sourceUrl: draft.sourceUrl ?? null });
+
+  const merge = ({ saved }: Similar) =>
+    startTransition(async () => {
+      try {
+        await mergeIntoSaved(saved.id, asNew());
+      } catch {
+        setSimilar(null);
+        setError("Couldn’t merge them. Try again.");
+        return;
+      }
+      setSimilar(null);
+      // Merging again is safe, so that's how a photo that didn't go is retried.
+      const lost = photo && (await uploadCoverPhoto(saved.id, photo, fetch, "They’re merged, but the photo didn’t upload. Save again to retry.", !saved.photoUrl));
+      if (lost) return setError(lost);
+      onSaved(saved.id, draft.mealPeriods ?? []);
+    });
+
   const save = () =>
     startTransition(async () => {
       setError(null);
@@ -169,6 +191,13 @@ export function RecipeEditor({
         if (saved && !addAnyway.current.has(saved.id)) {
           setTwin({ saved, saving: true });
           return;
+        }
+        if (!saved && !asked.current) {
+          const near = await findSimilarRecipe(asNew()).catch(() => null);
+          if (near) {
+            setSimilar(near);
+            return;
+          }
         }
       }
 
@@ -217,6 +246,21 @@ export function RecipeEditor({
             if (twin.saving) save();
           }}
           onClose={() => setTwin(null)}
+        />
+      )}
+      {similar && (
+        <SimilarRecipe
+          similar={similar}
+          name={draft.title.trim()}
+          photo={preview ?? null}
+          busy={pending}
+          onMerge={() => merge(similar)}
+          onSkip={() => {
+            asked.current = true;
+            setSimilar(null);
+            save();
+          }}
+          onClose={() => setSimilar(null)}
         />
       )}
       {/* Phone-only note: redundant on the New screen, where Close has no

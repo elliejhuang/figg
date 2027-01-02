@@ -210,6 +210,8 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
   plan: {
     importWeekAction: () => plan.importWeekAction(weekFor("ana")),
     findSavedRecipe: () => plan.findSavedRecipe("ana soup", null).then((r: unknown) => r && assert.notEqual((r as Any).id, has.ana.recipe)),
+    findSimilarRecipe: () => plan.findSimilarRecipe(nearAna).then((r: unknown) => r && assert.notEqual((r as Any).saved.id, has.ana.recipe)),
+    mergeIntoSaved: (h) => plan.mergeIntoSaved(h.recipe, { ...nearAna, title: "stolen" }),
     deckDone: (h) => plan.deckDone(h.meals[1]),
     deckSkip: (h) => plan.deckSkip(h.meals[1]),
     deckSwap: async (h) => {
@@ -227,6 +229,11 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
     deckPutBack: (h) => plan.deckPutBack(h.meals[0], { date: DAY, position: 0 }),
     deckAgain: (h) => plan.deckAgain(h.meals[0], DAY),
     deckUnagain: (h) => plan.deckUnagain(h.meals[1]),
+    deckWhy: (h) => plan.deckWhy(h.meals[0], "No time"),
+    judgeMeal: (h) => plan.judgeMeal(h.meals[0], { verdict: "no", reasons: [], note: "stolen" }),
+    judgeDishListed: () => plan.judgeDishListed("ana soup", { verdict: "no", reasons: [], note: "stolen" }),
+    madeThis: (h) => plan.madeThis(h.recipe, DAY, "dinner"),
+    unmadeThis: (h) => plan.unmadeThis(h.meals[0]),
     rateMeal: (h) => plan.rateMeal(h.meals[0], 1, "stolen"),
     saveToWheel: (h) => plan.saveToWheel(h.meals[0]),
     splitOut: (h) => plan.splitOut(h.meals[1]),
@@ -239,6 +246,7 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
   weekNotes: { weekNotesAction: () => weekNotes.weekNotesAction() },
   cook: { checkGroceries: (h) => cook.checkGroceries([h.item], true) },
 };
+const nearAna = { title: "ana soup pot", servings: 1, slots: [{ options: [{ line: "1 stolen egg", selected: true }] }], method: null, mealPeriods: ["main"], sourceUrl: null };
 const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
   queries: {
     listRecipes: async (h) => [await queries.listRecipes(), await queries.listRecipes({ query: "ana" }), await queries.listRecipes({ listId: h.list })],
@@ -257,11 +265,15 @@ const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
     getOnWheel: async (h) => assert.equal((await server.getOnWheel())(h.recipe), false),
     getLastNote: (h) => (void h, server.getLastNote("ana salad")),
     getMadeMeals: () => server.getMadeMeals(),
+    hasMade: () => server.hasMade(),
+    getVerdicts: () => server.getVerdicts(),
+    listNoMore: () => server.listNoMore(),
     savedDishes: async () => [...(await server.savedDishes(2)).values()],
     savedCookbook: async () => [...(await server.savedCookbook(2)).values()],
     getVariants: async (h) => assert.deepEqual(await server.getVariants((await rows(`select recipe_id as id from plan_meals where id = ${h.meals[1]}`))[0].id), []),
     changesOf: () => null, // takes a meal the caller already read
     findTwin: () => server.findTwin("ana pie", null),
+    findSimilarTo: () => server.findSimilarTo({ ...nearAna, title: "ana pie slice", slots: [] }),
     getCurrentWeek: () => server.getCurrentWeek(),
     nextMealId: async (h) => assert.ok(!h.meals.includes(await server.nextMealId(DAY))),
     getWeekListId: async (h) => assert.notEqual(await server.getWeekListId(), (await rows(`select grocery_list_id as id from plan_weeks where id = ${h.week}`))[0].id),
@@ -280,7 +292,7 @@ const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
   cookServer: { getCookData: (h) => cookServer.getCookData(h.meals[1]) },
 };
 // These are reached only through the actions above, which are all called.
-const THROUGH_ACTIONS = ["importWeek", "markDone", "markSkipped", "swapMeal", "restoreMeal", "putBackMeal", "addMealAgain", "removeMealCopy", "undoMeal", "rateMealRow", "saveMealToWheel", "splitVariant", "unsplitVariant"];
+const THROUGH_ACTIONS = ["importWeek", "mergeNew", "judgeDish", "judgeListed", "logMade", "unlogMade", "saySkipped", "markDone", "markSkipped", "swapMeal", "restoreMeal", "putBackMeal", "addMealAgain", "removeMealCopy", "undoMeal", "rateMealRow", "saveMealToWheel", "splitVariant", "unsplitVariant"];
 
 t("every action and read is in this file, so a new one can't be forgotten", () => {
   const modules: Any = { actions, grocery, sheet, plan, checkin, weekNotes, cook, queries, server, notes, cookServer };

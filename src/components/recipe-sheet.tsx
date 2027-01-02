@@ -15,7 +15,7 @@ import { DeleteSheet, MealsSheet, PhotoSheet } from "./recipe-edit-sheets";
 import { MacroLine, useMacros } from "./recipe-view";
 import { InlineText, SheetIngredients, SheetSteps, linesOf, type IngredientEdits, type StepEdits } from "./recipe-fields";
 import { DetailTabs, type DetailTab } from "./detail-tabs";
-import { addIngredientLine, addSwap, chooseOption, removeIngredient, removeRecipe, restoreIngredient, setMealPeriods, setServings, updateIngredientLine, updateRecipeField } from "@/lib/actions";
+import { addIngredientLine, addSwap, chooseOption, removeIngredient, removeRecipe, restoreIngredient, setMealPeriods, setServings, toggleOption, updateIngredientLine, updateRecipeField } from "@/lib/actions";
 import { splitOut, undoSplit } from "@/lib/plan/actions";
 import { EASE_SHEET } from "@/lib/motion/curves";
 import { flyPhoto, landPhoto } from "@/lib/motion/photo-flight";
@@ -217,6 +217,11 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onMade, onCl
     },
     add: (line) => {
       addIngredientLine(id, line).then((row) => row && rowsNow((rows) => [...rows, row]), failed());
+    },
+    include: (row) => {
+      const put = (selected: boolean) => rowsNow((rows) => rows.map((r) => (r.id === row.id ? { ...r, selected } : r)));
+      put(true);
+      toggleOption(row.id, id).catch(failed(() => put(false)));
     },
     addSwap: (row, line) => void addSwap(row.id, id, line).then(reload).catch(failed()),
     remove: (row) => {
