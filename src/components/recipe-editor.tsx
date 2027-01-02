@@ -64,6 +64,7 @@ const PILL = "rounded-btn-sm px-3.5 py-[7px] text-[15px] leading-[18px] border-[
  */
 export function RecipeEditor({
   initial,
+  initialPhoto,
   recipeId,
   coverUrl = null,
   uploadsEnabled,
@@ -78,6 +79,8 @@ export function RecipeEditor({
   onSaved,
 }: {
   initial: EditorDraft;
+  /** A photo picked before it opened. Whoever made its address lets go of it. */
+  initialPhoto?: { file: File; url: string };
   recipeId?: number;
   /** The photo on screen now — an uploaded cover beats the source's image. */
   coverUrl?: string | null;
@@ -98,7 +101,7 @@ export function RecipeEditor({
   onSaved: (id: number, meals: string[]) => void;
 }) {
   const [draft, setDraft] = useState(initial);
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<File | null>(initialPhoto?.file ?? null);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
   // A recipe she has already, when this one repeats it, and the ones she chose to add again anyway.
@@ -109,8 +112,9 @@ export function RecipeEditor({
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const made = useMemo(() => (photo && photo !== initialPhoto?.file ? URL.createObjectURL(photo) : null), [photo, initialPhoto]);
+  useEffect(() => () => void (made && URL.revokeObjectURL(made)), [made]);
+  const preview = made ?? (photo ? initialPhoto?.url : null);
   const shownPhoto = preview ?? coverUrl ?? draft.imageUrl ?? null;
 
   // An import is a repeat before anything is typed, so say so as soon as it's read.
@@ -294,7 +298,8 @@ export function RecipeEditor({
           onChange={(e) => set("title", e.target.value)}
           aria-label="Recipe name"
           placeholder="Recipe name"
-          autoFocus={mode === "new"}
+          // Named already in the sheet: the keyboard would only cover what's next.
+          autoFocus={mode === "new" && !initial.title}
           className={clsx("w-full bg-transparent text-[28px] leading-9 font-medium tracking-[-0.02em] caret-faint outline-none placeholder:text-faint", sheet && "text-center max-[359px]:text-[24px]")}
         />
         {sheet && mode === "import" && <p className="mt-1 text-[14px] leading-5 text-secondary">Tap anything to change it</p>}

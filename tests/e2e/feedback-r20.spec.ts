@@ -165,7 +165,7 @@ const RECIPE = { title: "Squash soup", imageUrl: null, sourceUrl: "https://examp
 test("R20-9 the ways to add a recipe are one color, with painted icons", async ({ page }) => {
   const sheet = await addSheet(page);
   const ways = sheet.locator("[data-add-way]");
-  await expect(ways).toHaveText(["Scan a photo", "Paste text", "Type it myself"]);
+  await expect(ways).toHaveText(["Paste a link", "Scan a screenshot", "Paste text"]);
   const colors = new Set<string>();
   for (const w of await ways.all()) {
     colors.add(await css(w, "background-color"));
@@ -182,6 +182,7 @@ test("R20-15 adding a recipe stays in one sheet, from a link to the wheel", asyn
     await route.fulfill({ json: { recipe: RECIPE } });
   });
   const sheet = await addSheet(page);
+  await sheet.getByRole("button", { name: "Paste a link" }).click();
   await sheet.getByRole("textbox", { name: "Recipe link" }).fill("https://example.com/soup");
   await sheet.getByRole("button", { name: "Read it" }).click();
   await expect(sheet.getByText("Reading your recipe")).toBeVisible();
@@ -200,17 +201,18 @@ test("R20-15 adding a recipe stays in one sheet, from a link to the wheel", asyn
   await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(/Squash soup/);
 });
 
-test("R20-15b cancelling the reading goes back to the ways, and a link that can't be read says so", async ({ page }) => {
+test("R20-15b cancelling the reading goes back to the link, and a link that can't be read says so", async ({ page }) => {
   let hold = true;
   await page.route("**/api/import", async (route) => {
     if (hold) return new Promise(() => {});
     return route.fulfill({ status: 422, json: { error: "Couldn’t find a recipe there." } });
   });
   const sheet = await addSheet(page);
+  await sheet.getByRole("button", { name: "Paste a link" }).click();
   await sheet.getByRole("textbox", { name: "Recipe link" }).fill("https://example.com/soup");
   await sheet.getByRole("button", { name: "Read it" }).click();
   await sheet.getByRole("button", { name: "Cancel" }).click();
-  await expect(sheet.getByRole("heading", { name: "Add a recipe" })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Paste a link" })).toBeVisible();
   hold = false;
   await sheet.getByRole("button", { name: "Read it" }).click();
   await expect(sheet.getByRole("alert")).toHaveText("Couldn’t find a recipe there.");
@@ -222,8 +224,17 @@ test("R20-15b cancelling the reading goes back to the ways, and a link that can'
 test("R20-15c typing one in, on a small phone: everything is reachable and nothing runs off the side", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const sheet = await addSheet(page);
-  await sheet.getByRole("button", { name: "Type it myself" }).click();
+  // By hand comes first (Ellie, Jan 1: "that's probably the most common"), and every way in shows without scrolling.
+  const last = await box(sheet.locator("[data-add-way]").last());
+  expect(last.y + last.height).toBeLessThanOrEqual(568);
+  expect((await box(sheet.getByRole("textbox", { name: "Recipe name" }))).y).toBeLessThan((await box(sheet.locator("[data-add-way]").first())).y);
+  await sheet.getByRole("button", { name: "Next" }).click();
+  await expect(sheet.getByRole("alert")).toHaveText("Give it a name first");
+  await expect(sheet.getByRole("textbox", { name: "Recipe name" })).toBeFocused();
   await sheet.getByRole("textbox", { name: "Recipe name" }).fill("Toast");
+  await sheet.getByRole("button", { name: "Next" }).click();
+  await expect(sheet.getByRole("group", { name: "Meals" })).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "Recipe name" })).toHaveValue("Toast");
   const put = sheet.getByRole("button", { name: "Put it on my wheel" });
   await put.scrollIntoViewIfNeeded();
   const b = await box(put);
@@ -232,6 +243,20 @@ test("R20-15c typing one in, on a small phone: everything is reachable and nothi
   expect((await box(sheet)).y, "the page still shows above it").toBeGreaterThanOrEqual(12);
   await put.click();
   await expect(page.getByRole("option", { selected: true })).toHaveAccessibleName(/Toast/);
+});
+
+test("R20-15d a name typed first isn't lost: closing asks, and a recipe read in keeps it", async ({ page }) => {
+  await page.route("**/api/import", (route) => route.fulfill({ json: { recipe: RECIPE } }));
+  const sheet = await addSheet(page);
+  await sheet.getByRole("textbox", { name: "Recipe name" }).fill("My own soup");
+  page.once("dialog", (d) => void d.dismiss());
+  await page.keyboard.press("Escape");
+  await expect(sheet.getByRole("textbox", { name: "Recipe name" })).toHaveValue("My own soup");
+  await sheet.getByRole("button", { name: "Paste text" }).click();
+  await sheet.getByRole("textbox", { name: "Recipe text" }).fill("300 g squash. Roast it.");
+  await sheet.getByRole("button", { name: "Read it" }).click();
+  await expect(sheet.getByRole("textbox", { name: "Add ingredient" })).toBeVisible();
+  await expect(sheet.getByRole("textbox", { name: "Recipe name" })).toHaveValue("My own soup");
 });
 
 for (const [w, h] of [[390, 844], [320, 568]] as const) {
