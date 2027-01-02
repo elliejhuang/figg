@@ -98,7 +98,10 @@ async function both(page: Page) {
   const last = page.getByRole("region", { name: "Last week" });
   await expect(last.getByRole("group", { name: /^Plan / }).first()).toBeVisible();
   await page.getByRole("button", { name: "About me", exact: true }).click();
-  await page.getByRole("button", { name: /^Menu blacklist/ }).click();
+  await page.waitForTimeout(500); // About me has finished opening, so the row isn't moving under the tap
+  const row = page.getByRole("button", { name: /^Menu blacklist/ });
+  await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
   const list = page.locator("[data-no-more-list]");
   const name = title("tue-lunch");
   await lit(list, name, "delete");
