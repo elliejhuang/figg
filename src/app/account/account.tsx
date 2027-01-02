@@ -7,6 +7,7 @@ import { ChevronDown, ChevronLeft, Pencil } from "lucide-react";
 import { clsx } from "clsx";
 import { AboutMe } from "@/components/week-checkin/about-me";
 import { Fold } from "@/components/week-checkin/fold";
+import { useSays } from "@/components/week-checkin/no-more-list";
 import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
 import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor, pickTitle } from "@/components/profile-picture";
@@ -52,6 +53,10 @@ export function Account({ name, signedIn, noMore, looks }: { name: string; signe
   const [errors, setErrors] = useState<Partial<Record<Place, string | null>>>({});
   const problemAt = (at: Place, text: string | null) => setErrors((e) => ({ ...e, [at]: text }));
   const checkin = useSavedCheckin();
+  const said = useSays(async (d, next) => {
+    await judgeDishListed(d.title, next);
+    router.refresh();
+  });
   const [toast, setToast] = useState<string | null>(null);
   const [figOpen, setFigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -244,7 +249,7 @@ export function Account({ name, signedIn, noMore, looks }: { name: string; signe
       <section aria-labelledby="about-me" className="mt-7">
         <h2 id="about-me" className="text-[20px] leading-7 font-medium">About me</h2>
         <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Only you can see this, and it’s kept on this phone.</p>
-        <AboutMe state={checkin.state} patch={checkin.patch} bare noMore={{ dishes: noMore, looks, onJudge: async (d, next) => { await judgeDishListed(d.title, next); router.refresh(); } }} />
+        <AboutMe state={checkin.state} patch={checkin.patch} bare noMore={{ dishes: noMore, looks, ...said }} />
       </section>
 
       {signedIn?.canInvite && <InviteCard invited={signedIn.invited} onToast={setToast} />}

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { dishKey } from "../../src/lib/dish-key";
 import { buildCopyText, EMPTY_STATE, mealLine } from "../../src/lib/plan/checkin";
 import { parseWeek, withSavedNumbers } from "../../src/lib/plan/format";
-import { addedSteps, applyChanges, changeLabel, findVariant, scaleLine, variantMacros, type BookDish, type VariantDish } from "../../src/lib/plan/variant";
+import { addedSteps, applyChanges, changeLabel, findSimilar, findVariant, scaleLine, variantMacros, type BookDish, type VariantDish } from "../../src/lib/plan/variant";
 
 const book = (...dishes: BookDish[]) => new Map(dishes.map((d) => [dishKey(d.title), d]));
 const saved = (title: string, lines: string[], steps: string[] = [], more: Partial<BookDish> = {}): BookDish => ({
@@ -121,4 +121,29 @@ test("Claude hears what's in each saved recipe, and what was different on the da
   assert.match(text, /- Turkey sandwich: 400 \/ 30 \/ 40 \/ 10 \/ 5, makes 1; bread, deli turkey breast, cheddar cheese, mustard\n/);
   assert.match(text, /"variant_of": null/);
   assert.equal(mealLine({ id: 1, date: "2026-12-28", period: "lunch", title, variant: "+ oranges", minutes: null, rating: 4, note: null, photoUrl: null }), "Monday lunch: Turkey sandwich (+ oranges) — rated 4/5");
+});
+
+test("several foods chosen for one part of the dish are each found", () => {
+  const bowl = saved("Beef bowl", []);
+  bowl.slots = [
+    { options: [{ line: "1/4 cup rice", selected: true }] },
+    { options: [{ line: "1/4 cup zucchini", selected: true }, { line: "1/4 cup bok choy", selected: false }, { line: "1/4 cup onions", selected: true }, { line: "1/4 cup peas", selected: true }] },
+  ];
+  assert.equal(said(dish("Beef bowl with an egg", ["1/4 cup rice", "1/4 cup zucchini", "1/4 cup onions", "1/4 cup peas", "1 egg"]), bowl), "Beef bowl: + egg");
+});
+
+/** Ellie, Jan 1: "it should ask if you want to merge it with a different recipe, if it's like somewhat similar". */
+test("one she's adding is asked about when it's close to one she has, and not otherwise", () => {
+  const near = (d: VariantDish, ...b: BookDish[]) => {
+    const found = findSimilar(d, b);
+    return found && `${found.of.title}: ${changeLabel(found.changes)}`;
+  };
+  assert.equal(near(dish("Turkey sandwich with oranges", [...SANDWICH, "2 oranges"]), turkey), "Turkey sandwich: + oranges");
+  assert.equal(near(dish("Turkey sandwich deluxe", [...SANDWICH, "1 orange", "20 g spinach", "30 g avocado"]), turkey), "Turkey sandwich: + orange, spinach, avocado", "three is fine when she's asked");
+  assert.equal(near(dish("Turkey sandwich supreme", [...SANDWICH, "1 orange", "20 g spinach", "30 g avocado", "1 egg"]), turkey), null);
+  assert.equal(near(dish("My usual lunch", [...SANDWICH, "2 oranges"]), turkey), "Turkey sandwich: + oranges", "another name, the same food");
+  assert.equal(near(dish("Turkey sandwich with oranges", []), turkey), "Turkey sandwich: ", "only a name so far");
+  assert.equal(near(dish("Turkey soup", []), turkey), null);
+  assert.equal(near(dish("Turkey sandwich", SANDWICH), turkey), null, "the same name is asked about as a repeat");
+  assert.equal(near(dish("Turkey sandwich with oranges", [...SANDWICH, "2 oranges"]), { ...turkey, known: false }), null);
 });

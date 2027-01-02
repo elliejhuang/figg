@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } f
 import { useRouter } from "next/navigation";
 import { Camera, Loader2, Plus, X } from "lucide-react";
 import { AlreadySaved } from "./already-saved";
+import { SimilarRecipe } from "./similar-recipe";
 import { FoodIcon } from "./food-icons";
 import { clsx } from "clsx";
 import {
@@ -12,8 +13,8 @@ import {
   setPlate,
   type RecipeInput,
 } from "@/lib/actions";
-import { findSavedRecipe } from "@/lib/plan/actions";
-import type { SavedTwin } from "@/lib/plan/types";
+import { findSavedRecipe, findSimilarRecipe, mergeIntoSaved } from "@/lib/plan/actions";
+import type { NewDish, SavedTwin, Similar } from "@/lib/plan/types";
 import { estimateMacros, type LearnedFoods } from "@/lib/nutrition";
 import { ADD_INGREDIENT } from "./recipe-fields";
 import { joinAmount, parseIngredientLine, splitAmount } from "@/lib/parse-ingredient";
@@ -64,6 +65,7 @@ const PILL = "rounded-btn-sm px-3.5 py-[7px] text-[15px] leading-[18px] border-[
  */
 export function RecipeEditor({
   initial,
+  initialPhoto,
   recipeId,
   coverUrl = null,
   uploadsEnabled,
@@ -78,6 +80,8 @@ export function RecipeEditor({
   onSaved,
 }: {
   initial: EditorDraft;
+  /** A photo picked before it opened. Whoever made its address lets go of it. */
+  initialPhoto?: { file: File; url: string };
   recipeId?: number;
   /** The photo on screen now — an uploaded cover beats the source's image. */
   coverUrl?: string | null;
@@ -98,19 +102,23 @@ export function RecipeEditor({
   onSaved: (id: number, meals: string[]) => void;
 }) {
   const [draft, setDraft] = useState(initial);
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<File | null>(initialPhoto?.file ?? null);
   const [error, setError] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<number | null>(null);
   // A recipe she has already, when this one repeats it, and the ones she chose to add again anyway.
   const router = useRouter();
   const [twin, setTwin] = useState<{ saved: SavedTwin; saving: boolean } | null>(null);
   const addAnyway = useRef(new Set<number>());
+  // One that's close to it, to merge with or not. Asked once: after that it's its own recipe.
+  const [similar, setSimilar] = useState<Similar | null>(null);
+  const asked = useRef(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
-  useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
+  const made = useMemo(() => (photo && photo !== initialPhoto?.file ? URL.createObjectURL(photo) : null), [photo, initialPhoto]);
+  useEffect(() => () => void (made && URL.revokeObjectURL(made)), [made]);
+  const preview = made ?? (photo ? initialPhoto?.url : null);
   const shownPhoto = preview ?? coverUrl ?? draft.imageUrl ?? null;
 
   // An import is a repeat before anything is typed, so say so as soon as it's read.
@@ -151,6 +159,24 @@ export function RecipeEditor({
     onClose();
   };
 
+  const asNew = (): NewDish => ({ title: draft.title, servings: draft.servings, slots: draft.slots, method: draft.method ?? null, mealPeriods: draft.mealPeriods ?? [], sourceUrl: draft.sourceUrl ?? null });
+
+  const merge = ({ saved }: Similar) =>
+    startTransition(async () => {
+      try {
+        await mergeIntoSaved(saved.id, asNew());
+      } catch {
+        setSimilar(null);
+        setError("Couldn’t merge them. Try again.");
+        return;
+      }
+      setSimilar(null);
+      // Merging again is safe, so that's how a photo that didn't go is retried.
+      const lost = photo && (await uploadCoverPhoto(saved.id, photo, fetch, "They’re merged, but the photo didn’t upload. Save again to retry.", !saved.photoUrl));
+      if (lost) return setError(lost);
+      onSaved(saved.id, draft.mealPeriods ?? []);
+    });
+
   const save = () =>
     startTransition(async () => {
       setError(null);
@@ -165,6 +191,13 @@ export function RecipeEditor({
         if (saved && !addAnyway.current.has(saved.id)) {
           setTwin({ saved, saving: true });
           return;
+        }
+        if (!saved && !asked.current) {
+          const near = await findSimilarRecipe(asNew()).catch(() => null);
+          if (near) {
+            setSimilar(near);
+            return;
+          }
         }
       }
 
@@ -213,6 +246,21 @@ export function RecipeEditor({
             if (twin.saving) save();
           }}
           onClose={() => setTwin(null)}
+        />
+      )}
+      {similar && (
+        <SimilarRecipe
+          similar={similar}
+          name={draft.title.trim()}
+          photo={preview ?? null}
+          busy={pending}
+          onMerge={() => merge(similar)}
+          onSkip={() => {
+            asked.current = true;
+            setSimilar(null);
+            save();
+          }}
+          onClose={() => setSimilar(null)}
         />
       )}
       {/* Phone-only note: redundant on the New screen, where Close has no
@@ -294,7 +342,8 @@ export function RecipeEditor({
           onChange={(e) => set("title", e.target.value)}
           aria-label="Recipe name"
           placeholder="Recipe name"
-          autoFocus={mode === "new"}
+          // Named already in the sheet: the keyboard would only cover what's next.
+          autoFocus={mode === "new" && !initial.title}
           className={clsx("w-full bg-transparent text-[28px] leading-9 font-medium tracking-[-0.02em] caret-faint outline-none placeholder:text-faint", sheet && "text-center max-[359px]:text-[24px]")}
         />
         {sheet && mode === "import" && <p className="mt-1 text-[14px] leading-5 text-secondary">Tap anything to change it</p>}

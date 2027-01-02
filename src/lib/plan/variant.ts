@@ -97,10 +97,15 @@ export function scaleLine(line: string, by: number): string {
 const grams = (line: string) => toGrams({ ...parseIngredientLine(line), raw: line });
 
 /** What makes `dish` out of `saved`: [] when it's the same dish, null when it's too different to be a variant. */
-export function changesFrom(saved: BookDish, dish: VariantDish): Change[] | null {
+export function changesFrom(saved: Pick<BookDish, "title" | "servings" | "slots" | "steps">, dish: VariantDish, most = MOST): Change[] | null {
   if (!sameWay(saved, dish)) return null;
   const by = saved.servings / dish.servings;
-  const slots = saved.slots.map(({ options }) => ({ options: options.map((o) => ({ ...o, key: foodKey(o.line) })), used: false }));
+  const slots = saved.slots.flatMap(({ options }) => {
+    const keyed = options.map((o) => ({ ...o, key: foodKey(o.line) }));
+    const on = keyed.filter((o) => o.selected);
+    // Several chosen at once (zucchini, onions and peas) are as many foods, not one. What isn't chosen stays with the first.
+    return on.length > 1 ? on.map((o, i) => ({ options: i ? [o] : [o, ...keyed.filter((x) => !x.selected)], used: false })) : [{ options: keyed, used: false }];
+  });
   const lines = dish.ingredients.map(({ item }) => ({ line: scaleLine(item, by), key: foodKey(item) })).filter((l) => l.key && !isBasic(l.key));
 
   let shared = 0;
@@ -147,8 +152,8 @@ export function changesFrom(saved: BookDish, dish: VariantDish): Change[] | null
     else rest.push({ kind: "add", line: l.line });
   }
   changes.push(...rest, ...gone.map((o): Change => ({ kind: "out", out: o.line })));
-  if (changes.length > MOST || shared < Math.max(1, changes.length)) return null;
-  if (changes.length + seasonings.length <= MOST) changes.push(...seasonings);
+  if (changes.length > most || shared < Math.max(1, changes.length)) return null;
+  if (changes.length + seasonings.length <= most) changes.push(...seasonings);
   // Nothing swapped or added but a lot more of something: that's a change this can't say, so it stays its own recipe.
   return changes.length || sameAmounts ? changes : null;
 }
@@ -180,6 +185,27 @@ export function findVariant<T extends BookDish>(dish: VariantDish, book: Map<str
     if (kin < 0.5) continue;
     const changes = changesFrom(of, dish);
     if (changes && alike(of, changes) && (!best || changes.length < best.changes.length || (changes.length === best.changes.length && kin > best.kin))) best = { of, changes, kin };
+  }
+  return best && { of: best.of, changes: best.changes };
+}
+
+/** More than a variant may have, since she's asked and can skip it. */
+export const MOST_ASKED = 3;
+
+/**
+ * The saved recipe a new one might belong with, to ask about before it's added (Ellie, Jan 1: "it should ask if you want to
+ * merge it with a different recipe, if it's like somewhat similar"). One with only a name so far goes by its name.
+ */
+export function findSimilar<T extends BookDish>(dish: VariantDish, book: Iterable<T>): { of: T; changes: Change[] } | null {
+  let best: { of: T; changes: Change[]; kin: number } | null = null;
+  for (const of of book) {
+    if (!of.known || dishKey(of.title) === dishKey(dish.title)) continue;
+    const kin = kinship(of.title, dish.title);
+    const bare = !dish.ingredients.length || !of.slots.length;
+    const changes = bare ? (kin >= 0.5 ? [] : null) : changesFrom(of, dish, MOST_ASKED);
+    // Under quite another name, it takes most of the same food.
+    if (!changes || (kin < 0.5 && (changes.length > MOST || dish.ingredients.length < 4))) continue;
+    if (!best || changes.length < best.changes.length || (changes.length === best.changes.length && kin > best.kin)) best = { of, changes, kin };
   }
   return best && { of: best.of, changes: best.changes };
 }

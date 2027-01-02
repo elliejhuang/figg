@@ -22,16 +22,16 @@ import { parseIngredientLine, shortenAmount, splitAmount } from "@/lib/parse-ing
 import { portion, share } from "@/lib/portion";
 import { dishKey } from "@/lib/dish-key";
 import { choiceSlots, withUniqueNames, type DraftSlot } from "@/lib/slots";
-import type { MealPeriod } from "@/lib/meal-periods";
+import { isMealPeriod, type MealPeriod } from "@/lib/meal-periods";
 import { asBookDish, usesUp, type PlanDish, type PlanWeek } from "./format";
-import { addedSteps, applyChanges, changeLabel, findVariant, foodKey, variantMacros, type BookDish, type Change } from "./variant";
+import { MOST_ASKED, addedSteps, applyChanges, changeLabel, changesFrom, findSimilar, findVariant, foodKey, shortName, variantMacros, type BookDish, type Change, type VariantDish } from "./variant";
 import { dedupeSwaps } from "@/components/deck/format";
 import { stepsOf } from "@/lib/cook/server";
 import { me, mealOf, recipesOf } from "@/lib/auth/me";
 import { noMore, type NoMore } from "./checkin";
 import { saidNow } from "./dish-say";
 import { cautiousToday } from "@/lib/mcp/guard";
-import { NO_REASONS, PLAN_PERIODS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type PlanMacros, type PlanPeriod, type SavedTwin, type SwapOption, type VariantLine, type WheelLook } from "./types";
+import { NO_REASONS, PLAN_PERIODS, slotPosition, type DishVerdict, type Verdict, type CookedMeal, type DeckData, type DeckIngredient, type DeckMeal, type LastNote, type MadeTime, type MealVariant, type NewDish, type PlanMacros, type PlanPeriod, type SavedTwin, type Similar, type SwapOption, type VariantLine, type WheelLook } from "./types";
 
 export const ROTATION_LIST = "Rotation";
 
@@ -142,18 +142,21 @@ export async function getVerdicts(): Promise<DishVerdict[]> {
   });
 }
 
+/** Every meal she has given stars, by the dish it was. */
+async function ratedMeals(owner: number) {
+  const rated = await db
+    .select({ title: planMeals.title, leftoverOf: planMeals.leftoverOfKey, recipe: recipes.title, rating: planMeals.rating, date: planMeals.date })
+    .from(planMeals)
+    .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
+    .where(and(mealOf(owner), isNotNull(planMeals.rating)));
+  return rated.map((r) => ({ title: r.leftoverOf ? r.recipe : r.title, rating: r.rating!, date: r.date, thisWeek: false }));
+}
+
 /** The Menu blacklist: every dish Claude is told not to plan, by what she said or by its stars. */
 export async function listNoMore(): Promise<NoMore[]> {
   if (process.env.OFFLINE_DB === "1") return [];
-  const [verdicts, rated] = await Promise.all([
-    getVerdicts(),
-    db
-      .select({ title: planMeals.title, leftoverOf: planMeals.leftoverOfKey, recipe: recipes.title, rating: planMeals.rating, date: planMeals.date })
-      .from(planMeals)
-      .innerJoin(recipes, eq(planMeals.recipeId, recipes.id))
-      .where(and(mealOf(await me()), isNotNull(planMeals.rating))),
-  ]);
-  return noMore(rated.map((r) => ({ title: r.leftoverOf ? r.recipe : r.title, rating: r.rating!, date: r.date, thisWeek: false })), verdicts);
+  const [verdicts, rated] = await Promise.all([getVerdicts(), me().then(ratedMeals)]);
+  return noMore(rated, verdicts);
 }
 
 /** Whether a dish, by name, is one she doesn't want again. */
@@ -185,6 +188,8 @@ export async function judgeListed(title: string, next: Verdict | null): Promise<
 }
 
 async function judgeTitle(owner: number, title: string, next: Verdict | null): Promise<Verdict | null> {
+  // The message after a skip doesn't know her stars, and 1 or 2 of them would delete the dish once its mute is over.
+  const low = !!next?.until && next.then !== "again" && noMore(await ratedMeals(owner)).some((d) => d.key === dishKey(title));
   const mine = and(eq(dishVerdicts.ownerId, owner), eq(dishVerdicts.dishKey, dishKey(title)));
   return db.transaction(async (tx) => {
     const [was] = await tx.select({ verdict: dishVerdicts.verdict, reasons: dishVerdicts.reasons, note: dishVerdicts.note, until: dishVerdicts.until }).from(dishVerdicts).where(mine);
@@ -195,7 +200,7 @@ async function judgeTitle(owner: number, title: string, next: Verdict | null): P
       const set = {
         title,
         // A mute keeps the heart she gave it, wherever she muted it from.
-        verdict: next.until && (next.then === "again" || was?.verdict === "again") ? ("again" as const) : next.verdict,
+        verdict: next.until && (next.then === "again" || was?.verdict === "again" || low) ? ("again" as const) : next.verdict,
         reasons: NO_REASONS.filter((r) => next.reasons.includes(r)),
         note: String(next.note ?? "").trim().slice(0, 500),
         until: next.until || null,
@@ -364,11 +369,69 @@ export async function findTwin(title: string, sourceUrl: string | null): Promise
     const [same] = await db.select({ id: recipes.id }).from(recipes).where(and(eq(recipes.ownerId, await me()), eq(recipes.sourceUrl, sourceUrl.trim()))).orderBy(desc(recipes.id)).limit(1);
     id = same?.id;
   }
-  if (id === undefined) return null;
+  return id === undefined ? null : twinOf(id);
+}
+
+async function twinOf(id: number): Promise<SavedTwin | null> {
   const [r] = await db.select().from(recipes).where(eq(recipes.id, id));
   if (!r) return null;
   const [photo] = await db.select({ url: photos.url }).from(photos).where(eq(photos.recipeId, id)).orderBy(desc(photos.isCover), asc(photos.position)).limit(1);
   return { id, title: r.title, plate: r.plate, photoUrl: photo?.url ?? r.imageUrl, crop: { x: r.photoFocusX, y: r.photoFocusY, zoom: r.photoZoom } };
+}
+
+const asDish = (d: NewDish): VariantDish => ({
+  title: d.title,
+  servings: Math.max(1, d.servings),
+  ingredients: d.slots.flatMap(({ options }) => {
+    const swaps = options.filter((o) => !o.selected).map((o) => o.line);
+    return options.filter((o) => o.selected && o.line.trim()).map((o, i) => ({ item: o.line, swaps: i ? [] : swaps }));
+  }),
+  steps: stepsOf(d.method),
+  macros: { calories: 0, protein_g: 0, fat_g: 0 },
+});
+
+/** A recipe she has that the one being added is close to, with what merging would change. Reads only. */
+export async function findSimilarTo(d: NewDish): Promise<Similar | null> {
+  if (process.env.OFFLINE_DB === "1" || !d.title.trim()) return null;
+  const found = findSimilar(asDish(d), [...(await savedCookbook(await me())).values()].filter((r) => r.shown));
+  const saved = found && (await twinOf(found.of.id));
+  if (!saved) return null;
+  return {
+    saved,
+    swaps: found.changes.flatMap((c) => (c.kind === "swap" ? [{ out: shortName(c.out), line: shortName(c.line) }] : [])),
+    sides: found.changes.flatMap((c) => (c.kind === "add" ? [shortName(c.line)] : [])),
+  };
+}
+
+/**
+ * Puts the recipe being added into one she has, instead of beside it. What it swaps becomes one of the recipe's own swaps, and
+ * what it adds a side: both there to pick, neither chosen, so the recipe is as it was.
+ */
+export async function mergeNew(recipeId: number, d: NewDish): Promise<void> {
+  const owner = await me();
+  await db.transaction(async (tx) => {
+    const [r] = await tx.select().from(recipes).where(and(eq(recipes.id, recipeId), eq(recipes.ownerId, owner)));
+    if (!r) throw new Error("That recipe isn't here anymore.");
+    const mine = () => tx.select().from(ingredients).where(eq(ingredients.recipeId, recipeId)).orderBy(asc(ingredients.position), asc(ingredients.id));
+    const slots = choiceSlots(await mine()).map((s) => ({ options: s.options.map((o) => ({ line: o.raw, selected: o.selected })) }));
+    const changes = changesFrom({ title: r.title, servings: r.servings, slots, steps: stepsOf(r.method) }, asDish(d), MOST_ASKED) ?? [];
+    await keepSwaps(tx, recipeId, changes);
+    for (const c of changes) {
+      if (c.kind !== "add") continue;
+      const rows = await mine();
+      if (rows.some((x) => foodKey(x.raw) === foodKey(c.line))) continue;
+      const line = parseIngredientLine(c.line);
+      const base = line.name || line.raw;
+      const taken = new Set(rows.map((x) => (x.slot?.trim() || x.name || x.raw).toLowerCase()));
+      let slot = base;
+      for (let n = 2; taken.has(slot.toLowerCase()); n++) slot = `${base} (${n})`;
+      await tx.insert(ingredients).values({ recipeId, position: Math.max(-1, ...rows.map((x) => x.position)) + 1, ...line, slot, selected: false });
+    }
+    await tx
+      .update(recipes)
+      .set({ mealPeriods: [...new Set([...r.mealPeriods, ...d.mealPeriods.filter(isMealPeriod)])], method: r.method?.trim() ? r.method : d.method?.trim() || null, sourceUrl: r.sourceUrl ?? (d.sourceUrl?.trim() || null), updatedAt: new Date() })
+      .where(eq(recipes.id, recipeId));
+  });
 }
 
 function macroColumns(m: PlanDish["macros"]) {

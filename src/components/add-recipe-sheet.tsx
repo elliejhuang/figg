@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, X } from "lucide-react";
+import { Camera, ChevronLeft, X } from "lucide-react";
 import { clsx } from "clsx";
 import { createFlick } from "@/lib/flick";
 import type { ImportedRecipe } from "@/lib/import-recipe";
@@ -15,9 +15,12 @@ import { FIG_COLOR } from "@/lib/app-icon";
 import { AddWayFace, addWayClass } from "./add-way";
 import { useFocusTrap } from "./deck/use-focus-trap";
 import { FigBody } from "./fig";
+import { Plate } from "./plate";
 import { EMPTY_DRAFT, RecipeEditor, type EditorDraft } from "./recipe-editor";
 
-type Step = "ways" | "text" | "reading" | "recipe";
+type Step = "ways" | "link" | "text" | "reading" | "recipe";
+/** A way in as a small tile, its icon over its name, so typing one in leads. */
+const TILE = "flex-col justify-start gap-2! px-2! py-3 text-center! text-[14px]!";
 const isLink = (text: string) => /^(https?:\/\/)?[^\s/]+\.[^\s]{2,}$/i.test(text.trim());
 
 /** Figg, blinking now and then while it reads. */
@@ -34,8 +37,9 @@ const Reading = () => (
 );
 
 /**
- * Adding a recipe without leaving the wheel: the ways in, the reading, the recipe to look over, then onto the wheel (Ellie,
- * Dec 31: "the sheet is good"). It's as tall as what's in it, and rises with the page as a long recipe is scrolled.
+ * Adding a recipe without leaving the wheel: its photo and name, or a way to bring one in, the reading, the recipe to look
+ * over, then onto the wheel (Ellie, Dec 31: "the sheet is good"). By hand comes first, "because that's probably the most
+ * common" (Jan 1). It's as tall as what's in it, and rises with the page as a long recipe is scrolled.
  */
 export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onClose, onSaved }: {
   /** The one the wheel is on, picked to start with. */
@@ -47,6 +51,9 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
   onSaved(id: number, meals: string[]): void;
 }) {
   const [step, setStep] = useState<Step>("ways");
+  const [name, setName] = useState("");
+  const [nameless, setNameless] = useState(false);
+  const [photo, setPhoto] = useState<{ file: File; url: string } | null>(null);
   const [link, setLink] = useState("");
   const [words, setWords] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -56,13 +63,17 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
   const [leaving, setLeaving] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
+  const nameField = useRef<HTMLInputElement>(null);
+  const photoInput = useRef<HTMLInputElement>(null);
   const start = useRef<{ y: number; flick: ReturnType<typeof createFlick> } | null>(null);
   const dirty = useRef(false);
   /** Goes up when reading starts or is cancelled, so an answer that's no longer wanted is dropped. */
   const turn = useRef(0);
+  const [cameFrom, setCameFrom] = useState<Step>("ways");
   const title = useId();
   useFocusTrap(panel);
   useEffect(() => () => void turn.current++, []);
+  useEffect(() => () => void (photo && URL.revokeObjectURL(photo.url)), [photo]);
   // Each step starts at its top, and with the focus in it: what was tapped to get here has gone.
   useEffect(() => {
     panel.current?.parentElement?.parentElement?.scrollTo(0, 0);
@@ -70,7 +81,8 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
   }, [step]);
 
   const close = () => {
-    if (step === "recipe" && (read || dirty.current) && !confirm("Discard this recipe?")) return setDragY(null);
+    const started = !!photo || !!name.trim() || (step === "recipe" && (read || dirty.current));
+    if (started && !confirm("Discard this recipe?")) return setDragY(null);
     setDragY(null);
     setLeaving(true);
   };
@@ -84,7 +96,8 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
   const show = (d: EditorDraft, wasRead: boolean) => {
     dirty.current = false;
     setRead(wasRead);
-    setDraft({ ...d, mealPeriods: d.mealPeriods?.length ? d.mealPeriods : [meal] });
+    // A name or photo she put in before reading one in is hers, so it stays.
+    setDraft({ ...d, title: name.trim() || d.title, mealPeriods: d.mealPeriods?.length ? d.mealPeriods : [meal] });
     setStep("recipe");
   };
 
@@ -93,6 +106,7 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
     const mine = ++turn.current;
     const current = () => mine === turn.current;
     setError(null);
+    setCameFrom(from);
     setStep("reading");
     try {
       const recipe = await work(current);
@@ -111,7 +125,7 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
     return data.recipe as ImportedRecipe;
   };
   const readLink = (url: string) =>
-    reading("ways", () => ask({ url }));
+    reading("link", () => ask({ url }));
   const readText = (text: string) => reading("text", () => ask({ text }));
   const scan = useCallback((image: File) => {
     void reading("ways", async (current) => {
@@ -124,8 +138,14 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
       if (current()) setWords(found);
       return ask({ text: found });
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only sets state
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `reading` uses only these
+  }, [name]);
+
+  const next = () => {
+    if (name.trim()) return show(EMPTY_DRAFT, false);
+    setNameless(true);
+    nameField.current?.focus();
+  };
 
   const paste = async () => {
     const text = await navigator.clipboard.readText().catch(() => "");
@@ -220,36 +240,75 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
             <>
               {head("Add a recipe")}
               <form
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (link.trim()) void readLink(link);
-                  else void paste();
+                  next();
                 }}
-                className="flex items-center gap-2 rounded-btn bg-card p-2 pl-4 focus-within:outline-2 focus-within:outline-ink"
               >
+                {uploadsEnabled && (
+                  <div className="mb-5 flex justify-center">
+                    {/* Placing and zooming it comes with the rest of the recipe, so this stays two questions. */}
+                    <button type="button" aria-label={photo ? "Change photo" : "Add photo"} onClick={() => photoInput.current?.click()} className="relative size-40 rounded-full transition-transform active:scale-[0.98]">
+                      <Plate name={plate}>
+                        {photo ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- it's only on this phone
+                          <img src={photo.url} alt="" className="size-full object-cover" />
+                        ) : (
+                          <span className="flex flex-col items-center gap-1.5 text-[15px] leading-5 font-medium text-fig">
+                            <Camera aria-hidden size={28} strokeWidth={1.75} />
+                            Add photo
+                          </span>
+                        )}
+                      </Plate>
+                      {photo && (
+                        <span aria-hidden className="absolute right-1 bottom-1 flex size-9 items-center justify-center rounded-full bg-white text-fig shadow-[0_1px_6px_rgba(0,0,0,0.16)]">
+                          <Camera size={18} strokeWidth={1.75} />
+                        </span>
+                      )}
+                    </button>
+                    <input
+                      ref={photoInput}
+                      type="file"
+                      accept="image/*"
+                      aria-label="Photo of the meal"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file) return;
+                        setPhoto({ file, url: URL.createObjectURL(file) });
+                      }}
+                    />
+                  </div>
+                )}
                 <input
-                  ref={field}
-                  aria-label="Recipe link"
-                  aria-invalid={!!error}
+                  ref={nameField}
+                  aria-label="Recipe name"
+                  aria-invalid={nameless}
+                  aria-describedby={nameless ? `${title}-name` : undefined}
                   type="text"
-                  inputMode="url"
-                  autoCapitalize="none"
-                  autoCorrect="off"
                   autoComplete="off"
-                  placeholder="Paste a link"
-                  value={link}
+                  enterKeyHint="next"
+                  placeholder="Recipe name"
+                  value={name}
                   onChange={(e) => {
-                    setLink(e.target.value);
-                    setError(null);
+                    setName(e.target.value);
+                    setNameless(false);
                   }}
-                  className="h-11 min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] leading-6 placeholder:text-secondary focus:outline-none"
+                  className="block h-13 w-full rounded-btn border-0 bg-card px-4 text-[16px] leading-6 placeholder:text-secondary focus:outline-2 focus:outline-ink"
                 />
-                <button type="submit" className="btn btn-primary shrink-0 px-4!">{link.trim() ? "Read it" : "Paste"}</button>
+                {nameless && <p id={`${title}-name`} role="alert" className="mt-2 text-[14px] leading-5 text-warn">Give it a name first</p>}
+                <button type="submit" className="btn btn-primary mt-3 w-full">Next</button>
               </form>
-              {problem}
-              <div className="mt-4 flex flex-col gap-2">
-                <label data-add-way="photo" className={clsx(addWayClass(), "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink")}>
-                  <AddWayFace way="photo" />
+              <p id={`${title}-ways`} className="eyebrow mt-6 mb-2 leading-4">Or bring one in</p>
+              <div role="group" aria-labelledby={`${title}-ways`} className="grid grid-cols-3 gap-2">
+                <button type="button" data-add-way="link" onClick={() => { setError(null); setStep("link"); }} className={addWayClass(TILE)}>
+                  <AddWayFace way="link" />
+                </button>
+                <label data-add-way="photo" className={clsx(addWayClass(TILE), "focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink")}>
+                  {/* Not "photo", which here is the meal's own. */}
+                  <AddWayFace way="photo">Scan a screenshot</AddWayFace>
                   <input
                     type="file"
                     accept="image/*"
@@ -261,13 +320,46 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
                     }}
                   />
                 </label>
-                <button type="button" data-add-way="text" onClick={() => { setError(null); setStep("text"); }} className={addWayClass()}>
+                <button type="button" data-add-way="text" onClick={() => { setError(null); setStep("text"); }} className={addWayClass(TILE)}>
                   <AddWayFace way="text" />
                 </button>
-                <button type="button" data-add-way="type" onClick={() => show(EMPTY_DRAFT, false)} className={addWayClass()}>
-                  <AddWayFace way="type" />
-                </button>
               </div>
+              {problem}
+            </>
+          )}
+
+          {step === "link" && (
+            <>
+              {head("Paste a link", () => { setError(null); setStep("ways"); })}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (link.trim()) void readLink(link);
+                  else void paste();
+                }}
+                className="flex items-center gap-2 rounded-btn bg-card p-2 pl-4 focus-within:outline-2 focus-within:outline-ink"
+              >
+                <input
+                  ref={field}
+                  autoFocus
+                  aria-label="Recipe link"
+                  aria-invalid={!!error}
+                  type="text"
+                  inputMode="url"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  autoComplete="off"
+                  placeholder="example.com/recipe"
+                  value={link}
+                  onChange={(e) => {
+                    setLink(e.target.value);
+                    setError(null);
+                  }}
+                  className="h-11 min-w-0 flex-1 border-0 bg-transparent p-0 text-[16px] leading-6 placeholder:text-secondary focus:outline-none"
+                />
+                <button type="submit" className="btn btn-primary shrink-0 px-4!">{link.trim() ? "Read it" : "Paste"}</button>
+              </form>
+              {problem}
             </>
           )}
 
@@ -307,7 +399,7 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
                 type="button"
                 onClick={() => {
                   turn.current++;
-                  setStep("ways");
+                  setStep(cameFrom);
                 }}
                 className="btn mt-10 w-full"
               >
@@ -326,6 +418,7 @@ export function AddRecipeSheet({ meal, uploadsEnabled, learnedFoods, plate, onCl
               sheet
               mode={read ? "import" : "new"}
               initial={draft}
+              initialPhoto={photo ?? undefined}
               uploadsEnabled={uploadsEnabled}
               learnedFoods={learnedFoods}
               plate={plate}

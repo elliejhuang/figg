@@ -4,16 +4,32 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-02
 **Live version:** `main` after the voice PR that follows #89, deployed on Vercel.
 
 ## Now
 
 In review (`menu-blacklist`), needs `drizzle/0021_mute.sql` on the live database BEFORE it merges (one nullable column, `dish_verdicts.until`; `getVerdicts` reads every column):
-- **Love, mute, delete** (Ellie, Jan 1: "small buttons, but there should be a heart, the mute, and then the cancel ... the swiping should be these 3 actions as well"). `say-buttons.tsx` has the buttons and the same three as swipe tiles; `dish-say.ts` decides what a tap means. The buttons are toggles; the swipe tiles only ever say what's on them. Overlapping saves go through `latest-save.ts`. Swiping to leave a meal out of the copy is gone; "Put back" stays for ones left out before.
-- **Mute** is 28 days (`MUTE_DAYS`), then it ends by itself, once that day has begun everywhere. In the table `until` is the day and `verdict` is what comes after: "again" keeps a heart, "no" means nothing (`saidNow`). A muted dish keeps its place on the wheel. Delete only stops Claude planning a dish: the recipe stays.
+- **Love, mute, delete** (Ellie, Jan 1: "small buttons, but there should be a heart, the mute, and then the cancel ... the swiping should be these 3 actions as well"). `say-buttons.tsx` has the buttons and the same three as swipe tiles; `dish-say.ts` decides what a tap means. The buttons are toggles; the swipe tiles only ever say what's on them. Overlapping saves go through `latest-save.ts`. On Plan next week the cards and the blacklist share one set of answers (`judge` in `week-checkin/index.tsx`); Edit profile has its own (`useSays`). Swiping to leave a meal out of the copy is gone; "Put back" stays for ones left out before.
+- **Mute** is 28 days (`MUTE_DAYS`), then it ends by itself, once that day has begun everywhere. In the table `until` is the day and `verdict` is what comes after: "again" keeps a heart, or stops 1 or 2 stars from deleting the dish afterwards; "no" means nothing (`saidNow`). A muted dish keeps its place on the wheel. Delete only stops Claude planning a dish: the recipe stays.
 - **Menu blacklist** ("for now") replaces "Don't plan again" in About me: the same meal cards, grouped Muted and Deleted.
 - **Skip and Swap** offer Not now, Mute for a while and Delete forever in a smaller message. Quick reasons are gone; "why" is only asked after Delete forever, where it can be left empty.
+
+Live (the PR after #92, Jan 1): swap rows that line up, and a question when a new recipe is close to one she has (Ellie: "The swaps kind of look unintuitive here, like they're kind of misaligned", "when you add a new thing, it should ask if you want to merge it with a different recipe, if it's like somewhat similar, and then if you don't, then you can just skip it"). No database change.
+
+- Ingredients with several swaps chosen at once are a row each, with their amounts in the same column as everything else. Every arrow is on the right edge. The opened list has ticks when more than one can be picked, and dots when it's one.
+- Saving a new recipe asks "Merge with one you have?" when it's close to one on the Recipes page: up to three foods different and cooked the same way (`findSimilar` in `plan/variant.ts`; the plan's own variants still allow two, because there she isn't asked). The names have to be alike, or else most of the food the same. A recipe with only a name goes by its name. It's asked once, before anything is saved, by every way of adding. The same dish by name still gets "You already have this one".
+- Merging leaves the saved recipe as it was. What's swapped joins that ingredient's swaps, what's added becomes a side, and the new photo joins the recipe's photos (it's the one shown only if there was none). A side is an ingredient with its own slot that isn't chosen; on the recipe's sheet it can be added to the recipe or removed. Amounts, steps and the name of the new one aren't kept, and there's no one-tap undo.
+- Recipes already saved as near-copies are still left alone; Ellie hasn't asked to combine them.
+- Also fixed: a planned dish with several foods chosen for one ingredient counted them as additions, so it never matched its recipe. The accounts test covers every newer action again.
+- Not decided: showing several photos on a merged recipe (Ellie: "maybe ... I don't know"). Mockups are in the thread.
+- Tests: `merge.spec.ts`, `variant.test.ts` (not locked).
+
+Live (PR #92, Jan 1), no database change: **adding a recipe by hand comes first** (Ellie: "ask for the photo and the title, and then other options can be like paste a link, scan a screenshot, paste the text").
+
+- The sheet opens on the photo's plate, the name and Next. Next goes to the meal, ingredients and notes, which can all be left as they are. Under it, "Or bring one in" has the three other ways as small tiles; "Paste a link" is now a step of its own, like "Paste text".
+- A name or photo put in first is kept when a recipe is then read in, and closing asks before losing either. Zooming the photo stays on the second step, so the first is only two questions.
+- Tests: R20-9 and R20-15 to 15d in `feedback-r20.spec.ts`, changed for the new order and locked again. The sandbox has no photo storage, so photos were checked by hand with the upload faked.
 
 Live (the PR after #90, Jan 1), no database change:
 - **Claude can bring back recent dinners.** The rule against the last three weeks is gone (Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks"), and each line of the history has her latest stars ("full history for context of like what I've rated things").
@@ -55,7 +71,7 @@ Live (PR #87, Dec 31), the part of Ellie's Dec 31 list that needs no change to t
 - History: "Skipped" is plain gray words. Make today is the purple button, and Rate, Make again and Add to wheel are tiles with icons, like the ones behind a swiped card.
 - An empty wheel is only the plus, since a plate never shows to its left. (This replaces the empty plates of PR #86.)
 - A groceries list has more room above its title and under it.
-- Adding a recipe is one bottom sheet from start to finish (`add-recipe-sheet.tsx`): the ways in, the reading, the recipe to look over, then onto the wheel. The meal chips have their icons. `/recipes/new` still works as a page.
+- Adding a recipe is one bottom sheet from start to finish (`add-recipe-sheet.tsx`): its photo and name or a way to read one in, the reading, the recipe to look over, then onto the wheel. The meal chips have their icons. `/recipes/new` still works as a page.
 - The invite form is two even fields and a button. The message and the sign-in page say "Hi Ben, Welcome to Figg!"
 - Someone new goes to `/welcome`: pick your fig, with every setting, then "What do you want to do first?" (Save my recipes, or Plan my week). Only planners get the About me questions. Nothing asks them to follow anyone ("LOL dont put follow me as a step").
 - Tests: `feedback-r20.spec.ts`, and `feedback-r20-accounts.spec.ts` with accounts on. R19's and R5-24 now describe this look.

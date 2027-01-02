@@ -5,7 +5,7 @@
  * Everything looks like plain text until it's tapped, and saves when it's left.
  */
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, Minus, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Minus, Plus, X } from "lucide-react";
 import { clsx } from "clsx";
 import type { Ingredient } from "@/db/schema";
 import { shortenAmount, splitAmount } from "@/lib/parse-ingredient";
@@ -63,7 +63,7 @@ export function InlineText({ label, value, onSave, className, placeholder, twoLi
       }}
       className={clsx(
         "peer block resize-none overflow-hidden border-0 [overflow-wrap:anywhere] placeholder:text-fig focus:outline-none",
-        pill ? "rounded-lg bg-white/60 px-2.5 py-1 focus:bg-white" : "rounded-[4px] bg-transparent p-0 focus:bg-white/55 focus:shadow-[0_0_0_6px_rgba(255,255,255,0.55)]",
+        pill ? "rounded-lg bg-white/60 px-2 py-1 focus:bg-white" : "rounded-[4px] bg-transparent p-0 focus:bg-white/55 focus:shadow-[0_0_0_6px_rgba(255,255,255,0.55)]",
         twoLines && "max-h-[2lh] not-focus:!text-transparent focus:max-h-none",
         className,
       )}
@@ -107,7 +107,7 @@ function AddLine({ label, placeholder = label, onAdd }: { label: string; placeho
 /** One field for both; the example says so. */
 export const ADD_INGREDIENT = "Add ingredient, like 2 tbsp olive oil";
 
-const amountCls = "w-20 shrink-0 text-[15px] leading-5 text-fig tabular-nums";
+const amountCls = "w-[84px] shrink-0 text-[15px] leading-5 text-fig tabular-nums";
 
 export type IngredientEdits = {
   choose(option: Ingredient): void;
@@ -115,6 +115,8 @@ export type IngredientEdits = {
   remove(row: Ingredient): void;
   add(line: string): void;
   addSwap(row: Ingredient, line: string): void;
+  /** A side becomes part of the recipe. */
+  include(row: Ingredient): void;
 };
 
 /** Rows and edits for what's on screen, which can be a share of the recipe. What's saved is always for everything it makes. */
@@ -130,14 +132,16 @@ function sharing(rows: Ingredient[], variants: VariantLine[], edits: IngredientE
       remove: (r) => edits.remove(of(r)),
       add: (line) => edits.add(portion(line, 1 / by)),
       addSwap: (r, line) => edits.addSwap(of(r), portion(line, 1 / by)),
+      include: (r) => edits.include(of(r)),
     } satisfies IngredientEdits,
   };
 }
 
 export function SheetIngredients({ rows: saved, servings, onServings, edits: save, variants: planned, onSplit }: { /** What it was planned with on some days. */ variants: VariantLine[]; onSplit: Split; rows: Ingredient[]; servings: number; onServings(n: number): void; edits: IngredientEdits }) {
   const { rows, variants, edits } = sharing(saved, planned, save, share(servings));
-  // A plain ingredient that was left out isn't listed.
-  const slots = choiceSlots(rows).filter((s) => s.options.length > 1 || s.options[0].selected);
+  // A plain ingredient that isn't part of the recipe is a side.
+  const all = choiceSlots(rows);
+  const slots = all.filter((s) => s.options.length > 1 || s.options[0].selected);
   // Each swap goes under the ingredient it stands in for. One whose ingredient has been taken off since still needs a place.
   const placed = new Map<string, Under[]>();
   const homeless: VariantLine[] = [];
@@ -150,6 +154,8 @@ export function SheetIngredients({ rows: saved, servings, onServings, edits: sav
     }
   }
   const sides = variants.filter((v) => v.changes.some((c) => c.kind === "add") && !homeless.includes(v));
+  const onDays = new Set(sides.flatMap((v) => v.changes.flatMap((c) => (c.kind === "add" ? [foodKey(c.line)] : []))));
+  const kept = all.filter((s) => s.options.length === 1 && !s.options[0].selected && !onDays.has(foodKey(s.options[0].raw))).map((s) => s.options[0]);
   return (
     <>
       {slots.length > 0 && <p data-servings aria-live="polite" className="pt-1 text-[13px] leading-5 text-fig">{forServings(servings)}</p>}
@@ -163,7 +169,7 @@ export function SheetIngredients({ rows: saved, servings, onServings, edits: sav
       <div className="flex">
         <AddLine label="Add an ingredient" placeholder={ADD_INGREDIENT} onAdd={edits.add} />
       </div>
-      <Extras title="Sides" lines={sides} onSplit={onSplit} />
+      <Extras title="Sides" lines={sides} kept={kept} edits={edits} onSplit={onSplit} />
       <Extras title="Swaps" lines={homeless} onSplit={onSplit} />
       <Servings value={servings} onChange={onServings} />
     </>
@@ -204,14 +210,24 @@ function SplitButton({ variant, onSplit }: { variant: VariantLine; onSplit: Spli
   );
 }
 
-function Extras({ title, lines, onSplit }: { title: string; lines: VariantLine[]; onSplit: Split }) {
-  if (!lines.length) return null;
+function Extras({ title, lines, kept = [], edits, onSplit }: { title: string; lines: VariantLine[]; /** Sides of the recipe itself, from one merged into it. */ kept?: Ingredient[]; edits?: IngredientEdits; onSplit: Split }) {
+  if (!lines.length && !kept.length) return null;
   return (
     <section aria-label={title} className="mt-4">
       <h3 className="text-[13px] leading-5 text-fig">{title}</h3>
       <ul>
         {lines.map((v) => (
-          <Extra key={v.mealId} variant={v} whole={title === "Swaps"} onSplit={onSplit} />
+          <Extra key={v.mealId} lines={v.changes.flatMap((c) => (c.kind === "add" ? [c.line] : []))} label={title === "Swaps" ? v.label : undefined}>
+            <SplitButton variant={v} onSplit={onSplit} />
+          </Extra>
+        ))}
+        {edits && kept.map((row) => (
+          <Extra key={`kept ${row.id}`} lines={[row.raw]}>
+            <span className="flex min-h-11 items-center justify-between gap-3 text-[13px] leading-5">
+              <button type="button" aria-label={`Remove ${shortName(row.raw)}`} onClick={() => edits.remove(row)} className="min-h-11 rounded-sm text-fig underline-offset-4 hover:underline focus-visible:outline-ink">Remove</button>
+              <button type="button" aria-label={`Add ${shortName(row.raw)} to the recipe`} onClick={() => edits.include(row)} className="min-h-11 rounded-sm font-medium text-ink underline-offset-4 hover:underline focus-visible:outline-ink">Add to the recipe</button>
+            </span>
+          </Extra>
         ))}
       </ul>
     </section>
@@ -219,23 +235,22 @@ function Extras({ title, lines, onSplit }: { title: string; lines: VariantLine[]
 }
 
 /** Ellie, Dec 30: "sides should look more clean". A side is a row like the ingredients above it, and the rest opens under it, so the only plus is Add ingredient's. */
-function Extra({ variant, whole, onSplit }: { variant: VariantLine; whole: boolean; onSplit: Split }) {
+function Extra({ lines, label, children }: { lines: string[]; /** Said instead of the lines. */ label?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  const added = variant.changes.flatMap((c) => (c.kind === "add" ? [c.line] : []));
-  const one = !whole && added.length === 1 ? splitAmount(added[0]) : null;
+  const one = !label && lines.length === 1 ? splitAmount(lines[0]) : null;
   return (
     <li>
       <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="flex min-h-11 w-full items-center gap-2.5 rounded-sm py-2 text-left focus-visible:outline-ink">
-        {one?.amount && <span className={clsx(amountCls, "px-2.5")}>{shortenAmount(one.amount)}</span>}
+        {one?.amount && <span className={clsx(amountCls, "px-2")}>{shortenAmount(one.amount)}</span>}
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[15px] leading-5 text-ink">
-          <span className="min-w-0 [overflow-wrap:anywhere]">{whole ? variant.label : one ? one.rest : added.map(shortName).join(" and ")}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label ?? (one ? one.rest : lines.map(shortName).join(" and "))}</span>
           <ChevronDown aria-hidden size={16} strokeWidth={1.75} className={clsx("shrink-0 text-fig transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
         </span>
       </button>
       <Fold id={id} open={open}>
-        <div className={clsx("pb-2", one?.amount && "pl-[90px]")}>
-          <SplitButton variant={variant} onSplit={onSplit} />
+        <div className={clsx("pb-2", one?.amount && "pl-[94px]")}>
+          {children}
         </div>
       </Fold>
     </li>
@@ -262,7 +277,7 @@ function Line({ row, edits, under, onSplit }: { row: Ingredient; edits: Ingredie
       </Row>
       {/* Offered only on the line being edited, so the list stays quiet. */}
       <Fold id={id} open={active}>
-        <div className="pl-[90px]">
+        <div className="pl-[94px]">
           {under?.map((u) => <SplitButton key={u.variant.mealId} variant={u.variant} onSplit={onSplit} />)}
           <div className="flex">
             <AddLine label="Add a swap" onAdd={(line) => edits.addSwap(row, line)} />
@@ -285,13 +300,14 @@ function Row({ amount, children }: { amount: ReactNode; children: ReactNode }) {
 /**
  * Feedback r8: "the multiple ingredient one is styled so differently". A choice is a plain row like the others with a
  * small arrow; tapped, the options open under it as plain rows with a filled dot on the one in use.
+ * Ellie, Jan 1: "the swaps kind of look unintuitive here, like they're kind of misaligned". Several chosen are a row each, with
+ * their own amounts in the same column, and every arrow is on the right edge. Ticks say more than one can be picked.
  */
 function Choice({ options, edits, under, onSplit }: { options: Ingredient[]; edits: IngredientEdits; under?: Under[]; onSplit: Split }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const id = useId();
   const on = options.filter((o) => o.selected);
-  // Several chosen at once: each keeps its own amount in its name, since one column can't speak for all of them.
   const several = on.length > 1;
   const chosen = on[0] ?? options[0];
   const nameOf = (o: Ingredient) => {
@@ -301,23 +317,31 @@ function Choice({ options, edits, under, onSplit }: { options: Ingredient[]; edi
   const sameAmount = new Set(options.map((o) => splitAmount(o.raw).amount)).size === 1;
   return (
     <li>
-      <Row amount={several ? <span className={amountCls} /> : <Amount row={chosen} onLine={(l) => edits.change(chosen, l)} />}>
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={id}
-          onClick={() => setOpen((o) => !o)}
-          className="-my-2 flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded-sm py-3 text-left text-[15px] leading-5 text-ink focus-visible:outline-ink"
-        >
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            {several ? on.map((o) => o.raw).join(" + ") : nameOf(chosen)}
-            <UnderNote under={under} chosen={chosen.raw} />
-          </span>
-          <ChevronDown aria-hidden size={16} strokeWidth={1.75} className={clsx("mt-0.5 shrink-0 self-start text-fig transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
-        </button>
-      </Row>
+      {(several ? on : [chosen]).map((o, i) => (
+        <Row key={o.id} amount={<Amount row={o} onLine={(l) => edits.change(o, l)} />}>
+          {i === 0 ? (
+            <button
+              type="button"
+              aria-label={several ? on.map((x) => x.raw).join(" + ") : undefined}
+              aria-expanded={open}
+              aria-controls={id}
+              onClick={() => setOpen((x) => !x)}
+              className="-my-2 flex min-h-11 min-w-0 flex-1 items-start gap-1.5 rounded-sm py-3 text-left text-[15px] leading-5 text-ink focus-visible:outline-ink"
+            >
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                {nameOf(o)}
+                <UnderNote under={under} chosen={o.raw} />
+              </span>
+              <ChevronDown aria-hidden size={16} strokeWidth={1.75} className={clsx("mt-0.5 shrink-0 text-fig transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} />
+            </button>
+          ) : (
+            // The button above speaks for all of them; a finger can land on any.
+            <span aria-hidden onClick={() => setOpen((x) => !x)} className="-my-2 min-h-11 min-w-0 flex-1 cursor-pointer py-3 text-[15px] leading-5 text-ink [overflow-wrap:anywhere]">{nameOf(o)}</span>
+          )}
+        </Row>
+      ))}
       <Fold id={id} open={open}>
-        <div className="pb-2 pl-[90px]">
+        <div className="pb-2 pl-[94px]">
         {editing ? (
           <ul aria-label="Edit options">
             {options.map((o) => (
@@ -342,7 +366,9 @@ function Choice({ options, edits, under, onSplit }: { options: Ingredient[]; edi
               }}
               className="flex min-h-11 w-full items-center gap-3 rounded-sm py-2 text-left text-[15px] leading-5 text-ink focus-visible:outline-ink"
             >
-              <span aria-hidden className={clsx("size-4 shrink-0 rounded-full", o.selected ? "bg-fig" : "shadow-[inset_0_0_0_1.5px_#5d3b66]")} />
+              <span aria-hidden className={clsx("flex size-4 shrink-0 items-center justify-center text-white", several ? "rounded-[5px]" : "rounded-full", o.selected ? "bg-fig" : "shadow-[inset_0_0_0_1.5px_#5d3b66]")}>
+                {several && o.selected && <Check size={12} strokeWidth={3} />}
+              </span>
               <span className="min-w-0 [overflow-wrap:anywhere]">{sameAmount && !several ? nameOf(o) : o.raw}</span>
             </button>
           ))}

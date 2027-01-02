@@ -126,6 +126,11 @@ export type DeckMeal = {
 /** A recipe she has already, for "You already have this one". */
 export type SavedTwin = { id: number; title: string; plate: string | null; photoUrl: string | null; crop: { x: number; y: number; zoom: number } };
 
+/** One she's adding, as much of it as says whether it's like one she has. */
+export type NewDish = { title: string; servings: number; slots: { options: SlotOption[] }[]; method: string | null; mealPeriods: string[]; sourceUrl: string | null };
+/** A recipe of hers that a new one is close to, and what merging would put on it. */
+export type Similar = { saved: SavedTwin; swaps: { out: string; line: string }[]; sides: string[] };
+
 export type DeckIngredient = { name: string; amount: string };
 
 export type DayProgress = {

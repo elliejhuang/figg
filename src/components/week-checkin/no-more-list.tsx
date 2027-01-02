@@ -12,33 +12,39 @@ import { SwipeCard } from "./swipe-card";
 
 const GROUPS = [["mute", "Muted"], ["delete", "Deleted"]] as const;
 type Now = { say: Say | null; until?: string | null; then?: "again" };
+/** What's said about each dish now, and what a tap does. Plan next week shares these with Last week's cards, so the two always agree. */
+export type Says = { says(d: NoMore): Now; onSay(d: NoMore, tap: Say): void; failed: boolean };
 
-/**
- * The Menu blacklist: every dish Claude is told not to plan, as the same cards as Last week, muted ones first (Ellie, Jan 1:
- * "Those should still look like the cards ... it should just be a list"). One that's changed stays where it is until the list is
- * opened again, so a tap that was a mistake can be taken back.
- */
-export function NoMoreList({ dishes, looks = {}, onJudge, onOpen }: {
-  dishes: NoMore[];
-  looks?: Record<string, DishLook>;
-  onJudge(d: NoMore, next: Verdict | null): Promise<void>;
-  onOpen?(d: NoMore, look: DishLook): void;
-}) {
-  const [listed] = useState(dishes);
+/** The answers for a page with only the blacklist on it. */
+export function useSays(send: (d: NoMore, next: Verdict | null) => Promise<void>): Says {
   const [changed, setChanged] = useState<Record<string, Now>>({});
   const [failed, setFailed] = useState(false);
   const [save] = useState(() => latestSaves<Now>());
-  const nowOf = (d: NoMore): Now => changed[d.key] ?? { say: offSay(d), until: d.until, then: d.then };
-  const say = (d: NoMore, tap: Say) => {
-    const was = nowOf(d);
+  const says = (d: NoMore): Now => changed[d.key] ?? { say: offSay(d), until: d.until, then: d.then };
+  const onSay = (d: NoMore, tap: Say) => {
+    const was = says(d);
     const low = d.rating !== null && d.rating <= 2;
     const next = afterTap(tap, was.say, { low, today: localDay(new Date()), kept: { reasons: d.reasons, note: d.note, then: was.then } });
     const set = (n: Now) => setChanged((all) => ({ ...all, [d.key]: n }));
     setFailed(false);
     const now: Now = next ? { say: next.verdict === "again" ? "love" : next.until ? "mute" : "delete", until: next.until, then: next.then } : { say: low ? "delete" : null };
     set(now);
-    void save(d.key, was, now, () => onJudge(d, next), set).then((ok) => ok || setFailed(true));
+    void save(d.key, was, now, () => send(d, next), set).then((ok) => ok || setFailed(true));
   };
+  return { says, onSay, failed };
+}
+
+/**
+ * The Menu blacklist: every dish Claude is told not to plan, as the same cards as Last week, muted ones first (Ellie, Jan 1:
+ * "Those should still look like the cards ... it should just be a list"). One that's changed stays where it is until the list is
+ * opened again, so a tap that was a mistake can be taken back.
+ */
+export function NoMoreList({ dishes, looks = {}, says, onSay: say, failed, onOpen }: Says & {
+  dishes: NoMore[];
+  looks?: Record<string, DishLook>;
+  onOpen?(d: NoMore, look: DishLook): void;
+}) {
+  const [listed] = useState(dishes);
   if (!listed.length) return <p className="text-[15px] leading-6 text-secondary">Nothing here. Meals you mute or delete show up here.</p>;
   return (
     <div data-no-more-list>
@@ -50,7 +56,7 @@ export function NoMoreList({ dishes, looks = {}, onJudge, onOpen }: {
             <h3 className="pb-2 text-[13px] leading-5 text-secondary">{heading}</h3>
             <ul className="flex flex-col gap-2">
               {these.map((d) => {
-                const now = nowOf(d);
+                const now = says(d);
                 const look = looks[d.key];
                 return (
                   <li key={d.key}>
