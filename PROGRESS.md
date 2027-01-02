@@ -4,10 +4,16 @@ What's done, what's next, and why things are the way they are. Read this first; 
 
 This repo is public: keep health details, secrets, account ids and security gaps out of this file.
 
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-02
 **Live version:** `main` after the voice PR that follows #89, deployed on Vercel.
 
 ## Now
+
+In review (Jan 1, branch `claude/project-thread-877cnr`), no database change: **adding a recipe by hand comes first** (Ellie: "ask for the photo and the title, and then other options can be like paste a link, scan a screenshot, paste the text").
+
+- The sheet opens on the photo's plate, the name and Next. Next goes to the meal, ingredients and notes, which can all be left as they are. Under it, "Or bring one in" has the three other ways as small tiles; "Paste a link" is now a step of its own, like "Paste text".
+- A name or photo put in first is kept when a recipe is then read in, and closing asks before losing either. Zooming the photo stays on the second step, so the first is only two questions.
+- Tests: R20-9 and R20-15 to 15d in `feedback-r20.spec.ts`, changed for the new order and locked again. The sandbox has no photo storage, so photos were checked by hand with the upload faked.
 
 Live (the PR after #90, Jan 1), no database change:
 - **Claude can bring back recent dinners.** The rule against the last three weeks is gone (Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks"), and each line of the history has her latest stars ("full history for context of like what I've rated things").
@@ -49,7 +55,7 @@ Live (PR #87, Dec 31), the part of Ellie's Dec 31 list that needs no change to t
 - History: "Skipped" is plain gray words. Make today is the purple button, and Rate, Make again and Add to wheel are tiles with icons, like the ones behind a swiped card.
 - An empty wheel is only the plus, since a plate never shows to its left. (This replaces the empty plates of PR #86.)
 - A groceries list has more room above its title and under it.
-- Adding a recipe is one bottom sheet from start to finish (`add-recipe-sheet.tsx`): the ways in, the reading, the recipe to look over, then onto the wheel. The meal chips have their icons. `/recipes/new` still works as a page.
+- Adding a recipe is one bottom sheet from start to finish (`add-recipe-sheet.tsx`): its photo and name or a way to read one in, the reading, the recipe to look over, then onto the wheel. The meal chips have their icons. `/recipes/new` still works as a page.
 - The invite form is two even fields and a button. The message and the sign-in page say "Hi Ben, Welcome to Figg!"
 - Someone new goes to `/welcome`: pick your fig, with every setting, then "What do you want to do first?" (Save my recipes, or Plan my week). Only planners get the About me questions. Nothing asks them to follow anyone ("LOL dont put follow me as a step").
 - Tests: `feedback-r20.spec.ts`, and `feedback-r20-accounts.spec.ts` with accounts on. R19's and R5-24 now describe this look.
