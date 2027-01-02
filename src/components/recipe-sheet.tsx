@@ -10,6 +10,7 @@ import { loadRecipeForSheet } from "@/lib/recipe-sheet-actions";
 import { FigPhoto } from "./fig";
 import { Plate } from "./plate";
 import { RecipeImage } from "./recipe-image";
+import { DOTS_ROOM, PlateDots, PlatePhotos, usePlatePhotos } from "./plate-photos";
 import { CaloriesSheet } from "./calories-sheet";
 import { DeleteSheet, MealsSheet, PhotoSheet } from "./recipe-edit-sheets";
 import { MacroLine, useMacros } from "./recipe-view";
@@ -21,6 +22,7 @@ import { EASE_SHEET } from "@/lib/motion/curves";
 import { flyPhoto, landPhoto } from "@/lib/motion/photo-flight";
 import { createFlick } from "@/lib/flick";
 import { plateFor } from "@/lib/plates";
+import { platePhotos } from "@/lib/recipe-photos";
 import { parseIngredientLine } from "@/lib/parse-ingredient";
 import { afterTap, choiceSlots, nextPick, type Choice } from "@/lib/slots";
 import type { Ingredient } from "@/db/schema";
@@ -149,12 +151,19 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onMade, onCl
   const loaded = data && data !== "missing" ? data : null;
   const full = loaded?.recipe;
   // What's just been loaded or changed here wins over what the page behind knew.
-  const image = full ? ((full.photos.find((p) => p.isCover) ?? full.photos[0])?.url ?? full.imageUrl) : (recipe.coverPhotoUrl ?? recipe.imageUrl);
+  const shots = full ? platePhotos(full.photos, full.imageUrl) : [recipe.coverPhotoUrl ?? recipe.imageUrl].flatMap((url) => url ?? []);
+  const image = shots[0] ?? null;
+  const turning = usePlatePhotos(shots.length);
   const { photoFocusX: x = 50, photoFocusY: y = 50, photoZoom: zoom = 1 } = full ?? recipe;
   const plate = plateFor(full ?? recipe);
   const periods = full?.mealPeriods ?? recipe.mealPeriods ?? [];
   const tags = mealTags(periods);
   const canChangePhoto = !!loaded && (!!image || loaded.uploadsEnabled);
+  const changePhoto = () => {
+    // The photo sheet changes the main photo, so that's the one to have on the plate.
+    turning.go(0);
+    setEditing("photo");
+  };
   // The recipe's own name: a planned meal can be called something else ("Leftover chili").
   const [renamed, setRenamed] = useState<string | null>(null);
   const title = renamed ?? full?.title ?? recipe.title;
@@ -446,14 +455,13 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onMade, onCl
               {tweaking === "added" && <p className="text-[15px] leading-5 text-fig">It’s on your wheel.</p>}
             </div>
           )}
-          <header className={clsx("flex items-center gap-4", tweaking ? "pt-5" : "pt-[60px]")}>
-            <div className="relative shrink-0">
+          <header className={clsx("flex items-center gap-4 transition-[padding] duration-200 ease-out motion-reduce:transition-none", tweaking ? "pt-5" : "pt-[60px]", shots.length > 1 && DOTS_ROOM)}>
+            <div data-recipe-photo className="relative shrink-0 rounded-full">
               <button
                 type="button"
-                data-recipe-photo
                 aria-label={image ? "Change photo" : "Add photo"}
                 disabled={!canChangePhoto}
-                onClick={() => setEditing("photo")}
+                onClick={changePhoto}
                 className="meal-photo relative isolate flex size-[104px] shrink-0 items-center justify-center overflow-hidden focus-visible:outline-ink"
               >
                 <Plate name={plate}>
@@ -462,6 +470,12 @@ export function RecipeSheet({ recipe, color, photo, tweaking, made, onMade, onCl
                   )}
                 </Plate>
               </button>
+              {shots.length > 1 && (
+                <>
+                  <PlatePhotos photos={shots} crop={{ x, y, zoom }} turning={turning} onTap={canChangePhoto ? changePhoto : undefined} />
+                  <PlateDots count={shots.length} turning={turning} />
+                </>
+              )}
               {!image && canChangePhoto && (
                 <span aria-hidden className="pointer-events-none absolute right-0 bottom-0 flex size-7 items-center justify-center rounded-full bg-fig text-white">
                   <Camera size={16} strokeWidth={1.75} />
