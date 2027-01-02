@@ -1,10 +1,10 @@
 /**
  * Feedback round 21 (2026-12-31, evening). Contract:
  *  No more: a dish can be looked up and taken off the list after its meal has left Last week, from About me on Edit profile and
- *   on Plan next week. The switch stays put, so a wrong tap can be taken back, and what she said before comes back with it.
+ *   on Plan next week. It stays put, so a wrong tap can be taken back, and what she said before comes back with it. (Called the
+ *   Menu blacklist, with buttons for the switch, since round 22.)
  *  Leftovers: a card that uses one up says "Uses your spinach". A swapped-in meal doesn't.
- *  Skipping: the message offers a quick reason. It's optional, it can be taken back, History and Last week show it, Claude hears
- *   it, and it never turns into a note on a meal she made after all.
+ *  Skipping: round 22 took the quick reasons away. One from before never turns into a note on a meal she made after all.
  *  History: the copy for Claude lists every dish she made or skipped, one line each. Claude isn't asked to explain itself.
  *  Last week: one card a dish, however often it came up, and "leftover" meals count as their dish everywhere.
  *  The wheel: "Not now" is remembered, so a dish made again that week isn't asked about again.
@@ -21,7 +21,6 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 const shot = async (page: Page, name: string) => void (process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` })));
 const FIRST = "mon-breakfast";
 const message = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ });
-const why = (page: Page) => page.getByRole("group", { name: "Why?" });
 const note = (key = FIRST) => sql(`select coalesce(note, '') || '|' || status from plan_meals where plan_key = '${key}'`);
 
 async function plan(page: Page) {
@@ -59,7 +58,7 @@ for (const at of ["/account", "/plan/import"]) {
     await pinClock(page);
     await page.goto(`${at}?${DS}`);
     if (at === "/plan/import") await page.getByRole("button", { name: "About me" }).click();
-    const row = page.getByRole("button", { name: /^Don’t plan again/ });
+    const row = page.getByRole("button", { name: /^Menu blacklist/ });
     await expect(row).toContainText("2");
     await row.click();
     const list = page.locator("[data-no-more-list]");
@@ -69,26 +68,27 @@ for (const at of ["/account", "/plan/import"]) {
       return box.y - above.y - above.height;
     }, "room under the food box").toBeGreaterThanOrEqual(16);
     await expect(list.getByText("Liver and onions")).toBeVisible();
-    await expect(list.getByText("Sick of it · “never again”")).toBeVisible();
-    await expect(list.getByText("You gave it 2 stars")).toBeVisible();
+    await expect(list.getByText("Sick of it", { exact: true })).toBeVisible();
+    await expect(list.getByText("“never again”")).toBeVisible();
+    await expect(list.getByRole("img", { name: "2 out of 5 stars" })).toBeVisible();
     await page.waitForTimeout(350);
     await list.scrollIntoViewIfNeeded();
     await shot(page, `no-more${at.replaceAll("/", "-")}`);
 
-    const say = (dish: string, to: string) => list.getByRole("radiogroup", { name: `Plan ${dish} again?` }).getByRole("radio", { name: to });
+    const gone = (dish: string) => list.getByRole("button", { name: `Delete ${dish} forever`, exact: true });
     const key = keyOf("Liver and onions");
-    await say("Liver and onions", "See again").click();
+    await gone("Liver and onions").click();
     await expect.poll(verdicts).toBe("");
-    await expect(say("Liver and onions", "See again"), "still there, in case that was a mistake").toBeChecked();
-    await say("Liver and onions", "No more").click();
+    await expect(gone("Liver and onions"), "still there, in case that was a mistake").toHaveAttribute("aria-pressed", "false");
+    await gone("Liver and onions").click();
     await expect.poll(verdicts, "with what she said before").toBe(`${key}|no|["Sick of it"]|never again`);
 
-    await say("Sardine bake", "See again").click();
+    await gone("Sardine bake").click();
     await expect.poll(verdicts, "its stars would say no, so this is kept").toContain("|again|[]|");
-    await say("Sardine bake", "No more").click();
+    await gone("Sardine bake").click();
     await expect.poll(verdicts, "and back to its stars").toBe(`${key}|no|["Sick of it"]|never again`);
 
-    await say("Liver and onions", "See again").click();
+    await gone("Liver and onions").click();
     await expect.poll(verdicts).toBe("");
     await page.reload();
     if (at === "/plan/import") await page.getByRole("button", { name: "About me" }).click();
@@ -101,18 +101,18 @@ for (const at of ["/account", "/plan/import"]) {
 test("R21-1 a switch that doesn't save goes back and says so", async ({ page }) => {
   disliked();
   await page.goto(`/account?${DS}`);
-  await page.getByRole("button", { name: /^Don’t plan again/ }).click();
+  await page.getByRole("button", { name: /^Menu blacklist/ }).click();
   await page.route("**/account*", (r) => (r.request().method() === "POST" ? r.abort() : r.continue()));
-  const group = page.getByRole("radiogroup", { name: "Plan Liver and onions again?" });
-  await group.getByRole("radio", { name: "See again" }).click();
+  const gone = page.getByRole("button", { name: "Delete Liver and onions forever" });
+  await gone.click();
   await expect(page.getByText("Couldn’t save that. Try again.")).toBeVisible();
-  await expect(group.getByRole("radio", { name: "No more" })).toBeChecked();
+  await expect(gone).toHaveAttribute("aria-pressed", "true");
 });
 
 test("R21-1 with nothing on the list, it says what goes there", async ({ page }) => {
   await page.goto(`/account?${DS}`);
-  await page.getByRole("button", { name: /^Don’t plan again/ }).click();
-  await expect(page.getByText("Nothing here. Meals you say No more to show up here.")).toBeVisible();
+  await page.getByRole("button", { name: /^Menu blacklist/ }).click();
+  await expect(page.getByText("Nothing here. Meals you mute or delete show up here.")).toBeVisible();
   expect(verdicts()).toBe("");
 });
 
@@ -142,70 +142,29 @@ test("R21-2 a card says which leftovers it uses, until it's swapped", async ({ p
 
 /* ------------------------------------------------------------------ Skipping --- */
 
-for (const width of [390, 320]) {
-  test(`R21-3 a quick reason for a skip (${width}px)`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await plan(page);
-    await skip(page);
-    await expect(why(page).getByRole("button")).toHaveText(["No time", "Not feeling it", "Missing something"]);
-    for (const b of await why(page).getByRole("button").all()) {
-      const at = (await b.boundingBox())!;
-      expect(at.height).toBeGreaterThanOrEqual(44);
-      expect(await b.evaluate((el) => el.scrollWidth - el.clientWidth), "the words fit").toBeLessThanOrEqual(0);
-    }
-    expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await why(page).getByRole("button", { name: "No time" }).click();
-    await expect(why(page).getByRole("button", { name: "No time" })).toHaveAttribute("aria-pressed", "true");
-    await expect.poll(note).toBe("No time|skipped");
-    await shot(page, `skip-why-${width}`);
-    await why(page).getByRole("button", { name: "Not feeling it" }).click();
-    await expect.poll(note, "one reason at a time").toBe("Not feeling it|skipped");
-    await why(page).getByRole("button", { name: "Not feeling it" }).click();
-    await expect.poll(note, "and it can be taken back").toBe("|skipped");
-  });
-}
-
-test("R21-3 History shows the reason, and making the meal after all forgets it", async ({ page }) => {
+test("R21-3 making a skipped meal after all forgets why it was skipped", async ({ page }) => {
   await plan(page);
   const name = title(FIRST);
   await skip(page);
-  await why(page).getByRole("button", { name: "Missing something" }).click();
-  await expect.poll(note).toBe("Missing something|skipped");
+  await expect.poll(note).toBe("|skipped");
+  sql(`update plan_meals set note = 'Missing something' where plan_key = '${FIRST}'`); // as one skipped before round 22 could have
   await page.reload();
   await page.getByRole("tab", { name: "History" }).click();
   const row = page.locator("[data-history=skipped]").filter({ hasText: name });
-  await expect(row.locator("[data-skip-why]")).toHaveText("Missing something");
   await expect(row).toContainText("Skipped");
+  await expect(row).not.toContainText("Missing something");
   await row.getByRole("button", { name: "Make today" }).click();
   await expect.poll(note).toBe("|queued");
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(note, "undone, it's skipped for the same reason").toBe("Missing something|skipped");
-});
-
-test("R21-3 Undo forgets the reason too, and swapping asks for none", async ({ page }) => {
-  await plan(page);
-  await skip(page);
-  await why(page).getByRole("button", { name: "No time" }).click();
-  await expect.poll(note).toBe("No time|skipped");
-  await page.getByRole("button", { name: "Undo" }).click();
-  await expect.poll(note).toBe("|queued");
-  await page.reload();
-  await expect(page.locator("article").first()).toBeVisible();
-  await page.locator("article").first().getByRole("button", { name: "Swap" }).press("Enter");
-  await page.locator("[data-swap-option]").filter({ hasText: /Overnight oats|Lentil soup|Tuna white bean|Turkey taco/ }).first().getByRole("button").click();
-  await expect(message(page)).toContainText("Swapped");
-  await expect(why(page)).toHaveCount(0);
 });
 
 /* ------------------------------------------------------------------- History --- */
 
-test("R21-4 Claude gets the whole history, condensed, with the reasons", async ({ page, context }) => {
+test("R21-4 Claude gets the whole history, condensed", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   disliked();
   for (const [key, rating] of [["mon-dinner", 5], ["tue-lunch", 4]]) sql(`update plan_meals set status = 'done', rating = ${rating} where plan_key = '${key}'`);
   sql(`update plan_meals set status = 'skipped', note = 'No time' where plan_key = 'mon-snack'`);
   await checkin(page);
-  await expect(page.getByRole("region", { name: "Last week" })).toContainText("No time");
   const text = await copied(page);
   const lines = text.split("\n");
   const from = lines.indexOf("My meal history, newest first:");
@@ -214,12 +173,12 @@ test("R21-4 Claude gets the whole history, condensed, with the reasons", async (
   const line = (name: string) => history.find((l) => l.startsWith(`- ${name}: `)) ?? "";
   expect(line(title("mon-dinner"))).toMatch(/: dinner, made 1×, last [A-Z][a-z]{2} \d+, rated 5\/5$/);
   expect(line("Sardine bake"), "from weeks ago").toBe("- Sardine bake: dinner, made 1×, last Nov 3, rated 2/5");
-  expect(line(title("mon-snack"))).toMatch(/: skipped 1×, last [A-Z][a-z]{2} \d+ \(no time\)$/);
+  expect(line(title("mon-snack"))).toMatch(/: skipped 1×, last [A-Z][a-z]{2} \d+$/);
   expect(history.at(-1), "oldest last").toContain("Sardine bake");
-  expect(text).toMatch(new RegExp(`${title("mon-snack").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — skipped \\(no time\\)`));
+  expect(text).toMatch(new RegExp(`${title("mon-snack").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} — skipped$`, "m"));
   expect(text).toContain("Use up my leftovers in the first two days of the week. On each meal that uses one, name it in \"uses_up\"");
   expect(text).toMatch(/fresh food that spoils fast, .* in the first half of the week/);
-  expect(text).toMatch(/If I said why I skipped it, go by that: "no time" means I still want it.*"missing something" means plan it again.*"not feeling it" means give it a rest/);
+  expect(text).toContain("Skipping or swapping a meal only means not that day: I still want it, so you can plan it again.");
   expect(text).toMatch(/"My meal history", if listed above, is everything I've made or skipped, with the stars I last gave it\. Use it to see what I've been liking lately\. It's fine to bring back something I had in the last few weeks, but don't lean on the same few favorites every week\./);
   // Ellie, Jan 1: "it's totally fine to bring back a dinner from the last 3 weeks."
   expect(text).not.toMatch(/Don't bring back a dinner|(three|3) weeks|21 days/i);
@@ -233,8 +192,8 @@ test("R21-4 a dish taken off the list is out of the copy at once", async ({ page
   const told = (t: string) => t.split("Plan my next week from this")[0];
   expect(told(await copied(page))).toContain("Liver and onions");
   await page.getByRole("button", { name: "About me", exact: true }).click();
-  await page.getByRole("button", { name: /^Don’t plan again/ }).click();
-  await page.getByRole("radiogroup", { name: "Plan Liver and onions again?" }).getByRole("radio", { name: "See again" }).click();
+  await page.getByRole("button", { name: /^Menu blacklist/ }).click();
+  await page.getByRole("button", { name: "Delete Liver and onions forever" }).click();
   await expect.poll(verdicts).not.toContain("liver");
   await expect.poll(async () => told(await copied(page))).not.toContain("Liver and onions");
 });
@@ -256,7 +215,7 @@ test("R21-5 the fig on Make and History stands clear of the words on the smalles
 
 /* ------------------------------------------------- A whole week, used for real --- */
 
-test("R21-6 Last week has one card for a dish, which says how often and is left out as one", async ({ page }) => {
+test("R21-6 Last week has one card for a dish, which says how often", async ({ page }) => {
   const again = title("mon-lunch");
   sql(`update plan_meals set status = 'done', rating = 3 where plan_key = 'mon-lunch'`);
   sql(`update plan_meals set status = 'done', rating = 5 where title = '${again}' and plan_key = 'thu-lunch'`);
@@ -264,21 +223,13 @@ test("R21-6 Last week has one card for a dish, which says how often and is left 
   sql(`update plan_meals set status = 'skipped' where plan_key in ('mon-snack', 'tue-snack')`);
   await checkin(page);
   const last = page.getByRole("region", { name: "Last week" });
-  const group = page.getByRole("radiogroup", { name: `Plan ${again} again?` });
+  const group = page.getByRole("group", { name: `Plan ${again} again?` });
   await expect(group).toHaveCount(1);
   const card = last.locator("li").filter({ has: group });
-  await expect(card.locator("[data-often]")).toHaveText("Made 2×, skipped once (no time)");
+  await expect(card.locator("[data-often]")).toHaveText("Made 2×, skipped once");
   await expect(card.getByRole("img", { name: "5 out of 5 stars" }), "the newest stars").toBeVisible();
   await expect(last.locator("[data-missed]").filter({ hasText: title("mon-snack") }).locator("[data-often]")).toHaveText("2×");
   if (process.env.SHOTS) await last.screenshot({ path: `${process.env.SHOTS}/last-week-dishes.png` });
-  const at = (await card.getByText(again).boundingBox())!;
-  await page.mouse.move(at.x + at.width - 5, at.y + 5);
-  await page.mouse.down();
-  await page.mouse.move(at.x - 90, at.y + 5, { steps: 10 });
-  await page.mouse.up();
-  await card.getByRole("button", { name: "Remove" }).click();
-  await expect(card.locator("[data-often]"), "only the time it was skipped is left").toHaveCount(0);
-  await expect(card).toContainText("Skipped");
 });
 
 test("R21-6 a dish and its leftover are one card, and skips aren't added to swaps", async ({ page }) => {
@@ -289,7 +240,7 @@ test("R21-6 a dish and its leftover are one card, and skips aren't added to swap
   sql(`update plan_meals set status = 'skipped' where plan_key = 'tue-snack' and title = '${snack}'`);
   await checkin(page);
   const last = page.getByRole("region", { name: "Last week" });
-  const card = last.locator("li").filter({ has: page.getByRole("radiogroup", { name: `Plan ${dish} again?` }) });
+  const card = last.locator("li").filter({ has: page.getByRole("group", { name: `Plan ${dish} again?` }) });
   await expect(card).toHaveCount(1);
   await expect(card.locator("[data-often]")).toHaveText("Made 2×");
   await expect(last.getByText(title("wed-lunch"), { exact: true })).toHaveCount(0);
@@ -303,12 +254,12 @@ test("R21-6 a leftover's stars count for the dish it's from", async ({ page }) =
   sql(`update plan_meals set status = 'done', rating = 1 where plan_key = 'wed-lunch'`);
   await checkin(page);
   const last = page.getByRole("region", { name: "Last week" });
-  await expect(last.getByRole("radiogroup", { name: `Plan ${dish} again?` }).getByRole("radio", { name: "No more" })).toBeChecked();
+  await expect(last.getByRole("button", { name: `Delete ${dish} forever`, exact: true })).toHaveAttribute("aria-pressed", "true");
   const text = await copied(page);
   expect(text).toContain(`- ${dish}: lunch, made 1×`);
   expect(text).not.toContain(`- ${title("wed-lunch")}: lunch, made`);
   await page.goto(`/account?${DS}`);
-  await page.getByRole("button", { name: /^Don’t plan again/ }).click();
+  await page.getByRole("button", { name: /^Menu blacklist/ }).click();
   await expect(page.locator("[data-no-more-list]").getByText(dish, { exact: true })).toBeVisible();
 });
 
@@ -364,6 +315,6 @@ test("R21-9 nothing in About me moves when last week arrives, so a tap lands whe
   await page.waitForTimeout(500);
   const before = (await history.boundingBox())!.y;
   arrive();
-  await expect(page.getByRole("button", { name: /^Don’t plan again \d/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Menu blacklist \d/ })).toBeVisible();
   expect((await history.boundingBox())!.y).toBe(before);
 });

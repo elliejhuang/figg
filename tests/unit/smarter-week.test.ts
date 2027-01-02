@@ -7,7 +7,7 @@ import { usesUp } from "@/lib/plan/format";
 
 const made = (id: number, title: string, date: string, rating: number | null = null, period = "dinner") =>
   ({ id, title, date, rating, period, variant: null, minutes: 20, note: null, photoUrl: null, recipeId: id, inRotation: false, thisWeek: false }) as unknown as HistoryMeal;
-const skip = (title: string, date: string, why: string | null = null): Skip => ({ title, date, why });
+const skip = (title: string, date: string): Skip => ({ title, date });
 
 test("history: one line a dish, newest first, with how often", () => {
   const lines = historyLines([made(1, "Lentil soup", "2026-12-01"), made(2, "Lentil soups", "2026-12-20"), made(3, "Tofu bowl", "2026-12-22", 5, "lunch")]);
@@ -22,10 +22,10 @@ test("history: the stars are the last she gave, even if she's made it since with
   assert.equal(tofu, "- Tofu bowl: dinner, made 1×, last Dec 2");
 });
 
-test("history: skips count beside the times it was made, with each reason said once", () => {
-  const lines = historyLines([made(1, "Lentil soup", "2026-12-01")], [skip("Lentil soup", "2026-12-08", "No time"), skip("Lentil soup", "2026-12-15", "No time"), skip("Baked cod", "2026-12-29")]);
+test("history: skips count beside the times it was made", () => {
+  const lines = historyLines([made(1, "Lentil soup", "2026-12-01")], [skip("Lentil soup", "2026-12-08"), skip("Lentil soup", "2026-12-15"), skip("Baked cod", "2026-12-29")]);
   assert.match(lines[0], /^- Baked cod: skipped 1×, last Dec 29$/);
-  assert.match(lines[1], /^- Lentil soup: dinner, made 1×, last Dec 1; skipped 2×.*\(no time\)$/);
+  assert.match(lines[1], /^- Lentil soup: dinner, made 1×, last Dec 1; skipped 2×$/);
 });
 
 test("history: what she left out or deleted stays out, and a long one is cut at the oldest", () => {

@@ -5,6 +5,8 @@ import { FIRST_PERSON, me, myName, signedIn } from "@/lib/auth/me";
 import { KeepFace } from "@/components/profile-picture";
 import { getMyFace } from "@/lib/friends/server";
 import { listNoMore } from "@/lib/plan/server";
+import { looksOf } from "@/lib/plan/dish-looks";
+import { listRecipes } from "@/lib/queries";
 import { Account } from "./account";
 
 export const dynamic = "force-dynamic";
@@ -17,12 +19,14 @@ export default async function AccountPage() {
     ? await db.select({ id: people.id, email: people.email, name: people.name, joinedAt: people.joinedAt }).from(people).where(eq(people.invitedById, person.id)).orderBy(desc(people.id))
     : [];
   const face = await getMyFace();
+  const noMore = await listNoMore();
   return (
     <>
     {face && <KeepFace saved={face} />}
     <Account
       name={await myName()}
-      noMore={await listNoMore()}
+      noMore={noMore}
+      looks={noMore.length ? looksOf(await listRecipes()) : {}}
       signedIn={
         person && {
           email: person.email ?? "",

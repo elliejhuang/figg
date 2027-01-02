@@ -93,15 +93,22 @@ async function copied(page: Page) {
 }
 const made = (page: Page): Locator => page.locator("article", { hasText: "Badly rated bowl" });
 
-test("R7-c14 a rated meal she leaves out stays out of the copy: after a reload and the week after; she can put it back", async ({ page }) => {
+test("R7-c14 a rated meal she left out (until round 22, with a swipe) stays out of the copy, and she can put it back", async ({ page }) => {
   sql("update plan_meals set status = 'done', rating = 1, title = 'Badly rated bowl' where plan_key = 'mon-lunch'");
   await pinClock(page);
   await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (t: string) => void ((window as any).__copied = String(t)) } }));
+  const leaveOut = async () => {
+    await page.goto(`/groceries?${DS}`); // the open page writes what it remembers as it closes
+    await page.evaluate((id) => {
+      const key = "recipe-box:week-checkin@1";
+      const saved = JSON.parse(localStorage.getItem(key) ?? "{}");
+      localStorage.setItem(key, JSON.stringify({ ...saved, leftOut: [...(saved.leftOut ?? []), id] }));
+    }, Number(sql("select id from plan_meals where plan_key = 'mon-lunch'")));
+    await week(page);
+  };
   await week(page);
   expect(await copied(page)).toContain("Badly rated bowl");
-  await made(page).focus();
-  await page.keyboard.press("Delete");
-  await made(page).getByRole("button", { name: "Remove" }).click();
+  await leaveOut();
   await expect(made(page)).toHaveCount(0);
   await page.waitForTimeout(500);
   await page.reload();
@@ -114,9 +121,7 @@ test("R7-c14 a rated meal she leaves out stays out of the copy: after a reload a
   await expect(page.locator("[data-history]")).toContainText("Badly rated bowl");
   await page.getByRole("button", { name: "Put back" }).click();
   await expect(made(page)).toHaveCount(1);
-  await made(page).focus();
-  await page.keyboard.press("Delete");
-  await made(page).getByRole("button", { name: "Remove" }).click();
+  await leaveOut();
   await page.waitForTimeout(500);
   sql("insert into plan_weeks (week_of, targets, raw) values ('2026-12-21', '{}', '')");
   await week(page);

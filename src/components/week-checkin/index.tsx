@@ -15,17 +15,18 @@ import { keepWeekNotes, lastWeekAction, pastWeekNotes } from "@/lib/plan/checkin
 import { CLAUDE_URL, COPY_TITLE, awaitsReply, pastedOnTrip, startTrip, tripStore } from "@/lib/plan/claude-trip";
 import {
   AUTO, CYCLE, SEASONS, buildCopyText, dishOf, localDay, noMore, pastWords, ratingsOf, seasonOf, weekWords,
-  type HistoryMeal, type LastWeek, type MadeMeal, type MissedMeal, type NoMore, type WeekNote, type WeekWords, type WheelRecipe,
+  type DishLook, type HistoryMeal, type LastWeek, type MadeMeal, type WeekNote, type WeekWords, type WheelRecipe,
 } from "@/lib/plan/checkin";
 import { setDay, weekAhead } from "@/lib/plan/coming-up";
-import { PERIOD_COLOR, type CookedMeal, type DishVerdict } from "@/lib/plan/types";
+import { afterTap, sayOf } from "@/lib/plan/dish-say";
+import { latestSaves } from "@/lib/plan/latest-save";
+import { PERIOD_COLOR, type CookedMeal, type DishVerdict, type Say, type Verdict } from "@/lib/plan/types";
 import { CookedSheet, uploadToRecipe, type CookedActions } from "@/components/deck/cooked-sheet";
 import { LastMeals } from "./last-meals";
 import { wheelPeriod } from "./history";
 import { RecipeSheet } from "../recipe-sheet";
 import { AboutMe } from "./about-me";
 import { ComingUp } from "./coming-up";
-import { verdictFor } from "./no-more-list";
 import { NewShare } from "./new-share";
 import { PastNotes } from "./past-notes";
 import { useSavedCheckin } from "./use-saved-checkin";
@@ -86,7 +87,7 @@ export function WeekCheckin() {
   const { state, latest, patch } = useSavedCheckin();
   const [meals, setMeals] = useState<MadeMeal[] | null>(null);
   const [lastFailed, setLastFailed] = useState(false);
-  const [judgeFailed, setJudgeFailed] = useState(false);
+  const [judgeFailed, setJudgeFailed] = useState<{ at: "last" | "list"; when: number } | null>(null);
   const [rest, setRest] = useState<Omit<LastWeek, "made" | "ratings">>({ missed: [], targets: "" });
   const history = rest.history ?? [];
   const [editing, setEditing] = useState<CookedMeal | null>(null);
@@ -106,6 +107,8 @@ export function WeekCheckin() {
   const started = useRef(false);
   /** Counts the changes made here, so a slower reload can tell it is out of date. */
   const changes = useRef(0);
+  const [saveSaid] = useState(() => latestSaves<DishVerdict | undefined>());
+  const whys = useRef(new Map<string, Pick<Verdict, "reasons" | "note">>());
 
   useEffect(() => {
     if (started.current) return;
@@ -205,43 +208,45 @@ export function WeekCheckin() {
   const waiting = meals === null && !lastFailed;
   const skipped = rest.missed.filter((m) => !m.swappedFor).length;
   const missed = [count(skipped, "skipped"), count(rest.missed.length - skipped, "swapped")].filter(Boolean).join(", ");
-  const dontPlan = (verdicts?: DishVerdict[]) => new Set(noMore(ratingsOf(history), verdicts, state.leftOut).map((d) => d.key));
-  const judge = (m: MadeMeal | MissedMeal, no: boolean) => {
-    const key = dishOf(m);
+  const off = noMore(ratingsOf(history), rest.verdicts, state.leftOut);
+  /** A tap on a dish, in Last week or in the Menu blacklist: one set of answers and one line of saves for both. */
+  const judge = (key: string, title: string, tap: Say, at: "last" | "list", send: (next: Verdict | null) => Promise<unknown>) => {
     const was = rest.verdicts?.find((v) => v.key === key);
-    // Back to what its stars say already: nothing to keep, so a new rating counts again.
-    const next = no === dontPlan().has(key) ? null : { verdict: no ? ("no" as const) : ("again" as const), reasons: [], note: "" };
+    const low = noMore(ratingsOf(history), [], state.leftOut).some((d) => d.key === key);
+    // Why she deleted it comes back if she deletes it again.
+    if (was?.reasons.length || was?.note) whys.current.set(key, was);
+    const why = whys.current.get(key);
+    const next = afterTap(tap, sayOf(key, off, rest.verdicts), { low, today: today(), kept: { reasons: why?.reasons ?? [], note: why?.note ?? "", then: was?.then } });
     const put = (v: DishVerdict | undefined) => setRest((all) => ({ ...all, verdicts: [...(all.verdicts ?? []).filter((x) => x.key !== key), ...(v ? [v] : [])] }));
-    const mine = ++changes.current;
-    setJudgeFailed(false);
-    put(next ? { ...next, key, title: m.dish ?? m.title } : undefined);
-    judgeMeal(m.id, next).catch(() => {
-      setJudgeFailed(true);
-      if (mine === changes.current) put(was);
-    });
-  };
-  /** The same from About me, for a dish that may have left Last week. Waits for the save, which the list shows itself. */
-  const judgeListed = async (d: NoMore, no: boolean) => {
-    const next = verdictFor(d, no);
     changes.current++;
-    await judgeDishListed(d.title, next);
-    setRest((all) => ({ ...all, verdicts: [...(all.verdicts ?? []).filter((x) => x.key !== d.key), ...(next ? [{ ...next, key: d.key, title: d.title }] : [])] }));
+    setJudgeFailed(null);
+    const now = next ? { ...next, key, title } : undefined;
+    put(now);
+    void saveSaid(key, was, now, () => send(next), put).then((ok) => ok || setJudgeFailed({ at, when: performance.now() }));
   };
+  const saysOf = (key: string) => ({ say: sayOf(key, off, rest.verdicts), until: off.find((d) => d.key === key)?.until });
+  // Her history has the meal each dish was for; the rest only have their recipe.
+  const looks: Record<string, DishLook> = { ...rest.looks };
+  for (const m of [...rest.missed, ...[...history].sort((a, b) => a.date.localeCompare(b.date))]) {
+    const had = looks[dishOf(m)];
+    if (m.recipeId === undefined) continue;
+    const pictured = m.photoUrl || m.imageUrl || !had;
+    looks[dishOf(m)] = pictured ? { recipeId: m.recipeId, period: m.period, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop } : { ...had, period: m.period };
+  }
   const lastMeals = (
     <>
       <LastMeals
         made={kept}
         // Ellie, Dec 30: "maybe last week it should show like the ones that you skipped".
         missed={rest.missed}
-        no={dontPlan(rest.verdicts)}
-        onJudge={judge}
+        says={saysOf}
+        onSay={(m, tap) => judge(dishOf(m), m.dish ?? m.title, tap, "last", (next) => judgeMeal(m.id, next))}
         onOpen={(m) => {
           if (m.recipeId === undefined) return;
           setRecipe("rating" in m ? m : { recipeId: m.recipeId, title: m.title, periods: [m.period], lastMade: null, photoUrl: m.photoUrl ?? null, imageUrl: m.imageUrl, plate: m.plate, crop: m.crop });
         }}
-        onRemove={(ids) => patch({ leftOut: [...latest.current.leftOut, ...ids] })}
       />
-      <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
+      <p role="status" className="px-1 text-[13px] leading-5 text-secondary">{judgeFailed?.at === "last" && <span className="mt-2 block">Couldn’t save that. Try again.</span>}</p>
     </>
   );
   // Which week comes next depends on the plan she has, so the dates wait for it.
@@ -255,7 +260,7 @@ export function WeekCheckin() {
       </Link>
       <h1 className="mt-4 text-[28px] leading-9 font-medium tracking-[-0.02em]">Plan next week</h1>
 
-      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={lastFailed ? undefined : { dishes: meals && noMore(ratingsOf(history), rest.verdicts, state.leftOut), onJudge: judgeListed }} />
+      <AboutMe state={state} patch={patch} made={{ history, wheel: rest.wheel ?? [], onEdit: edit, onOpen: setRecipe }} noMore={lastFailed ? undefined : { dishes: meals && off, looks, says: (d) => saysOf(d.key), onSay: (d, tap) => judge(d.key, d.title, tap, "list", (next) => judgeDishListed(d.title, next)), failed: judgeFailed?.at === "list" ? judgeFailed.when : 0, onOpen: (d, look) => setRecipe({ ...look, title: d.title, periods: [look.period], lastMade: null }) }} />
 
       <Section id="sec-last" title="Last week">
         {lastFailed ? (
@@ -268,7 +273,7 @@ export function WeekCheckin() {
         ) : kept.length ? (
           <>
             {/* Feedback r10: one short line, above the meals. */}
-            <p className="-mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Swipe left to leave out{missed && ` · ${missed}`}</p>
+            <p className="-mt-1 mb-3 truncate text-[13px] leading-5 text-fig">Swipe left to love, mute or delete{missed && ` · ${missed}`}</p>
             {lastMeals}
           </>
         ) : (
@@ -277,7 +282,7 @@ export function WeekCheckin() {
             {rest.missed.length > 0 && <div className="mt-2">{lastMeals}</div>}
           </>
         )}
-        {/* Left-out meals stay left out, so there has to be a way back. */}
+        {/* Until Jan 1 a swipe left a meal out of the copy. Those stay out, so there has to be a way back. */}
         {meals && kept.length < meals.length && (
           <button type="button" onClick={() => patch({ leftOut: latest.current.leftOut.filter((id) => !meals.some((m) => m.id === id)) })} className="-ml-3 min-h-11 rounded-btn px-3 text-[15px] leading-5 font-medium text-ink">
             Put back <span className="font-normal text-fig">{meals.length - kept.length}</span>

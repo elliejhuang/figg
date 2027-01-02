@@ -44,6 +44,7 @@ test("C2 reading the week gives what was made, skipped and rated, the groceries,
   const [made, skipped] = sql("select string_agg(id::text, ',') from (select id from plan_meals where status = 'queued' order by date, position limit 2) x").split(",");
   sql(`update plan_meals set status = 'done', rating = 2, note = 'too salty' where id = ${made}`);
   sql(`update plan_meals set status = 'skipped' where id = ${skipped}`);
+  sql("insert into dish_verdicts (owner_id, dish_key, title, verdict, until) select id, 'lentil stew', 'Lentil stew', 'no', current_date + 9 from people order by id limit 1");
   const before = sql("select count(*), max(id) from plan_meals");
   const { text, isError } = await call(request, "get_my_week");
   expect(isError).toBe(false);
@@ -54,6 +55,7 @@ test("C2 reading the week gives what was made, skipped and rated, the groceries,
   expect(week.skipped_or_swapped.map((m: { title: string }) => m.title)).toEqual([sql(`select title from plan_meals where id = ${skipped}`)]);
   expect(week.still_to_make.length).toBe(Number(sql("select count(*) from plan_meals where status = 'queued'")));
   expect(week.recipes_i_dont_like).toHaveLength(1);
+  expect(week.muted_for_now, "muted is not disliked").toEqual([{ title: "Lentil stew", not_before: sql("select to_char(current_date + 9, 'YYYY-MM-DD')") }]);
   expect(week.groceries.length).toBeGreaterThan(0);
   expect(week.how_to_write_the_plan).toContain("recipe-box/week@1");
   expect(week.not_included).toMatch(/leftovers/i);

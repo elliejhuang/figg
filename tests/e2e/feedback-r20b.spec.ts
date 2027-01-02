@@ -1,9 +1,9 @@
 /**
  * Feedback round 20, part 2 (2026-12-31). Contract:
- *  Plan: skipping or swapping says only "Skipped" or "Swapped", with "Don't give me this again" under it. That opens a sheet
+ *  Plan: skipping or swapping says only "Skipped" or "Swapped", with "Delete forever" under it (round 22 has the rest). That opens a sheet
  *   with the dish's name and "Why?", nothing to swap. Back changes nothing. Done saves it, and Undo takes it back.
- *  Plan next week: every meal of Last week has a switch, "See again" or "No more". It starts where the stars put it (1 or 2 is
- *   "No more"), and the "No more" ones sit at the bottom under "Claude won't plan these again". The copy for Claude says so.
+ *  Plan next week: every meal of Last week can be deleted (a button since round 22, a switch before). It starts where the stars
+ *   put it (1 or 2 is deleted), and the deleted ones sit at the bottom under "Claude won't plan these again". The copy says so.
  *  Recipes: "I made this" on any recipe, with or without a plan, then the usual rating, then an Undo.
  */
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -16,7 +16,7 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 const verdicts = () => sql("select coalesce(string_agg(dish_key || '|' || verdict || '|' || reasons::text || '|' || note, ';' order by dish_key), '') from dish_verdicts");
 const title = (key: string) => sql(`select title from plan_meals where plan_key = '${key}'`);
 
-const again = (page: Page) => page.getByRole("button", { name: "Don’t give me this again" });
+const again = (page: Page) => page.getByRole("button", { name: "Delete forever" });
 const message = (page: Page) => page.getByRole("status").filter({ hasText: /\S/ });
 
 async function planPage(page: Page) {
@@ -40,6 +40,7 @@ for (const width of [390, 320]) {
     await expect(message(page)).toContainText("Skipped");
     await expect(message(page)).not.toContainText(name);
     await expect(message(page).getByRole("button", { name: "Undo" })).toBeVisible();
+    await page.waitForTimeout(300); // it has finished sliding in
     const [bar, button] = [await box(page.locator("[data-toast-undo]")), await box(again(page))];
     expect(button.y, "under the words").toBeGreaterThanOrEqual(bar.y + bar.height);
     expect(button.height).toBeGreaterThanOrEqual(44);
@@ -136,45 +137,46 @@ async function lastWeek(page: Page) {
   await expect(page.getByText("Includes the format Claude should reply in.")).toBeVisible();
   return page.getByRole("region", { name: "Last week" });
 }
-const side = (last: Locator, name: string, label: string) => last.getByRole("radiogroup", { name: `Plan ${name} again?` }).getByRole("radio", { name: label });
+const gone = (last: Locator, name: string) => last.getByRole("button", { name: `Delete ${name} forever`, exact: true });
+const on = (b: Locator, pressed: boolean) => expect(b).toHaveAttribute("aria-pressed", String(pressed));
 const order = async (last: Locator) => {
-  const names = await last.getByRole("radiogroup").evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!.replace(/^Plan (.*) again\?$/, "$1")));
+  const names = await last.getByRole("group", { name: /^Plan / }).evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")!.replace(/^Plan (.*) again\?$/, "$1")));
   return names;
 };
 
-test("R20-14 the switch starts where the stars put it, best first and no more last", async ({ page }) => {
+test("R20-14 delete starts where the stars put it, best first and deleted last", async ({ page }) => {
   lived();
   const last = await lastWeek(page);
   const [top, low, plain, skipped] = ["mon-dinner", "tue-lunch", "mon-breakfast", "mon-snack"].map(title);
   expect(await order(last)).toEqual([top, plain, skipped, low]);
-  for (const name of [top, plain, skipped]) await expect(side(last, name, "See again")).toBeChecked();
-  await expect(side(last, low, "No more")).toBeChecked();
+  for (const name of [top, plain, skipped]) await on(gone(last, name), false);
+  await on(gone(last, low), true);
   const heading = await box(last.getByRole("heading", { name: "Claude won’t plan these again" }));
-  expect(heading.y).toBeGreaterThan((await box(side(last, skipped, "No more"))).y);
+  expect(heading.y).toBeGreaterThan((await box(gone(last, skipped))).y);
   expect(await last.getByRole("heading", { name: "Claude won’t plan these again" }).evaluate((h) => getComputedStyle(h).paddingLeft), "its words line up with the cards").toBe("0px");
-  expect(heading.y).toBeLessThan((await box(side(last, low, "No more"))).y);
+  expect(heading.y).toBeLessThan((await box(gone(last, low))).y);
   if (process.env.SHOTS) await last.screenshot({ path: `${process.env.SHOTS}/last-week-390.png` });
   await page.setViewportSize({ width: 320, height: 844 });
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   if (process.env.SHOTS) await last.screenshot({ path: `${process.env.SHOTS}/last-week-320.png` });
 });
 
-test("R20-14 No more sends a meal to the bottom, keeps it there, and tells Claude", async ({ page, context }) => {
+test("R20-14 delete sends a meal to the bottom, keeps it there, and tells Claude", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   lived();
   let last = await lastWeek(page);
   const [top, low] = [title("mon-dinner"), title("tue-lunch")];
-  await side(last, top, "No more").click();
-  await expect(side(last, top, "No more")).toBeChecked();
+  await gone(last, top).click();
+  await on(gone(last, top), true);
   await expect.poll(() => order(last)).toEqual([title("mon-breakfast"), title("mon-snack"), top, low]);
-  await side(last, low, "See again").click();
+  await gone(last, low).click();
   await expect.poll(async () => (await order(last)).at(-1)).toBe(top);
   await expect.poll(verdicts).toMatch(/again/);
 
   await page.reload();
   last = await lastWeek(page);
-  await expect(side(last, top, "No more")).toBeChecked();
-  await expect(side(last, low, "See again")).toBeChecked();
+  await on(gone(last, top), true);
+  await on(gone(last, low), false);
   await page.getByRole("button", { name: "Copy for Claude" }).click();
   await expect(page.getByText("Copied. Paste it into Claude.")).toBeVisible();
   const text = await page.evaluate(() => navigator.clipboard.readText());
@@ -188,34 +190,20 @@ test("R20-14 putting it back where its stars had it keeps nothing", async ({ pag
   lived();
   const last = await lastWeek(page);
   const top = title("mon-dinner");
-  await side(last, top, "No more").click();
+  await gone(last, top).click();
   await expect.poll(verdicts).toContain("|no|");
-  await side(last, top, "See again").click();
+  await gone(last, top).click();
   await expect.poll(verdicts).toBe("");
 });
 
-test("R20-14 a finger on the switch doesn't slide the card, and the card still opens", async ({ page }) => {
-  lived();
-  const last = await lastWeek(page);
-  const top = title("mon-dinner");
-  const at = await box(side(last, top, "No more"));
-  await page.mouse.move(at.x + at.width - 10, at.y + at.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(at.x - 120, at.y + at.height / 2, { steps: 8 });
-  await page.mouse.up();
-  await expect(last.getByRole("button", { name: "Remove" }).first()).toBeHidden();
-  await last.getByRole("button", { name: `Open ${top}` }).click();
-  await expect(page.getByRole("dialog", { name: top })).toBeVisible();
-});
-
-test("R20-14 a switch that couldn't be saved goes back and says so", async ({ page }) => {
+test("R20-14 a delete that couldn't be saved goes back and says so", async ({ page }) => {
   lived();
   const last = await lastWeek(page);
   const top = title("mon-dinner");
   await page.route("**/plan/import**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
-  await side(last, top, "No more").click();
+  await gone(last, top).click();
   await expect(last.getByText("Couldn’t save that. Try again.")).toBeVisible();
-  await expect(side(last, top, "See again")).toBeChecked();
+  await on(gone(last, top), false);
 });
 
 test("R20-14 a dish said no to isn't offered as a swap", async ({ page }) => {

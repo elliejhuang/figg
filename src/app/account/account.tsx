@@ -6,14 +6,14 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, Pencil } from "lucide-react";
 import { clsx } from "clsx";
 import { AboutMe } from "@/components/week-checkin/about-me";
-import { verdictFor } from "@/components/week-checkin/no-more-list";
 import { Fold } from "@/components/week-checkin/fold";
+import { useSays } from "@/components/week-checkin/no-more-list";
 import { fieldTitle } from "@/components/week-checkin/styles";
 import { useSavedCheckin } from "@/components/week-checkin/use-saved-checkin";
 import { PageColorPicker, ProfileFigPicker, ProfilePlate, ProfileTop, nameText, onColor, pickTitle } from "@/components/profile-picture";
 import { deleteAccount, saveName, signOut } from "@/lib/auth/actions";
 import { judgeDishListed } from "@/lib/plan/actions";
-import type { NoMore } from "@/lib/plan/checkin";
+import type { DishLook, NoMore } from "@/lib/plan/checkin";
 import { forgetOnLeave } from "@/lib/auth/device";
 import { TOAST_MS } from "@/lib/toast";
 import { NAME_BOX, sendNameOnTheWayOut, takeTypedEarly } from "@/lib/typed-early";
@@ -46,13 +46,17 @@ const PAUSE_MS = 600;
 type SignedIn = { email: string; canInvite: boolean; canDelete: boolean; invited: Invited[] };
 
 /** Edit profile: her fig, name and About me, and the account itself when there is one. */
-export function Account({ name, signedIn, noMore }: { name: string; signedIn: SignedIn | null; /** What Claude won't plan. */ noMore: NoMore[] }) {
+export function Account({ name, signedIn, noMore, looks }: { name: string; signedIn: SignedIn | null; /** The Menu blacklist. */ noMore: NoMore[]; looks: Record<string, DishLook> }) {
   const router = useRouter();
   const [called, setCalled] = useState(name);
   // One for each place, so putting one thing right doesn't hide that another failed.
   const [errors, setErrors] = useState<Partial<Record<Place, string | null>>>({});
   const problemAt = (at: Place, text: string | null) => setErrors((e) => ({ ...e, [at]: text }));
   const checkin = useSavedCheckin();
+  const said = useSays(async (d, next) => {
+    await judgeDishListed(d.title, next);
+    router.refresh();
+  });
   const [toast, setToast] = useState<string | null>(null);
   const [figOpen, setFigOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -245,7 +249,7 @@ export function Account({ name, signedIn, noMore }: { name: string; signedIn: Si
       <section aria-labelledby="about-me" className="mt-7">
         <h2 id="about-me" className="text-[20px] leading-7 font-medium">About me</h2>
         <p className="mt-0.5 mb-2 text-[13px] leading-5 text-secondary">Claude uses this to plan your week. Only you can see this, and it’s kept on this phone.</p>
-        <AboutMe state={checkin.state} patch={checkin.patch} bare noMore={{ dishes: noMore, onJudge: async (d, no) => { await judgeDishListed(d.title, verdictFor(d, no)); router.refresh(); } }} />
+        <AboutMe state={checkin.state} patch={checkin.patch} bare noMore={{ dishes: noMore, looks, ...said }} />
       </section>
 
       {signedIn?.canInvite && <InviteCard invited={signedIn.invited} onToast={setToast} />}

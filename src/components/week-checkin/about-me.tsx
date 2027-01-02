@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Activity, Bean, Bike, ChevronDown, Dumbbell, Flame, Footprints, Leaf, Moon, Mountain, Pencil, Scale, Soup, Zap, type LucideIcon } from "lucide-react";
 import { clsx } from "clsx";
 import { ACTIVITY, ACTIVITY_MEANS, GOALS, deleteRecipe, putBackRecipes, shownRecipes, type CheckinState, type HistoryMeal, type MadeMeal, type NoMore, type WheelRecipe } from "@/lib/plan/checkin";
@@ -167,8 +167,8 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
   brief?: boolean;
   /** "Recipe history", which only Plan next week shows. */
   made?: { history: HistoryMeal[]; wheel: WheelRecipe[]; onEdit(m: MadeMeal): void; onOpen(r: MadeMeal | WheelRecipe): void };
-  /** What Claude won't plan. Missing on a first visit. The row is there before its dishes are, so nothing moves under a tap. */
-  noMore?: { dishes: NoMore[] | null; onJudge(d: NoMore, no: boolean): Promise<void> };
+  /** The Menu blacklist. Missing on a first visit. The row is there before its dishes are, so nothing moves under a tap. */
+  noMore?: { dishes: NoMore[] | null } & Omit<ComponentProps<typeof NoMoreList>, "dishes">;
 }) {
   const [open, setOpen] = useState(false);
   const [moreGoals, setMoreGoals] = useState(brief);
@@ -340,8 +340,8 @@ export function AboutMe({ state, patch, bare = false, brief = false, made: recip
           </label>
         ))}
       </div>
-      {noMore && <PickRow id="no-more-panel" label="Don’t plan again" count={noMore.dishes?.length}>
-        {(times) => noMore.dishes && <NoMoreList key={times} dishes={noMore.dishes} onJudge={noMore.onJudge} />}
+      {noMore && <PickRow id="no-more-panel" label="Menu blacklist" count={noMore.dishes?.length}>
+        {(times) => noMore.dishes && <NoMoreList key={times} {...noMore} dishes={noMore.dishes} />}
       </PickRow>}
       {recipes && list && <PickRow id="history-panel" label="Recipe history" count={total}>
         <History list={list} onEdit={recipes.onEdit} onOpen={recipes.onOpen} onDelete={(title) => patch(deleteRecipe(state, recipes.history, title))} onPutBack={() => patch(putBackRecipes(state, recipes.history))} />

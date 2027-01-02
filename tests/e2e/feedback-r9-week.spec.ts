@@ -48,7 +48,7 @@ test("R9-w3 tapping a last-week meal opens it; rating, note and photo are saved 
   await page.mouse.down();
   await page.mouse.move(b.x + 120, b.y + 30, { steps: 8 });
   await page.mouse.up();
-  await expect(card.getByRole("button", { name: "Remove" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Delete", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.mouse.click(b.x + 60, b.y + 30); // closes the swipe
   await expect(page.getByRole("dialog")).toHaveCount(0);

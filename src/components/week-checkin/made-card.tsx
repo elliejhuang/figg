@@ -6,8 +6,9 @@ import { FigPhoto } from "../fig";
 import { Plate } from "../plate";
 import { RecipeImage } from "../recipe-image";
 import { plateFor } from "@/lib/plates";
-import { PERIOD_COLOR, PERIOD_LABEL } from "@/lib/plan/types";
+import { PERIOD_COLOR, PERIOD_LABEL, type Say } from "@/lib/plan/types";
 import type { MadeMeal, MissedMeal } from "@/lib/plan/checkin";
+import { SayButtons, saySwipes } from "./say-buttons";
 import { SwipeCard } from "./swipe-card";
 
 export function Stars({ rating, small }: { rating: number; small?: boolean }) {
@@ -27,27 +28,34 @@ export function Stars({ rating, small }: { rating: number; small?: boolean }) {
  * What a recipe's card says: its photo on its plate, or the fig until there is one, then the name, her note and the stars in one
  * column, so every card lines up (Ellie, Dec 27: "the ones that don't have an image, we should put the fill in fig image").
  */
-export function MealBody({ meal, rate = true, often }: {
+export function MealBody({ meal, rate = true, often, off, why, line }: {
   meal: Pick<MadeMeal, "title" | "period" | "photoUrl" | "imageUrl" | "recipeId" | "plate" | "crop"> & Partial<Pick<MadeMeal, "note" | "rating">>;
   /** False for a recipe with no meal to rate. */
   rate?: boolean;
   /** "Made 4×", beside the stars. */
   often?: string;
+  /** One Claude won't plan: its picture goes gray. */
+  off?: boolean;
+  /** Why it was deleted, as she picked it. */
+  why?: string;
+  /** Instead of the stars. */
+  line?: ReactNode;
 }) {
   const src = meal.photoUrl ?? meal.imageUrl;
   return (
     <>
-      <span aria-hidden className="pointer-events-none relative isolate size-16 shrink-0 overflow-hidden rounded-full">
+      <span aria-hidden className={clsx("pointer-events-none relative isolate size-16 shrink-0 overflow-hidden rounded-full", off && "opacity-60 grayscale")}>
         <Plate name={plateFor({ id: meal.recipeId ?? 0, plate: meal.plate })}>{src ? <RecipeImage src={src} sizes="64px" draggable={false} crop={meal.crop} /> : <FigPhoto />}</Plate>
       </span>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
+        {why && <span className="block text-[13px] leading-5 text-fig">{why}</span>}
         {/* Her own note, since it goes to Claude with the rating. */}
         {meal.note && <span className="line-clamp-2 text-[13px] leading-5 text-fig">“{meal.note}”</span>}
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] leading-5 text-fig">
+        {line ?? <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] leading-5 text-fig">
           {meal.rating ? <Stars rating={meal.rating} /> : rate && <span className="font-medium">Rate</span>}
           {often && <span data-often>{often}</span>}
-        </span>
+        </span>}
       </span>
     </>
   );
@@ -56,46 +64,46 @@ export function MealBody({ meal, rate = true, often }: {
 /** Says a meal wasn't made, wherever one is listed. Quiet, since its card is gray already (Ellie, Dec 31: "skipped label can be more subtle"). */
 export const NotMade = ({ swapped }: { swapped: boolean }) => <span className="shrink-0 text-[13px] leading-5 text-secondary">{swapped ? "Swapped" : "Skipped"}</span>;
 
-/** One skipped or swapped meal of last week: gray where a made one has its meal's color. Tap it for the recipe. */
-export function MissedCard({ meal, times = 1, foot, onOpen }: { meal: MissedMeal; /** How many times that week. */ times?: number; foot?: ReactNode; onOpen(): void }) {
-  const src = meal.photoUrl ?? meal.imageUrl;
-  return (
-    <article data-missed aria-label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`} className="relative flex flex-wrap items-center gap-3 rounded-xl bg-card p-3">
-      <span aria-hidden className="relative isolate size-16 shrink-0 overflow-hidden rounded-full opacity-60 grayscale">
-        <Plate name={plateFor({ id: meal.recipeId ?? 0, plate: meal.plate })}>{src ? <RecipeImage src={src} sizes="64px" draggable={false} crop={meal.crop} /> : <FigPhoto />}</Plate>
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="line-clamp-2 text-[17px] leading-6 font-semibold tracking-[-0.01em] [overflow-wrap:anywhere]">{meal.title}</span>
-        <span className="mt-0.5 flex items-center gap-1">
-          <NotMade swapped={!!meal.swappedFor} />
-          {times > 1 && <span data-often className="shrink-0 text-[13px] leading-5 text-secondary">{times}×</span>}
-          {meal.why && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">· {meal.why}</span>}
-          {meal.swappedFor && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">for {meal.swappedFor}</span>}
-        </span>
-      </span>
-      <button type="button" aria-label={`Open ${meal.title}`} onClick={onOpen} className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-ink" />
-      {foot}
-    </article>
-  );
-}
+/** What the three buttons on a card of Last week say, and a tap on one. */
+type Saying = { say: Say | null; until?: string | null; onSay(say: Say): void };
 
 /**
- * One made meal as a compact card in the front page's colours. Tap it for the recipe, which has the rating in it. Swipe it
- * left, like an iOS list row, to leave it out.
+ * One of last week's meals. Tap it for the recipe. The three buttons say whether Claude should plan it again, and so does a
+ * swipe left (Ellie, Jan 1: "the swiping should be these 3 actions as well").
  */
-export function MadeCard({ meal, often, foot, onOpen, onRemove }: { meal: MadeMeal; often?: string; foot?: ReactNode; onOpen(): void; onRemove(): void }) {
+export function MadeCard({ meal, often, say, until, onSay, onOpen }: { meal: MadeMeal; often?: string; onOpen(): void } & Saying) {
+  const off = say === "delete";
   return (
     <SwipeCard
       label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`}
       openLabel={`Open ${meal.title}`}
-      color={PERIOD_COLOR[meal.period]}
-      end={{ label: "Remove", danger: true, onPress: onRemove }}
+      color={off ? "var(--color-card)" : PERIOD_COLOR[meal.period]}
+      end={saySwipes(say, onSay)}
       className="p-3"
-      foot={foot}
+      foot={<SayButtons title={meal.title} now={say} until={until} onSay={onSay} />}
       onOpen={onOpen}
     >
       {/* Ellie, Dec 27: not which meal it was or how long it took, "we just need the item". */}
-      <MealBody meal={meal} often={often} />
+      <MealBody meal={meal} often={often} off={off} />
+    </SwipeCard>
+  );
+}
+
+/** One that was skipped or swapped: gray where a made one has its meal's color. */
+export function MissedCard({ meal, times = 1, say, until, onSay, onOpen }: { meal: MissedMeal; /** How many times that week. */ times?: number; onOpen(): void } & Saying) {
+  return (
+    <SwipeCard missed label={`${PERIOD_LABEL[meal.period]}: ${meal.title}`} openLabel={`Open ${meal.title}`} color="var(--color-card)" end={saySwipes(say, onSay)} className="p-3" foot={<SayButtons title={meal.title} now={say} until={until} onSay={onSay} />} onOpen={onOpen}>
+      <MealBody
+        off
+        meal={{ ...meal, photoUrl: meal.photoUrl ?? null }}
+        line={
+          <span className="mt-0.5 flex items-center gap-1">
+            <NotMade swapped={!!meal.swappedFor} />
+            {times > 1 && <span data-often className="shrink-0 text-[13px] leading-5 text-secondary">{times}×</span>}
+            {meal.swappedFor && <span className="min-w-0 truncate text-[13px] leading-5 text-secondary">for {meal.swappedFor}</span>}
+          </span>
+        }
+      />
     </SwipeCard>
   );
 }

@@ -229,7 +229,6 @@ const CALLS: Record<string, Record<string, (h: Theirs, mine: Theirs) => unknown>
     deckPutBack: (h) => plan.deckPutBack(h.meals[0], { date: DAY, position: 0 }),
     deckAgain: (h) => plan.deckAgain(h.meals[0], DAY),
     deckUnagain: (h) => plan.deckUnagain(h.meals[1]),
-    deckWhy: (h) => plan.deckWhy(h.meals[0], "No time"),
     judgeMeal: (h) => plan.judgeMeal(h.meals[0], { verdict: "no", reasons: [], note: "stolen" }),
     judgeDishListed: () => plan.judgeDishListed("ana soup", { verdict: "no", reasons: [], note: "stolen" }),
     madeThis: (h) => plan.madeThis(h.recipe, DAY, "dinner"),
@@ -292,7 +291,7 @@ const READS: Record<string, Record<string, (h: Theirs) => unknown>> = {
   cookServer: { getCookData: (h) => cookServer.getCookData(h.meals[1]) },
 };
 // These are reached only through the actions above, which are all called.
-const THROUGH_ACTIONS = ["importWeek", "mergeNew", "judgeDish", "judgeListed", "logMade", "unlogMade", "saySkipped", "markDone", "markSkipped", "swapMeal", "restoreMeal", "putBackMeal", "addMealAgain", "removeMealCopy", "undoMeal", "rateMealRow", "saveMealToWheel", "splitVariant", "unsplitVariant"];
+const THROUGH_ACTIONS = ["importWeek", "mergeNew", "judgeDish", "judgeListed", "logMade", "unlogMade", "markDone", "markSkipped", "swapMeal", "restoreMeal", "putBackMeal", "addMealAgain", "removeMealCopy", "undoMeal", "rateMealRow", "saveMealToWheel", "splitVariant", "unsplitVariant"];
 
 t("every action and read is in this file, so a new one can't be forgotten", () => {
   const modules: Any = { actions, grocery, sheet, plan, checkin, weekNotes, cook, queries, server, notes, cookServer };

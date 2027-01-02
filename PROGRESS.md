@@ -9,6 +9,12 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
+Live (the PR after #93, Jan 1). `drizzle/0021_mute.sql` went on the live database first (one nullable column, `dish_verdicts.until`):
+- **Love, mute, delete** (Ellie, Jan 1: "small buttons, but there should be a heart, the mute, and then the cancel ... the swiping should be these 3 actions as well"). `say-buttons.tsx` has the buttons and the same three as swipe tiles; `dish-say.ts` decides what a tap means. The buttons are toggles; the swipe tiles only ever say what's on them. Overlapping saves go through `latest-save.ts`. On Plan next week the cards and the blacklist share one set of answers (`judge` in `week-checkin/index.tsx`); Edit profile has its own (`useSays`). Swiping to leave a meal out of the copy is gone; "Put back" stays for ones left out before.
+- **Mute** is 28 days (`MUTE_DAYS`), then it ends by itself, once that day has begun everywhere. In the table `until` is the day and `verdict` is what comes after: "again" keeps a heart, or stops 1 or 2 stars from deleting the dish afterwards; "no" means nothing (`saidNow`). A muted dish keeps its place on the wheel. Delete only stops Claude planning a dish: the recipe stays.
+- **Menu blacklist** ("for now") replaces "Don't plan again" in About me: the same meal cards, grouped Muted and Deleted.
+- **Skip and Swap** offer Not now, Mute for a while and Delete forever in a smaller message. Quick reasons are gone; "why" is only asked after Delete forever, where it can be left empty.
+
 Live (the PR after #92, Jan 1): swap rows that line up, and a question when a new recipe is close to one she has (Ellie: "The swaps kind of look unintuitive here, like they're kind of misaligned", "when you add a new thing, it should ask if you want to merge it with a different recipe, if it's like somewhat similar, and then if you don't, then you can just skip it"). No database change.
 
 - Ingredients with several swaps chosen at once are a row each, with their amounts in the same column as everything else. Every arrow is on the right edge. The opened list has ticks when more than one can be picked, and dots when it's one.
