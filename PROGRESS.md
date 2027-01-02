@@ -9,7 +9,7 @@ This repo is public: keep health details, secrets, account ids and security gaps
 
 ## Now
 
-In review (branch `swipe-plate-photos`, no database change). Ellie picks it from pictures before it's merged:
+Live (PR #95, Jan 2, no database change):
 - **Swipe the plate** (Ellie, Jan 1: "maybe merged recipes can show like multiple photos", then "Swipe the plate"). `plate-photos.tsx` is a scroll-snap strip over the recipe sheet's plate, with dots under it that are one button (next photo, then round again). One photo looks as it did.
 - **Which photos** (`lib/recipe-photos.ts`): the main one, then the recipe's own photos that come after it. Ones she replaced, one meal's photos, and the copies once saved seconds after a meal's photo stay out. For that, a new main photo takes the old one's `position` and the old one goes before everything (`lib/photo-order.ts`).
 
