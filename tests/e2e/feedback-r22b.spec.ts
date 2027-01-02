@@ -21,6 +21,7 @@ async function reopen(page: Page) {
   await expect(row).toHaveAttribute("aria-expanded", "false");
   await row.click();
   await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("[data-no-more-list]")).toBeVisible();
 }
 const three = (page: Page) => message(page).getByRole("group").getByRole("button");
 async function plan(page: Page) {
@@ -43,7 +44,7 @@ test("R22-5 a heart is kept by a mute from the skip message, and Undo gives it b
 });
 
 test("R22-4 in the blacklist, an older save that fails doesn't undo a newer tap", async ({ page }) => {
-  sql("insert into dish_verdicts (owner_id, dish_key, title, verdict) values (1, 'liver and onion', 'Liver and onions', 'no')");
+  sql("insert into dish_verdicts (owner_id, dish_key, title, verdict) values (1, 'liver and onion', 'Liver and onions', 'no'), (1, 'old stew', 'Old stew', 'no')");
   await page.goto(`/account?${DS}`);
   await page.getByRole("button", { name: /^Menu blacklist/ }).click();
   const list = page.locator("[data-no-more-list]");
@@ -90,6 +91,8 @@ test("R22-4 turning a mute off in the blacklist brings its heart back", async ({
 async function both(page: Page) {
   sql("update plan_meals set status = 'done', rating = 5, acted_at = now() where plan_key = 'mon-dinner'");
   sql("update plan_meals set status = 'done', rating = 2, acted_at = now() where plan_key = 'tue-lunch'");
+  // Stays in the blacklist, so the list isn't empty when it's opened again.
+  sql("update plan_meals set status = 'done', rating = 1, acted_at = now() where plan_key = 'mon-breakfast'");
   await pinClock(page);
   await page.goto(`/plan/import?${DS}`);
   const last = page.getByRole("region", { name: "Last week" });
